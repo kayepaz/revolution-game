@@ -38,5 +38,23 @@
   "durable_objects": {
     "bindings": [{ "name": "GAME", "class_name": "GameRoom" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+
+  // Preview deployments (branches and pull requests) use these instead of the
+  // bindings above. They get their own database so tests never touch real
+  // accounts, and each Preview gets its own isolated GameRoom storage.
+  // Migrations for the preview database: npm run db:migrate:preview
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "revolution-game-preview",
+        "database_id": "7b3cddba-6880-449d-9447-9de64fde6dda"
+      }
+    ],
+    "durable_objects": {
+      "bindings": [{ "name": "GAME", "class_name": "GameRoom" }]
+    },
+    "send_email": [{ "name": "EMAIL" }]
+  }
 }
