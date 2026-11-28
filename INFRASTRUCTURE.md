@@ -36,8 +36,23 @@ One-time, in the Cloudflare dashboard:
 
 The Worker sends with the `EMAIL` binding in `wrangler.jsonc` (code in `src/email.ts`).
 
+## Beta password
+
+While the game is in limited beta, sign-up asks for a shared password (RULES.md §2.2). It's a **secret**
+called `BETA_PASSWORD`, so it isn't in this public repo. If it isn't set, sign-up is closed.
+
+- **Live site:** Workers & Pages → `revolution-game` → Settings → Variables and Secrets → Add →
+  Type **Secret**, name `BETA_PASSWORD`, value the password → Deploy. Change it the same way.
+- **Previews** don't inherit production secrets. Set it once for all new Previews with
+  `npx wrangler preview base-config secret put BETA_PASSWORD`, or for one Preview with
+  `npx wrangler preview secret put BETA_PASSWORD --name <branch-name>`.
+- **Local dev:** add `BETA_PASSWORD=...` to `.dev.vars`.
+- **Opening sign-up to everyone** later is a small code change (remove the check), not just deleting the secret,
+  because an unset secret closes sign-up.
+
 ## Admins
 
+Admins use **revolutiongame.com/admin.html** to find, rename, ban and unban players.
 There is no UI to make someone an admin. In D1 → `revolution-game` → Console, after the person has signed up:
 
 ```sql
@@ -52,6 +67,14 @@ Cloudflare **Workers Builds** is connected to this repo:
 - Pushes to other branches run `npx wrangler preview`, which creates a Preview deployment and doesn't touch the live site.
   Previews use the `previews` block in `wrangler.jsonc`: their own database (`revolution-game-preview`),
   their own GameRoom storage per Preview, and the same email sending.
+- Each Preview is served at **`<branch-name>.preview.revolutiongame.com`** (for example
+  `feature-passwordless-accounts.preview.revolutiongame.com`). This comes from the Preview-only
+  custom domain in `routes`, which only takes effect on a production deploy (`wrangler deploy` from `main`),
+  or can be added by hand: Workers & Pages → `revolution-game` → Domains → + Add Domain →
+  `preview.revolutiongame.com`, Enable for **Preview**. Cloudflare creates the `*.preview` DNS record and
+  certificate itself; the certificate can take a while after the first Preview.
+- Preview links work for anyone who has them. Previews have their own database and login cookies,
+  so they can't see or affect real accounts.
 - `revolutiongame.com` and `www.revolutiongame.com` are listed as Custom Domains in `routes` in `wrangler.jsonc`.
   On the first deploy they were **not** attached automatically and were added by hand
   (Workers & Pages → `revolution-game` → Settings → Domains & Routes). Production only; previews use their

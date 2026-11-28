@@ -37,6 +37,10 @@
     .msg.error { color:#ff8a78; } .msg.ok { color:var(--ok); }
     .card { border:1px solid var(--line); border-radius:8px; padding:1.2rem; margin-top:1.5rem; }
     .card p { margin:.2rem 0; } .muted { color:var(--muted); }
+    .links { display:flex; gap:.8rem; margin-top:1rem; }
+    .links a.primary { flex:1; text-align:center; padding:.8rem; border:1px solid var(--line); border-radius:6px;
+                       color:var(--fg); text-decoration:none; font:600 1rem system-ui, sans-serif; }
+    .links a.primary:hover { border-color:var(--accent); }
     [hidden] { display:none !important; }
   </style>
 </head>
@@ -53,6 +57,10 @@
     </div>
 
     <form id="start">
+      <div id="beta-field" hidden>
+        <label for="beta">Currently in limited beta testing, please enter new user password:</label>
+        <input id="beta" type="password" autocomplete="off">
+      </div>
       <div id="name-field" hidden>
         <label for="name">Player name</label>
         <input id="name" autocomplete="username" maxlength="20">
@@ -81,16 +89,10 @@
       <p class="muted" id="me-email"></p>
     </div>
 
-    <form id="email-start">
-      <label for="new-email">Change email</label>
-      <input id="new-email" type="email" autocomplete="email" required>
-      <button class="primary">Send code to new address</button>
-    </form>
-    <form id="email-verify" hidden>
-      <label for="email-code">Code sent to the new address</label>
-      <input id="email-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
-      <button class="primary">Change email</button>
-    </form>
+    <nav class="links">
+      <a class="primary" href="/preferences.html">Preferences</a>
+      <a class="primary" href="/admin.html" id="admin-link" hidden>Admin</a>
+    </nav>
 
     <button type="button" class="link" id="logout">Log out</button>
   </section>
@@ -122,6 +124,8 @@ function setMode(m) {
   $("tab-signup").setAttribute("aria-selected", m === "signup");
   $("name-field").hidden = m !== "signup";
   $("name").required = m === "signup";
+  $("beta-field").hidden = m !== "signup";
+  $("beta").required = m === "signup";
   $("verify").hidden = true; $("start").hidden = false; say("");
 }
 $("tab-login").onclick = () => setMode("login");
@@ -130,7 +134,7 @@ $("back").onclick = () => setMode(mode);
 
 $("start").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
   const email = $("email").value.trim();
-  const body = mode === "signup" ? { name: $("name").value, email } : { email };
+  const body = mode === "signup" ? { betaPassword: $("beta").value, name: $("name").value, email } : { email };
   const r = await api(`/api/auth/${mode}`, body);
   $("sent-to").textContent = `If ${email} can receive our email, a code is on its way. It expires in 10 minutes.`;
   $("start").hidden = true; $("verify").hidden = false; $("code").value = ""; $("code").focus();
@@ -142,21 +146,12 @@ $("verify").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
   showMe(r.player);
 }); };
 
-$("email-start").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
-  const r = await api("/api/me/email", { email: $("new-email").value.trim() });
-  $("email-verify").hidden = false; $("email-code").focus(); say(r.message, "ok");
-}); };
-$("email-verify").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
-  const r = await api("/api/me/email/verify", { code: $("email-code").value });
-  $("email-verify").hidden = true; $("new-email").value = ""; $("email-code").value = "";
-  showMe(r.player); say("Email changed.", "ok");
-}); };
-
 $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.reload(); };
 
 function showMe(p) {
   $("out").hidden = true; $("in").hidden = false;
   $("me-name").textContent = p.name; $("me-email").textContent = p.email; say("");
+  $("admin-link").hidden = !p.isAdmin;
 }
 
 api("/api/me").then((r) => showMe(r.player)).catch(() => {

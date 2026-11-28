@@ -9,7 +9,10 @@
   // after the first deploy (see INFRASTRUCTURE.md → Deploys).
   "routes": [
     { "pattern": "revolutiongame.com", "custom_domain": true },
-    { "pattern": "www.revolutiongame.com", "custom_domain": true }
+    { "pattern": "www.revolutiongame.com", "custom_domain": true },
+    // Previews only (not production): each branch gets
+    // <branch-name>.preview.revolutiongame.com
+    { "pattern": "preview.revolutiongame.com", "custom_domain": true, "previews_enabled": true, "enabled": false }
   ],
 
   // Static files (the website itself). The Worker runs first only for /api/*.

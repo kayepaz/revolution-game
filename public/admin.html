@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin — Revolution Game</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: dark; --bg:#14110f; --fg:#efe6d8; --muted:#a89f92; --accent:#c8402e; --line:#2e2924; --ok:#7fa86a; --panel:#1a1613; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
+    .top { display:flex; align-items:center; gap:.8rem; padding:.8rem 1.2rem; border-bottom:1px solid var(--line); font-size:.95rem; }
+    .top img { width:32px; height:32px; }
+    .top .home { color:var(--fg); text-decoration:none; font:700 1.1rem Georgia, serif; margin-right:auto; }
+    .top a { color:var(--muted); } .top a:hover { color:var(--fg); }
+    main { max-width:64rem; margin:0 auto; padding:2rem 1.2rem 4rem; }
+    h1 { font:700 2rem Georgia, serif; margin:0 0 1.2rem; }
+    .search { display:flex; gap:.6rem; margin-bottom:1rem; }
+    input { padding:.55rem .75rem; background:#1d1916; border:1px solid var(--line); border-radius:6px; color:var(--fg); font:inherit; }
+    input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+    .search input { flex:1; }
+    button { padding:.5rem .9rem; border-radius:6px; border:1px solid var(--line); background:#24201c; color:var(--fg);
+             font:600 .88rem system-ui, sans-serif; cursor:pointer; white-space:nowrap; }
+    button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+    button:disabled { opacity:.6; cursor:default; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; }
+    th, td { text-align:left; padding:.6rem .5rem; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-weight:500; font-size:.82rem; }
+    td.when { color:var(--muted); white-space:nowrap; }
+    .tag { display:inline-block; font-size:.75rem; padding:.05rem .45rem; border-radius:99px; border:1px solid var(--line); margin-left:.3rem; }
+    .tag.banned { color:#ff8a78; border-color:#5a2a22; } .tag.admin { color:var(--ok); border-color:#2f4627; }
+    .reason { color:var(--muted); font-size:.82rem; }
+    .actions { display:flex; gap:.4rem; flex-wrap:wrap; }
+    .inline { display:flex; gap:.4rem; margin-top:.5rem; } .inline input { flex:1; min-width:9rem; }
+    .msg { min-height:1.3em; margin:.6rem 0; font-size:.9rem; }
+    .msg.error { color:#ff8a78; } .msg.ok { color:var(--ok); }
+    .empty { color:var(--muted); padding:1rem 0; }
+    [hidden] { display:none !important; }
+    @media (max-width: 700px) { th.hide, td.hide { display:none; } }
+  </style>
+</head>
+<body>
+<header class="top">
+  <img src="/img/icon.svg" width="32" height="32" alt="">
+  <a class="home" href="/">Revolution Game</a>
+  <a href="/preferences.html">Preferences</a>
+</header>
+
+<main>
+  <h1>Admin</h1>
+  <p class="msg error" id="denied" hidden></p>
+
+  <div id="page" hidden>
+    <form class="search" id="search">
+      <input id="q" type="search" placeholder="Search by name or email (empty shows everyone)" autocomplete="off">
+      <button class="primary">Search</button>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+    <table>
+      <thead><tr><th>Player</th><th class="hide">Email</th><th class="hide">Joined</th><th>Last login</th><th>Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="empty" id="empty" hidden>No players found.</p>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let me = null;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || `Something went wrong (${res.status}).`); e.status = res.status; throw e; }
+  return data;
+}
+function say(text, kind = "") { $("msg").textContent = text; $("msg").className = "msg " + kind; }
+const day = (iso) => iso ? new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "never";
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+function inlineForm(cell, placeholder, value, label, onSave) {
+  cell.querySelector(".inline")?.remove();
+  const input = el("input", { placeholder, value, maxLength: placeholder === "New name" ? 20 : 200 });
+  const save = el("button", { type: "submit", className: "primary", textContent: label });
+  const cancel = el("button", { type: "button", textContent: "Cancel", onclick: () => form.remove() });
+  const form = el("form", { className: "inline", onsubmit: async (e) => {
+    e.preventDefault(); save.disabled = true; say("");
+    try { await onSave(input.value); form.remove(); } catch (err) { say(err.message, "error"); } finally { save.disabled = false; }
+  } }, input, save, cancel);
+  cell.append(form); input.focus();
+}
+
+function row(p) {
+  const who = el("td", {}, el("strong", { textContent: p.name }));
+  if (p.is_admin) who.append(el("span", { className: "tag admin", textContent: "admin" }));
+  if (p.banned_at) {
+    who.append(el("span", { className: "tag banned", textContent: "banned" }));
+    if (p.ban_reason) who.append(el("div", { className: "reason", textContent: p.ban_reason }));
+  }
+  const actions = el("td");
+  const buttons = el("div", { className: "actions" });
+  buttons.append(el("button", { textContent: "Rename", onclick: () =>
+    inlineForm(actions, "New name", p.name, "Save name", async (name) => {
+      const r = await api(`/api/admin/players/${p.id}/rename`, { name });
+      say(`Renamed ${p.name} to ${r.name}.`, "ok"); await load();
+    }) }));
+  if (p.id !== me.id) {
+    if (p.banned_at) {
+      buttons.append(el("button", { textContent: "Unban", onclick: async () => {
+        try { await api(`/api/admin/players/${p.id}/unban`, {}); say(`Unbanned ${p.name}.`, "ok"); await load(); }
+        catch (err) { say(err.message, "error"); }
+      } }));
+    } else {
+      buttons.append(el("button", { textContent: "Ban", onclick: () =>
+        inlineForm(actions, "Reason (shown to them at login)", "", "Ban player", async (reason) => {
+          await api(`/api/admin/players/${p.id}/ban`, { reason });
+          say(`Banned ${p.name}. They've been logged out.`, "ok"); await load();
+        }) }));
+    }
+  }
+  actions.append(buttons);
+  return el("tr", {}, who,
+    el("td", { className: "hide", textContent: p.email }),
+    el("td", { className: "when hide", textContent: day(p.created_at) }),
+    el("td", { className: "when", textContent: `${day(p.last_login_at)} (${p.login_count})` }),
+    actions);
+}
+
+async function load() {
+  const r = await api(`/api/admin/players?q=${encodeURIComponent($("q").value.trim())}`);
+  $("rows").replaceChildren(...r.players.map(row));
+  $("empty").hidden = r.players.length > 0;
+}
+
+$("search").onsubmit = (e) => { e.preventDefault(); say(""); load().catch((err) => say(err.message, "error")); };
+
+api("/api/me").then((r) => {
+  me = r.player;
+  if (!me.isAdmin) { $("denied").textContent = "Admins only."; $("denied").hidden = false; return; }
+  $("page").hidden = false; return load();
+}).catch((err) => {
+  if (err.status === 401) location.href = "/login.html";
+  else { $("page").hidden = false; say(err.message, "error"); }
+});
+</script>
+</body>
+</html>
