@@ -15,17 +15,43 @@ This is the authoritative rules reference for the Revolution Game rebuild (25th 
 
 ## 2. Players (accounts)
 
+Accounts have **no password**. Players log in with a one-time code sent to their email.
+
 Each player account has:
 
 | Field | Notes |
 |---|---|
-| Name | Unique, used to log in and shown in games (unless anonymous) |
-| Password | Stored hashed |
-| Email | Optional. Used for turn alerts and password reset |
+| Name | Chosen at sign-up and shown to all players (unless the game is anonymous). **Players cannot change it** (§2.4) |
+| Email | Required and unique: one account per email. Used for login codes and turn alerts. Players can change it (§2.3) |
 | ntfy topic | Optional. Alerts are pushed to this ntfy topic |
+| Admin | Yes/no. Admins can rename and ban accounts (§2.4) |
+| Banned | Date and reason, if banned |
 | Last login date | Updated on each login |
 | Number of logins | Incremented on each login |
 | Stats | Games played, wins, losses (see §13) |
+
+### 2.1 Names
+- 3–20 characters: letters A–Z, digits, spaces, `-` and `_`.
+- No leading or trailing spaces, and no two spaces in a row.
+- Unique **ignoring upper/lower case** ("Kaye" and "kaye" can't both exist). The capitalisation the player typed is kept for display.
+- Names of the form "Player" followed by a number (e.g. "Player 3", "player3") are not allowed, because anonymous games use them (§4.3).
+
+### 2.2 Sign-up and login
+- **Sign-up:** the player enters a name and an email. A code is emailed to them. **The account is only created when they enter the code**, so nobody can claim a name with an email they don't control. If the name was taken by someone else in the meantime, sign-up fails at that point.
+- If the email already belongs to an account, sign-up sends a **login code** for that account instead. The screen shows the same "check your email" message either way, so sign-up can't be used to find out which emails are registered.
+- **Login:** the player enters their email and receives a code. Unknown emails get the same "check your email" response, with no email sent.
+- **Codes:** 6 digits, valid for **10 minutes**, single use. A code is cancelled after **5 wrong tries**. Requesting a new code cancels any earlier unused one. Code requests are rate-limited per email address and per IP address.
+- **Sessions:** after entering a code, the browser stays logged in for **30 days since the player's last visit**. Logging out ends that browser's session.
+
+### 2.3 Changing email
+- A logged-in player can change their email. A code is sent to the **new** address, and the change only happens when they enter it.
+- The new address must not belong to another account.
+
+### 2.4 Admins
+- Admins are the project leads. The admin flag is set directly in the database; there is no UI to grant it.
+- Admins can **rename** an account (for offensive or impersonating names). The new name follows §2.1.
+- Admins can **ban** an account, with a reason. A banned player can't log in and all their sessions end. Admins can unban.
+- What happens to a banned player's ongoing games is not yet decided. Until it is, they are treated like a player who stopped playing (skipped, then removed per §11).
 
 ---
 

@@ -5,8 +5,8 @@
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
 
-  // Live on the real domain. Workers Builds' default token has
-  // Workers Routes (edit) on all zones, so the first deploy attaches these.
+  // Live on the real domain. These were attached by hand in the dashboard
+  // after the first deploy (see INFRASTRUCTURE.md → Deploys).
   "routes": [
     { "pattern": "revolutiongame.com", "custom_domain": true },
     { "pattern": "www.revolutiongame.com", "custom_domain": true }
@@ -29,10 +29,32 @@
     }
   ],
 
+  // Login codes and alerts (INFRASTRUCTURE.md → Email setup). On Workers Free
+  // this can only deliver to verified destination addresses in the account.
+  "send_email": [{ "name": "EMAIL" }],
+
   // One Durable Object per active game: authoritative state, turn lock,
   // timers (alarms) and WebSockets (RULES.md §16).
   "durable_objects": {
     "bindings": [{ "name": "GAME", "class_name": "GameRoom" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+
+  // Preview deployments (branches and pull requests) use these instead of the
+  // bindings above. They get their own database so tests never touch real
+  // accounts, and each Preview gets its own isolated GameRoom storage.
+  // Migrations for the preview database: npm run db:migrate:preview
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "revolution-game-preview",
+        "database_id": "7b3cddba-6880-449d-9447-9de64fde6dda"
+      }
+    ],
+    "durable_objects": {
+      "bindings": [{ "name": "GAME", "class_name": "GameRoom" }]
+    },
+    "send_email": [{ "name": "EMAIL" }]
+  }
 }

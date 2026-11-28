@@ -1,0 +1,14 @@
+// Only used to apply migrations to the preview database:
+//   npm run db:migrate:preview
+// The real config is wrangler.jsonc.
+{
+  "name": "revolution-game",
+  "d1_databases": [
+    {
+      "binding": "PREVIEW_DB",
+      "database_name": "revolution-game-preview",
+      "database_id": "7b3cddba-6880-449d-9447-9de64fde6dda",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

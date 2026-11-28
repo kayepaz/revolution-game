@@ -1,0 +1,471 @@
+// Passwordless accounts: sign-up, login by emailed code, sessions, email change,
+// and admin rename/ban. Rules: RULES.md §2.
+
+import { codeEmail, EmailError, sendEmail, type EmailEnv } from "./email";
+
+export interface AuthEnv extends EmailEnv {
+  DB: D1Database;
+}
+
+// ---------------------------------------------------------------- settings
+
+const CODE_TTL_MS = 10 * 60 * 1000; // §2.2: codes last 10 minutes
+const MAX_ATTEMPTS = 5; // §2.2: cancelled after 5 wrong tries
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // §2.2: 30 days since last visit
+const SESSION_TOUCH_MS = 60 * 60 * 1000; // refresh the expiry at most once an hour
+const MAX_CODES_PER_EMAIL_PER_HOUR = 5;
+const MAX_CODES_PER_IP_PER_HOUR = 20;
+export const SESSION_COOKIE = "rg_session";
+// The cookie itself lives long; the server-side expiry (30 days, sliding) decides.
+const COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60;
+
+// ---------------------------------------------------------------- helpers
+
+export class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
+  new Response(JSON.stringify(data, null, 2), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
+  });
+
+const nowIso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
+
+const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+async function sha256(text: string) {
+  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
+function randomToken(bytes = 32) {
+  const b = crypto.getRandomValues(new Uint8Array(bytes));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Uniform 6-digit code, 000000–999999, from a CSPRNG (RULES.md §16). */
+function randomCode() {
+  const limit = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
+  const buf = new Uint32Array(1);
+  do crypto.getRandomValues(buf);
+  while (buf[0] >= limit);
+  return String(buf[0] % 1_000_000).padStart(6, "0");
+}
+
+function sameString(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function readBody(request: Request): Promise<Record<string, unknown>> {
+  if (!(request.headers.get("content-type") ?? "").includes("application/json")) {
+    throw new HttpError(415, "Send JSON.");
+  }
+  try {
+    const body = await request.json();
+    if (body && typeof body === "object" && !Array.isArray(body)) return body as Record<string, unknown>;
+  } catch {}
+  throw new HttpError(400, "Invalid JSON.");
+}
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+// ---------------------------------------------------------------- validation (§2.1)
+
+export function checkName(raw: unknown): string {
+  const name = str(raw);
+  if (name.length < 3 || name.length > 20) throw new HttpError(400, "Names must be 3–20 characters.");
+  if (!/^[A-Za-z0-9 _-]+$/.test(name)) {
+    throw new HttpError(400, "Names can only use letters, numbers, spaces, - and _.");
+  }
+  if (name !== name.trim() || name.includes("  ")) {
+    throw new HttpError(400, "Names can't start or end with a space, or have two spaces in a row.");
+  }
+  if (/^player[ _-]*\d+$/i.test(name)) {
+    throw new HttpError(400, "Names like \"Player 3\" are reserved for anonymous games.");
+  }
+  return name;
+}
+
+export function checkEmail(raw: unknown): string {
+  const email = str(raw).trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new HttpError(400, "Enter a valid email address.");
+  }
+  return email;
+}
+
+function checkCode(raw: unknown): string {
+  const code = str(raw).replace(/\s+/g, "");
+  if (!/^\d{6}$/.test(code)) throw new HttpError(400, "The code is 6 digits.");
+  return code;
+}
+
+// ---------------------------------------------------------------- players and sessions
+
+export interface Player {
+  id: number;
+  name: string;
+  email: string;
+  ntfy_topic: string | null;
+  is_admin: number;
+  banned_at: string | null;
+  ban_reason: string | null;
+}
+
+const PLAYER_COLS = "p.id, p.name, p.email, p.ntfy_topic, p.is_admin, p.banned_at, p.ban_reason";
+
+export const publicPlayer = (p: Player) => ({
+  id: p.id,
+  name: p.name,
+  email: p.email,
+  ntfyTopic: p.ntfy_topic,
+  isAdmin: p.is_admin === 1,
+});
+
+function getCookie(request: Request, name: string) {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return v.join("=");
+  }
+  return null;
+}
+
+function sessionCookie(token: string, maxAgeSeconds: number, secure: boolean) {
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? "; Secure" : ""}`;
+}
+
+const isSecure = (request: Request) => new URL(request.url).protocol === "https:";
+
+/** The logged-in player for this request, or null. Extends the 30-day expiry on use. */
+export async function currentPlayer(request: Request, env: AuthEnv): Promise<(Player & { token_hash: string }) | null> {
+  const token = getCookie(request, SESSION_COOKIE);
+  if (!token) return null;
+  const tokenHash = await sha256(token);
+  const now = nowIso();
+  const row = await env.DB.prepare(
+    `SELECT ${PLAYER_COLS}, s.token_hash, s.last_seen_at FROM sessions s JOIN players p ON p.id = s.player_id
+     WHERE s.token_hash = ? AND s.expires_at > ? AND p.banned_at IS NULL`,
+  )
+    .bind(tokenHash, now)
+    .first<Player & { token_hash: string; last_seen_at: string | null }>();
+  if (!row) return null;
+
+  if (!row.last_seen_at || Date.parse(row.last_seen_at) < Date.now() - SESSION_TOUCH_MS) {
+    await env.DB.prepare("UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?")
+      .bind(now, nowIso(SESSION_TTL_MS), tokenHash)
+      .run();
+  }
+  return row;
+}
+
+async function requirePlayer(request: Request, env: AuthEnv) {
+  const player = await currentPlayer(request, env);
+  if (!player) throw new HttpError(401, "Log in first.");
+  return player;
+}
+
+async function startSession(request: Request, env: AuthEnv, playerId: number) {
+  const token = randomToken();
+  const now = nowIso();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO sessions (token_hash, player_id, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?)")
+      .bind(await sha256(token), playerId, now, now, nowIso(SESSION_TTL_MS)),
+    env.DB.prepare("UPDATE players SET last_login_at = ?, login_count = login_count + 1 WHERE id = ?").bind(now, playerId),
+    // Tidy up: expired sessions for this player.
+    env.DB.prepare("DELETE FROM sessions WHERE player_id = ? AND expires_at <= ?").bind(playerId, now),
+  ]);
+  return sessionCookie(token, COOKIE_MAX_AGE_S, isSecure(request));
+}
+
+// ---------------------------------------------------------------- one-time codes
+
+type Purpose = "signup" | "login" | "change_email";
+
+interface CodeRow {
+  id: string;
+  purpose: Purpose;
+  email: string;
+  name: string | null;
+  player_id: number | null;
+  code_hash: string;
+  attempts: number;
+}
+
+async function rateLimit(env: AuthEnv, email: string, ip: string) {
+  const since = nowIso(-60 * 60 * 1000);
+  const row = await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM login_codes WHERE email = ? AND created_at > ?) AS by_email,
+            (SELECT COUNT(*) FROM login_codes WHERE ip = ? AND created_at > ?) AS by_ip`,
+  )
+    .bind(email, since, ip, since)
+    .first<{ by_email: number; by_ip: number }>();
+  if ((row?.by_email ?? 0) >= MAX_CODES_PER_EMAIL_PER_HOUR || (row?.by_ip ?? 0) >= MAX_CODES_PER_IP_PER_HOUR) {
+    throw new HttpError(429, "Too many codes requested. Try again in an hour.");
+  }
+}
+
+/** Creates a code, cancels earlier unused ones in the same context, and emails it. */
+async function issueCode(
+  request: Request,
+  env: AuthEnv,
+  opts: { purpose: Purpose; email: string; name?: string; playerId?: number; intro: string },
+) {
+  const ip = request.headers.get("cf-connecting-ip") ?? "";
+  await rateLimit(env, opts.email, ip);
+
+  const id = randomToken(16);
+  const code = randomCode();
+  const now = nowIso();
+  const cancel =
+    opts.purpose === "change_email"
+      ? env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE purpose = 'change_email' AND player_id = ? AND used_at IS NULL")
+          .bind(now, opts.playerId!)
+      : env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE purpose IN ('signup','login') AND email = ? AND used_at IS NULL")
+          .bind(now, opts.email);
+  await env.DB.batch([
+    cancel,
+    env.DB.prepare(
+      `INSERT INTO login_codes (id, purpose, email, name, player_id, code_hash, ip, created_at, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(id, opts.purpose, opts.email, opts.name ?? null, opts.playerId ?? null, await sha256(`${id}:${code}`), ip, now, nowIso(CODE_TTL_MS)),
+    // Tidy up: codes older than a day are no use, even for rate limiting.
+    env.DB.prepare("DELETE FROM login_codes WHERE created_at < ?").bind(nowIso(-24 * 60 * 60 * 1000)),
+  ]);
+
+  const { text, html } = codeEmail(code, opts.intro);
+  try {
+    await sendEmail(env, opts.email, `Your Revolution Game code: ${code}`, text, html);
+  } catch (err) {
+    await env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE id = ?").bind(nowIso(), id).run();
+    if (err instanceof EmailError && err.recipientRefused) {
+      throw new HttpError(422, "We can't send email to that address yet. During testing, an admin has to approve each address first.");
+    }
+    throw new HttpError(502, "We couldn't send the email. Please try again in a few minutes.");
+  }
+}
+
+/** Checks a code against the newest live code matching `where`. Spends it on success. */
+async function redeemCode(env: AuthEnv, code: string, where: string, ...params: unknown[]): Promise<CodeRow> {
+  const row = await env.DB.prepare(
+    `SELECT id, purpose, email, name, player_id, code_hash, attempts FROM login_codes
+     WHERE ${where} AND used_at IS NULL AND expires_at > ? AND attempts < ?
+     ORDER BY created_at DESC LIMIT 1`,
+  )
+    .bind(...params, nowIso(), MAX_ATTEMPTS)
+    .first<CodeRow>();
+  if (!row) throw new HttpError(400, "That code has expired or been used. Ask for a new one.");
+
+  if (!sameString(await sha256(`${row.id}:${code}`), row.code_hash)) {
+    await env.DB.prepare("UPDATE login_codes SET attempts = attempts + 1 WHERE id = ?").bind(row.id).run();
+    const left = MAX_ATTEMPTS - row.attempts - 1;
+    throw new HttpError(400, left > 0 ? `Wrong code. ${left} ${left === 1 ? "try" : "tries"} left.` : "Wrong code. Ask for a new one.");
+  }
+
+  // Spend it. The used_at check stops the same code being redeemed twice at once.
+  const spent = await env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE id = ? AND used_at IS NULL")
+    .bind(nowIso(), row.id)
+    .run();
+  if (spent.meta.changes !== 1) throw new HttpError(400, "That code has already been used.");
+  return row;
+}
+
+const isUniqueError = (err: unknown, column: string) =>
+  /UNIQUE constraint failed/i.test((err as Error).message ?? "") && (err as Error).message.includes(column);
+
+const CHECK_EMAIL = { ok: true, message: "Check your email for a 6-digit code." };
+
+// ---------------------------------------------------------------- route handlers
+
+async function signup(request: Request, env: AuthEnv) {
+  const body = await readBody(request);
+  const name = checkName(body.name);
+  const email = checkEmail(body.email);
+
+  const existing = await env.DB.prepare("SELECT id, name FROM players WHERE email = ?").bind(email).first<{ id: number; name: string }>();
+  if (existing) {
+    // §2.2: don't reveal that the email is registered. Send them a login code instead.
+    await issueCode(request, env, {
+      purpose: "login",
+      email,
+      playerId: existing.id,
+      intro: `You already have a Revolution Game account, named ${existing.name}. Here is a code to log in.`,
+    });
+    return json(CHECK_EMAIL);
+  }
+
+  const taken = await env.DB.prepare("SELECT 1 FROM players WHERE name = ?").bind(name).first();
+  if (taken) throw new HttpError(409, "That name is already taken.");
+
+  await issueCode(request, env, { purpose: "signup", email, name, intro: `Here is your code to finish signing up as ${name}.` });
+  return json(CHECK_EMAIL);
+}
+
+async function login(request: Request, env: AuthEnv) {
+  const body = await readBody(request);
+  const email = checkEmail(body.email);
+  const player = await env.DB.prepare("SELECT id FROM players WHERE email = ?").bind(email).first<{ id: number }>();
+  // §2.2: unknown emails get the same answer, and no email.
+  if (player) await issueCode(request, env, { purpose: "login", email, playerId: player.id, intro: "Here is your Revolution Game login code." });
+  return json(CHECK_EMAIL);
+}
+
+async function verify(request: Request, env: AuthEnv) {
+  const body = await readBody(request);
+  const email = checkEmail(body.email);
+  const code = checkCode(body.code);
+  const row = await redeemCode(env, code, "email = ? AND purpose IN ('signup','login')", email);
+
+  let playerId: number;
+  if (row.purpose === "signup") {
+    try {
+      const created = await env.DB.prepare("INSERT INTO players (name, email) VALUES (?, ?) RETURNING id")
+        .bind(row.name, row.email)
+        .first<{ id: number }>();
+      playerId = created!.id;
+    } catch (err) {
+      if (isUniqueError(err, "name")) throw new HttpError(409, "Someone took that name while you were signing up. Please pick another.");
+      if (isUniqueError(err, "email")) throw new HttpError(409, "That email already has an account. Log in instead.");
+      throw err;
+    }
+  } else {
+    playerId = row.player_id!;
+  }
+
+  const player = await env.DB.prepare(`SELECT ${PLAYER_COLS} FROM players p WHERE p.id = ?`).bind(playerId).first<Player>();
+  if (!player) throw new HttpError(400, "That account no longer exists.");
+  if (player.banned_at) throw new HttpError(403, `This account is banned${player.ban_reason ? `: ${player.ban_reason}` : "."}`);
+
+  const cookie = await startSession(request, env, player.id);
+  return json({ ok: true, player: publicPlayer(player) }, 200, { "set-cookie": cookie });
+}
+
+async function logout(request: Request, env: AuthEnv) {
+  const token = getCookie(request, SESSION_COOKIE);
+  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256(token)).run();
+  return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0, isSecure(request)) });
+}
+
+async function me(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  return json({ player: publicPlayer(player) });
+}
+
+async function changeEmailStart(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  const email = checkEmail((await readBody(request)).email);
+  if (email === player.email.toLowerCase()) throw new HttpError(400, "That's already your email.");
+  const other = await env.DB.prepare("SELECT 1 FROM players WHERE email = ?").bind(email).first();
+  if (other) throw new HttpError(409, "That email belongs to another account.");
+  await issueCode(request, env, {
+    purpose: "change_email",
+    email,
+    playerId: player.id,
+    intro: `Here is your code to change the email for ${player.name}'s Revolution Game account to this address.`,
+  });
+  return json(CHECK_EMAIL);
+}
+
+async function changeEmailVerify(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  const code = checkCode((await readBody(request)).code);
+  const row = await redeemCode(env, code, "purpose = 'change_email' AND player_id = ?", player.id);
+  try {
+    await env.DB.prepare("UPDATE players SET email = ? WHERE id = ?").bind(row.email, player.id).run();
+  } catch (err) {
+    if (isUniqueError(err, "email")) throw new HttpError(409, "That email belongs to another account.");
+    throw err;
+  }
+  return json({ ok: true, player: publicPlayer({ ...player, email: row.email }) });
+}
+
+// ---------------------------------------------------------------- admin (§2.4)
+
+async function requireAdmin(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  if (player.is_admin !== 1) throw new HttpError(403, "Admins only.");
+  return player;
+}
+
+async function adminFind(request: Request, env: AuthEnv) {
+  await requireAdmin(request, env);
+  const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, email, is_admin, banned_at, ban_reason, created_at, last_login_at FROM players
+     WHERE name LIKE ?1 OR email LIKE ?1 ORDER BY name LIMIT 50`,
+  )
+    .bind(`%${q.replace(/[%_]/g, "")}%`)
+    .all();
+  return json({ players: results });
+}
+
+async function adminRename(request: Request, env: AuthEnv, id: number) {
+  await requireAdmin(request, env);
+  const name = checkName((await readBody(request)).name);
+  try {
+    const res = await env.DB.prepare("UPDATE players SET name = ? WHERE id = ?").bind(name, id).run();
+    if (res.meta.changes !== 1) throw new HttpError(404, "No such player.");
+  } catch (err) {
+    if (isUniqueError(err, "name")) throw new HttpError(409, "That name is already taken.");
+    throw err;
+  }
+  return json({ ok: true, id, name });
+}
+
+async function adminBan(request: Request, env: AuthEnv, id: number, ban: boolean) {
+  const admin = await requireAdmin(request, env);
+  if (ban && id === admin.id) throw new HttpError(400, "You can't ban yourself.");
+  const reason = ban ? str((await readBody(request)).reason).trim().slice(0, 200) || null : null;
+  const res = await env.DB.prepare("UPDATE players SET banned_at = ?, ban_reason = ? WHERE id = ?")
+    .bind(ban ? nowIso() : null, reason, id)
+    .run();
+  if (res.meta.changes !== 1) throw new HttpError(404, "No such player.");
+  if (ban) await env.DB.prepare("DELETE FROM sessions WHERE player_id = ?").bind(id).run();
+  return json({ ok: true, id, banned: ban });
+}
+
+// ---------------------------------------------------------------- router
+
+/** Handles /api/auth/*, /api/me* and /api/admin/*. Returns null for other paths. */
+export async function handleAuth(request: Request, env: AuthEnv): Promise<Response | null> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+
+  if (!/^\/api\/(auth|me|admin)(\/|$)/.test(path)) return null;
+
+  try {
+    // Block cross-site form posts (CSRF). Browsers always send Origin on POST.
+    if (method !== "GET") {
+      const origin = request.headers.get("origin");
+      if (origin && origin !== url.origin) throw new HttpError(403, "Cross-site request blocked.");
+    }
+
+    if (method === "POST" && path === "/api/auth/signup") return await signup(request, env);
+    if (method === "POST" && path === "/api/auth/login") return await login(request, env);
+    if (method === "POST" && path === "/api/auth/verify") return await verify(request, env);
+    if (method === "POST" && path === "/api/auth/logout") return await logout(request, env);
+    if (method === "GET" && path === "/api/me") return await me(request, env);
+    if (method === "POST" && path === "/api/me/email") return await changeEmailStart(request, env);
+    if (method === "POST" && path === "/api/me/email/verify") return await changeEmailVerify(request, env);
+    if (method === "GET" && path === "/api/admin/players") return await adminFind(request, env);
+
+    const m = path.match(/^\/api\/admin\/players\/(\d+)\/(rename|ban|unban)$/);
+    if (method === "POST" && m) {
+      const id = Number(m[1]);
+      if (m[2] === "rename") return await adminRename(request, env, id);
+      return await adminBan(request, env, id, m[2] === "ban");
+    }
+
+    return json({ error: "not found" }, 404);
+  } catch (err) {
+    if (err instanceof HttpError) return json({ error: err.message }, err.status);
+    console.error("auth error", err);
+    return json({ error: "Something went wrong." }, 500);
+  }
+}
