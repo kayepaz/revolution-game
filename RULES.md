@@ -334,7 +334,7 @@ Map data (countries, shapes, adjacency, continents and bonuses) is in `maps/*.js
 | Shapes | Euler (eulercard.jpg), Gauss (gausscard.jpg), Newton (newtoncard.jpg) |
 | United States of Advertising | Fast Food (fastfood.gif), Obesity (fatman.gif), Prison (prison.gif) |
 
-Card names, pictures and default card values are in `src/maps.ts`. Card pictures go in `public/img/cards/`. Which country has which card type is not fixed; it's shuffled each game (§8.1).
+Card names, pictures and default card values are in `src/maps.ts`. The pictures are the 2001 originals (`design/cards/original/`), restyled to the site's palette by `design/cards/build_cards.py` into `public/img/cards/*.webp`. The table above lists the original file names. Which country has which card type is not fixed; it's shuffled each game (§8.1).
 
 ---
 

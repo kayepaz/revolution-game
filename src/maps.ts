@@ -21,7 +21,7 @@ export interface MapJson {
 
 export interface CardType {
   name: string;
-  /** File in public/img/cards/ (from the 2001 site). */
+  /** File in public/img/cards/: the 2001 card art, restyled (design/cards/build_cards.py). */
   image: string;
 }
 
@@ -51,23 +51,23 @@ export interface MapRules {
 // From the 2001 config: <map>card<n>name / <map>card<n>pic, and the card values.
 const CARDS: Record<number, { types: [CardType, CardType, CardType]; defaults: CardDefaults }> = {
   0: {
-    types: [{ name: "Gun", image: "gun.gif" }, { name: "Knife", image: "knife.gif" }, { name: "Grenade", image: "grenade.gif" }],
+    types: [{ name: "Gun", image: "gun.webp" }, { name: "Knife", image: "knife.webp" }, { name: "Grenade", image: "grenade.webp" }],
     defaults: { armiesPerSet: 5, cardIncrement: 2, maxCardIncreases: 5, cardCountryBonus: 2 },
   },
   1: {
-    types: [{ name: "Beaver", image: "beaver.gif" }, { name: "Canoe", image: "canoe.gif" }, { name: "Hockey", image: "hockey.gif" }],
+    types: [{ name: "Beaver", image: "beaver.webp" }, { name: "Canoe", image: "canoe.webp" }, { name: "Hockey", image: "hockey.webp" }],
     defaults: { armiesPerSet: 5, cardIncrement: 2, maxCardIncreases: 5, cardCountryBonus: 2 },
   },
   2: {
-    types: [{ name: "DNA", image: "dna.jpg" }, { name: "Life", image: "life.jpg" }, { name: "Logic", image: "logic.jpg" }],
+    types: [{ name: "DNA", image: "dna.webp" }, { name: "Life", image: "life.webp" }, { name: "Logic", image: "logic.webp" }],
     defaults: { armiesPerSet: 3, cardIncrement: 2, maxCardIncreases: 4, cardCountryBonus: 2 },
   },
   3: {
-    types: [{ name: "Euler", image: "eulercard.jpg" }, { name: "Gauss", image: "gausscard.jpg" }, { name: "Newton", image: "newtoncard.jpg" }],
+    types: [{ name: "Euler", image: "eulercard.webp" }, { name: "Gauss", image: "gausscard.webp" }, { name: "Newton", image: "newtoncard.webp" }],
     defaults: { armiesPerSet: 5, cardIncrement: 2, maxCardIncreases: 5, cardCountryBonus: 2 },
   },
   4: {
-    types: [{ name: "Fast Food", image: "fastfood.gif" }, { name: "Obesity", image: "fatman.gif" }, { name: "Prison", image: "prison.gif" }],
+    types: [{ name: "Fast Food", image: "fastfood.webp" }, { name: "Obesity", image: "fatman.webp" }, { name: "Prison", image: "prison.webp" }],
     defaults: { armiesPerSet: 7, cardIncrement: 2, maxCardIncreases: 4, cardCountryBonus: 2 },
   },
 };

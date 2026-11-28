@@ -53,7 +53,8 @@ export function viewFor(state: GameState, viewer: Viewer) {
     mapId: state.mapId,
     mapSlug: state.mapSlug,
     diceSides: state.diceSides,
-    cardTypes: state.cardTypes,
+    // Names and pictures come from the current map data, so art updates reach games already running.
+    cardTypes: mapById(state.mapId)?.cardTypes ?? state.cardTypes,
     fog,
     turnOrder: state.turnOrder,
     players: state.players.map((p) => ({
