@@ -23,7 +23,8 @@ Each player account has:
 |---|---|
 | Name | Chosen at sign-up and shown to all players (unless the game is anonymous). **Players cannot change it** (§2.4) |
 | Email | Required and unique: one account per email. Used for login codes and turn alerts. Players can change it (§2.3) |
-| ntfy topic | Optional. Alerts are pushed to this ntfy topic |
+| ntfy topic | Optional. Alerts are pushed to this ntfy topic (§13) |
+| Email alert settings | On/off for each alert type (§13). All on by default |
 | Admin | Yes/no. Admins can rename and ban accounts (§2.4) |
 | Banned | Date and reason, if banned |
 | Last login date | Updated on each login |
@@ -37,6 +38,7 @@ Each player account has:
 - Names of the form "Player" followed by a number (e.g. "Player 3", "player3") are not allowed, because anonymous games use them (§4.3).
 
 ### 2.2 Sign-up and login
+- **Beta gate (temporary):** while the game is in limited beta, sign-up also asks for a shared beta password ("Currently in limited beta testing, please enter new user password:"). It is checked before anything else. The password is a Cloudflare secret (`BETA_PASSWORD`), not in the code; if it isn't set, sign-up is closed. Logging in to existing accounts never needs it.
 - **Sign-up:** the player enters a name and an email. A code is emailed to them. **The account is only created when they enter the code**, so nobody can claim a name with an email they don't control. If the name was taken by someone else in the meantime, sign-up fails at that point.
 - If the email already belongs to an account, sign-up sends a **login code** for that account instead. The screen shows the same "check your email" message either way, so sign-up can't be used to find out which emails are registered.
 - **Login:** the player enters their email and receives a code. Unknown emails get the same "check your email" response, with no email sent.
@@ -283,7 +285,10 @@ Players can see how many cards each opponent holds, but **not the card types or 
 
 - **In-game chat**, per game. Shows anonymous names in anonymous games.
 - **Game log**, per game: dice results, conquests, eliminations, card cashes, reinforcements, fortifications, skips and resignations.
-- **Alerts** go to email and/or the player's ntfy topic, if set. They are sent when it's your turn (or a new round starts in non-sequential), when a game you joined starts, and when a game you're in ends.
+- **Alerts** are sent when it's your turn (or a new round starts in non-sequential), when a game you joined starts, and when a game you're in ends.
+  - **Email:** each of the three types can be turned on or off on the preferences page. All on by default.
+  - **ntfy:** if the player has set an ntfy topic (on ntfy.sh), all three types are also pushed there. An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so the preferences page offers a random one and a "send a test" button (at most one test per 30 seconds).
+- **Preferences page:** name (read-only), change email (§2.3), email alert settings, ntfy topic.
 - **Player stats:** games played, wins, losses, plus a leaderboard.
 
 ---

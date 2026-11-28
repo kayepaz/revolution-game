@@ -5,6 +5,8 @@ import { codeEmail, EmailError, sendEmail, type EmailEnv } from "./email";
 
 export interface AuthEnv extends EmailEnv {
   DB: D1Database;
+  /** Beta gate (RULES.md §2.2). Secret; when unset, sign-up is closed. */
+  BETA_PASSWORD?: string;
 }
 
 // ---------------------------------------------------------------- settings
@@ -116,9 +118,15 @@ export interface Player {
   is_admin: number;
   banned_at: string | null;
   ban_reason: string | null;
+  alert_email_turn: number;
+  alert_email_game_start: number;
+  alert_email_game_end: number;
+  ntfy_test_at: string | null;
 }
 
-const PLAYER_COLS = "p.id, p.name, p.email, p.ntfy_topic, p.is_admin, p.banned_at, p.ban_reason";
+const PLAYER_COLS =
+  "p.id, p.name, p.email, p.ntfy_topic, p.is_admin, p.banned_at, p.ban_reason, " +
+  "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.ntfy_test_at";
 
 export const publicPlayer = (p: Player) => ({
   id: p.id,
@@ -126,6 +134,11 @@ export const publicPlayer = (p: Player) => ({
   email: p.email,
   ntfyTopic: p.ntfy_topic,
   isAdmin: p.is_admin === 1,
+  emailAlerts: {
+    turn: p.alert_email_turn === 1,
+    gameStart: p.alert_email_game_start === 1,
+    gameEnd: p.alert_email_game_end === 1,
+  },
 });
 
 function getCookie(request: Request, name: string) {
@@ -284,6 +297,11 @@ const CHECK_EMAIL = { ok: true, message: "Check your email for a 6-digit code." 
 
 async function signup(request: Request, env: AuthEnv) {
   const body = await readBody(request);
+  // §2.2 beta gate. Checked first, so it can't be used to probe names or emails.
+  if (!env.BETA_PASSWORD) throw new HttpError(403, "Sign-up is closed right now.");
+  if (!sameString(str(body.betaPassword).trim(), env.BETA_PASSWORD)) {
+    throw new HttpError(403, "That beta password isn't right.");
+  }
   const name = checkName(body.name);
   const email = checkEmail(body.email);
 
@@ -384,6 +402,67 @@ async function changeEmailVerify(request: Request, env: AuthEnv) {
   return json({ ok: true, player: publicPlayer({ ...player, email: row.email }) });
 }
 
+// ---------------------------------------------------------------- preferences (§13)
+
+const NTFY_SERVER = "https://ntfy.sh";
+const NTFY_TEST_GAP_MS = 30 * 1000;
+
+/** ntfy topics: 1–64 letters, digits, - and _. Empty means "no ntfy alerts". */
+export function checkNtfyTopic(raw: unknown): string | null {
+  const topic = str(raw).trim();
+  if (topic === "") return null;
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic)) {
+    throw new HttpError(400, "ntfy topics can only use letters, numbers, - and _ (up to 64).");
+  }
+  return topic;
+}
+
+async function savePreferences(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  const body = await readBody(request);
+  const updated = { ...player };
+
+  if ("ntfyTopic" in body) updated.ntfy_topic = checkNtfyTopic(body.ntfyTopic);
+  const alerts = body.emailAlerts;
+  if (alerts && typeof alerts === "object") {
+    const a = alerts as Record<string, unknown>;
+    const flag = (v: unknown, current: number) => (typeof v === "boolean" ? (v ? 1 : 0) : current);
+    updated.alert_email_turn = flag(a.turn, player.alert_email_turn);
+    updated.alert_email_game_start = flag(a.gameStart, player.alert_email_game_start);
+    updated.alert_email_game_end = flag(a.gameEnd, player.alert_email_game_end);
+  }
+
+  await env.DB.prepare(
+    `UPDATE players SET ntfy_topic = ?, alert_email_turn = ?, alert_email_game_start = ?, alert_email_game_end = ?
+     WHERE id = ?`,
+  )
+    .bind(updated.ntfy_topic, updated.alert_email_turn, updated.alert_email_game_start, updated.alert_email_game_end, player.id)
+    .run();
+  return json({ ok: true, player: publicPlayer(updated) });
+}
+
+async function ntfyTest(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  if (!player.ntfy_topic) throw new HttpError(400, "Save an ntfy topic first.");
+  if (player.ntfy_test_at && Date.parse(player.ntfy_test_at) > Date.now() - NTFY_TEST_GAP_MS) {
+    throw new HttpError(429, "Wait half a minute before sending another test.");
+  }
+  await env.DB.prepare("UPDATE players SET ntfy_test_at = ? WHERE id = ?").bind(nowIso(), player.id).run();
+
+  let res: Response;
+  try {
+    res = await fetch(`${NTFY_SERVER}/${player.ntfy_topic}`, {
+      method: "POST",
+      headers: { Title: "Revolution Game", Tags: "crossed_swords", Click: "https://revolutiongame.com/preferences.html" },
+      body: `Test alert for ${player.name}. Turn alerts will arrive like this.`,
+    });
+  } catch {
+    throw new HttpError(502, "Couldn't reach ntfy. Try again in a minute.");
+  }
+  if (!res.ok) throw new HttpError(502, `ntfy refused the test (HTTP ${res.status}).`);
+  return json({ ok: true, message: "Test sent. Check the ntfy app." });
+}
+
 // ---------------------------------------------------------------- admin (§2.4)
 
 async function requireAdmin(request: Request, env: AuthEnv) {
@@ -396,7 +475,7 @@ async function adminFind(request: Request, env: AuthEnv) {
   await requireAdmin(request, env);
   const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   const { results } = await env.DB.prepare(
-    `SELECT id, name, email, is_admin, banned_at, ban_reason, created_at, last_login_at FROM players
+    `SELECT id, name, email, is_admin, banned_at, ban_reason, created_at, last_login_at, login_count FROM players
      WHERE name LIKE ?1 OR email LIKE ?1 ORDER BY name LIMIT 50`,
   )
     .bind(`%${q.replace(/[%_]/g, "")}%`)
@@ -453,6 +532,8 @@ export async function handleAuth(request: Request, env: AuthEnv): Promise<Respon
     if (method === "GET" && path === "/api/me") return await me(request, env);
     if (method === "POST" && path === "/api/me/email") return await changeEmailStart(request, env);
     if (method === "POST" && path === "/api/me/email/verify") return await changeEmailVerify(request, env);
+    if (method === "POST" && path === "/api/me/preferences") return await savePreferences(request, env);
+    if (method === "POST" && path === "/api/me/ntfy/test") return await ntfyTest(request, env);
     if (method === "GET" && path === "/api/admin/players") return await adminFind(request, env);
 
     const m = path.match(/^\/api\/admin\/players\/(\d+)\/(rename|ban|unban)$/);

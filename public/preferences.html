@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Preferences — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <style>
+    :root { color-scheme: dark; --bg:#14110f; --fg:#efe6d8; --muted:#a89f92; --accent:#c8402e; --line:#2e2924; --ok:#7fa86a; --panel:#1a1613; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 Georgia, "Times New Roman", serif; }
+    .top { display:flex; align-items:center; gap:.8rem; padding:.8rem 1.2rem; border-bottom:1px solid var(--line);
+           font:500 .95rem/1 system-ui, sans-serif; }
+    .top img { width:32px; height:32px; }
+    .top .home { color:var(--fg); text-decoration:none; font:700 1.1rem Georgia, serif; margin-right:auto; }
+    .top a { color:var(--muted); } .top a:hover { color:var(--fg); }
+    .top button { background:none; border:0; color:var(--muted); font:inherit; cursor:pointer; text-decoration:underline; padding:0; }
+    main { max-width:36rem; margin:0 auto; padding:2rem 1.2rem 4rem; }
+    h1 { font-size:2rem; margin:0 0 1.5rem; }
+    section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1.2rem 1.3rem; margin-bottom:1.4rem; }
+    h2 { font-size:1.2rem; margin:0 0 .6rem; }
+    p { margin:.3rem 0; }
+    .muted, .hint { color:var(--muted); }
+    .hint { font:.85rem/1.45 system-ui, sans-serif; }
+    .hint a { color:var(--fg); }
+    label { display:block; font:500 .85rem/1.4 system-ui, sans-serif; color:var(--muted); margin:1rem 0 .3rem; }
+    input[type=text], input[type=email] { width:100%; padding:.65rem .8rem; background:#1d1916; border:1px solid var(--line);
+            border-radius:6px; color:var(--fg); font:1rem system-ui, sans-serif; }
+    input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+    input.code { font:700 1.5rem/1 ui-monospace, monospace; letter-spacing:.4em; text-align:center; max-width:12rem; }
+    .check { display:flex; gap:.7rem; align-items:flex-start; margin:.7rem 0; font:1rem/1.4 system-ui, sans-serif; cursor:pointer; }
+    .check input { width:1.15rem; height:1.15rem; margin-top:.1rem; accent-color:var(--accent); }
+    .check small { display:block; color:var(--muted); font-size:.82rem; }
+    .row { display:flex; gap:.6rem; flex-wrap:wrap; margin-top:.9rem; }
+    button.btn { padding:.6rem 1rem; border-radius:6px; border:1px solid var(--line); background:#24201c; color:var(--fg);
+                 font:600 .92rem system-ui, sans-serif; cursor:pointer; }
+    button.btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+    button.btn:disabled { opacity:.6; cursor:default; }
+    .name { font-size:1.4rem; }
+    .msg { font:.88rem/1.4 system-ui, sans-serif; min-height:1.3em; margin-top:.6rem; }
+    .msg.error { color:#ff8a78; } .msg.ok { color:var(--ok); }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+<header class="top">
+  <img src="/img/icon.svg" width="32" height="32" alt="">
+  <a class="home" href="/">Revolution Game</a>
+  <a href="/admin.html" id="admin-link" hidden>Admin</a>
+  <button type="button" id="logout">Log out</button>
+</header>
+
+<main id="page" hidden>
+  <h1>Preferences</h1>
+
+  <section>
+    <h2>Account</h2>
+    <p class="muted">Player name</p>
+    <p class="name" id="name"></p>
+    <p class="hint">Names can't be changed. If yours needs changing, ask an admin.</p>
+
+    <form id="email-start">
+      <label for="new-email">Email <span id="current-email" class="muted"></span></label>
+      <input id="new-email" type="email" autocomplete="email" placeholder="New email address" required>
+      <p class="hint">We'll send a code to the new address. Your email only changes once you enter it.</p>
+      <div class="row"><button class="btn">Send code</button></div>
+    </form>
+    <form id="email-verify" hidden>
+      <label for="email-code">Code sent to <span id="pending-email"></span></label>
+      <input id="email-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <div class="row"><button class="btn primary">Change email</button>
+        <button type="button" class="btn" id="email-cancel">Cancel</button></div>
+    </form>
+    <p class="msg" id="msg-email" role="status"></p>
+  </section>
+
+  <section>
+    <h2>Email alerts</h2>
+    <p class="hint">Sent to your email address. Changes save as you click.</p>
+    <label class="check"><input type="checkbox" id="alert-turn">
+      <span>It's my turn<small>Or a new round has started, in non-sequential games</small></span></label>
+    <label class="check"><input type="checkbox" id="alert-start">
+      <span>A game I joined has started</span></label>
+    <label class="check"><input type="checkbox" id="alert-end">
+      <span>A game I'm in has ended</span></label>
+    <p class="msg" id="msg-alerts" role="status"></p>
+  </section>
+
+  <section>
+    <h2>ntfy push alerts</h2>
+    <p class="hint">Get the same alerts as phone or desktop notifications with the free
+      <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy app</a>. Pick a topic here, then subscribe to the
+      same topic in the app. Leave it empty to turn ntfy alerts off.</p>
+    <p class="hint"><strong>Anyone who knows your topic can read your alerts</strong>, so use a hard-to-guess one.
+      The random button makes one for you.</p>
+    <form id="ntfy">
+      <label for="topic">ntfy topic (on ntfy.sh)</label>
+      <input id="topic" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <button class="btn primary">Save</button>
+        <button type="button" class="btn" id="random-topic">Make a random topic</button>
+        <button type="button" class="btn" id="test">Send a test</button>
+      </div>
+    </form>
+    <p class="msg" id="msg-ntfy" role="status"></p>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let me = null;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || `Something went wrong (${res.status}).`); e.status = res.status; throw e; }
+  return data;
+}
+function say(where, text, kind = "") { const el = $(where); el.textContent = text; el.className = "msg " + kind; }
+async function busy(btn, where, fn) {
+  if (btn) btn.disabled = true; say(where, "");
+  try { await fn(); } catch (e) { if (e.status === 401) location.href = "/login.html"; else say(where, e.message, "error"); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+function show(p) {
+  me = p;
+  $("name").textContent = p.name;
+  $("current-email").textContent = `(now ${p.email})`;
+  $("alert-turn").checked = p.emailAlerts.turn;
+  $("alert-start").checked = p.emailAlerts.gameStart;
+  $("alert-end").checked = p.emailAlerts.gameEnd;
+  $("topic").value = p.ntfyTopic || "";
+  $("admin-link").hidden = !p.isAdmin;
+}
+
+// Email change
+$("email-start").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-email", async () => {
+  const email = $("new-email").value.trim();
+  const r = await api("/api/me/email", { email });
+  $("pending-email").textContent = email;
+  $("email-start").hidden = true; $("email-verify").hidden = false; $("email-code").value = ""; $("email-code").focus();
+  say("msg-email", r.message, "ok");
+}); };
+$("email-verify").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-email", async () => {
+  const r = await api("/api/me/email/verify", { code: $("email-code").value });
+  show(r.player); $("new-email").value = "";
+  $("email-verify").hidden = true; $("email-start").hidden = false;
+  say("msg-email", "Email changed.", "ok");
+}); };
+$("email-cancel").onclick = () => { $("email-verify").hidden = true; $("email-start").hidden = false; say("msg-email", ""); };
+
+// Email alerts: save on every change
+for (const id of ["alert-turn", "alert-start", "alert-end"]) {
+  $(id).onchange = () => busy(null, "msg-alerts", async () => {
+    const r = await api("/api/me/preferences", { emailAlerts: {
+      turn: $("alert-turn").checked, gameStart: $("alert-start").checked, gameEnd: $("alert-end").checked } });
+    show(r.player); say("msg-alerts", "Saved.", "ok");
+  });
+}
+
+// ntfy
+$("ntfy").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-ntfy", async () => {
+  const r = await api("/api/me/preferences", { ntfyTopic: $("topic").value });
+  show(r.player);
+  say("msg-ntfy", r.player.ntfyTopic ? `Saved. Subscribe to "${r.player.ntfyTopic}" in the ntfy app.` : "ntfy alerts are off.", "ok");
+}); };
+$("random-topic").onclick = () => {
+  const chars = "abcdefghijkmnpqrstuvwxyz23456789", b = crypto.getRandomValues(new Uint8Array(16));
+  $("topic").value = "revolution-" + [...b].map((x) => chars[x % chars.length]).join("");
+  say("msg-ntfy", "Random topic made. Press Save to keep it.");
+};
+$("test").onclick = (e) => busy(e.target, "msg-ntfy", async () => {
+  if (($("topic").value.trim() || null) !== (me.ntfyTopic || null)) throw new Error("Save the topic first, then send a test.");
+  const r = await api("/api/me/ntfy/test", {});
+  say("msg-ntfy", r.message, "ok");
+});
+
+$("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
+
+api("/api/me").then((r) => { show(r.player); $("page").hidden = false; })
+  .catch(() => { location.href = "/login.html"; });
+</script>
+</body>
+</html>
