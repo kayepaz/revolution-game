@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revolution Game maps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working tool for the dev team, confident and plain.
+   IDEA: the campaign table: the map is laid out, everything else is the legend in the margin.
+   PICTURE: the rebuilt vector map itself, full width, live.
+   COLOUR and TYPE: white table, black ink, revolution red accent; Archivo 800 + Archivo.
+   LAYOUT: tabs, map, then legend panel beside (stacks under 900px), notes below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141416);--panel:light-dark(#f4f4f2,#1e1f23);--ink:light-dark(#141414,#ececec);--mute:light-dark(#5d5d5d,#a3a3a3);--line:light-dark(#dcdcd8,#34353a);--red:#d7263d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1400px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-weight:800;font-size:22px;margin:0 0 10px;line-height:1.2}
+p{margin:0 0 12px;max-width:68ch}
+.lede{color:var(--mute)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 14px}
+.tabs button,.ctl button,select{font:600 15px Archivo,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctl button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.mapbox{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
+.mapbox svg{display:block;width:100%;height:auto}
+.mapbox path.c{cursor:pointer;transition:opacity .15s}
+.mapbox.sel path.c{opacity:.35}
+.mapbox.sel path.c.on,.mapbox.sel path.c.nb{opacity:1}
+.mapbox path.c.on{stroke:var(--red);stroke-width:4}
+.mapbox path.c.nb{stroke:#fff;stroke-width:3}
+.mapbox path.c:hover{filter:brightness(1.12)}
+.mapbox .conn.hot{stroke:var(--red);opacity:1;stroke-dasharray:none;stroke-width:3}
+.tip{position:absolute;pointer-events:none;background:#141414;color:#fff;font-size:14px;padding:6px 10px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-130%);opacity:0;transition:opacity .1s}
+.side{background:var(--panel);border-radius:14px;padding:18px;border:1px solid var(--line)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+select{width:100%;margin-bottom:14px}
+.info h3{margin:0;font-size:20px;font-weight:800}
+.info .k{color:var(--mute);font-size:14px}
+.nb-list{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.nb-list li{font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.legend{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
+.legend li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.legend .sw{width:16px;height:16px;border-radius:4px}
+.legend .b{font-weight:800;white-space:nowrap}
+.legend .n{color:var(--mute);font-size:13px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:10px 0 0}
+.stats b{color:var(--ink);font-size:18px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;font-size:13px;line-height:1.5;overflow-x:auto}
+ul.notes{padding-left:20px;margin:0}ul.notes li{margin-bottom:8px;max-width:70ch}
+.small{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Revolution Game maps, rebuilt as vector art</h1>
+  <p class="lede">All five maps from the 2001 site, traced from the original artwork into SVG paths and wired to the old database's countries, adjacency, continents and bonuses. Hover a country, click it to see what it can attack.</p>
+  <div class="tabs" role="tablist" id="tabs"></div>
+</header>
+
+<main class="band" style="padding-top:0">
+  <div class="grid">
+    <div>
+      <div class="mapbox" id="mapbox"><div class="tip" id="tip"></div></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <aside class="side">
+      <div class="ctl">
+        <button id="mAtlas" aria-pressed="true">Atlas</button>
+        <button id="mGame" aria-pressed="false">Game preview</button>
+        <button id="mShuffle" hidden>Re-deal</button>
+      </div>
+      <label class="small" for="find">Find a country</label>
+      <select id="find"></select>
+      <div class="info" id="info"><p class="small">Click a country on the map, or pick one above.</p></div>
+      <ul class="legend" id="legend"></ul>
+    </aside>
+  </div>
+</main>
+
+<section class="band">
+  <div class="cols">
+    <div>
+      <h2>How the new app should use these</h2>
+      <p>Drop the image map. Each map is one JSON file the Worker serves (or bundles), and the client draws it as inline SVG with one <code>&lt;path&gt;</code> per country. The SVG scales to any screen through its <code>viewBox</code>, the browser handles hit-testing, and ownership is just a fill or badge colour, so there's no per-player image to render on the server.</p>
+      <p>Keep the rules data (adjacency, continents) server-side as the source of truth. The client only needs paths, label points and connectors for drawing.</p>
+<pre>type MapData = {
+  id: number; slug: string; name: string;
+  minPlayers: number; maxPlayers: number;
+  viewBox: [0, 0, number, number];
+  continents: { id: number; name: string; bonus: number;
+                countries: number[] }[];
+  countries: { id: number; name: string; continent: number;
+               color: string;         // base fill
+               path: string;          // SVG path d, even-odd
+               label: [number, number]; // troop badge centre
+               labelRoom: number }[]; // radius that fits there
+  adjacency: [number, number][];     // undirected
+  connectors: ({ a: number; b: number; line: [[number, number], [number, number]] }
+             | { a: number; b: number; wrap: true;
+                 aStub: [[number, number], [number, number]];
+                 bStub: [[number, number], [number, number]] })[];
+  decor: string;                     // non-playable land (US map)
+};</pre>
+    </div>
+    <div>
+      <h2>What to check in the old data</h2>
+      <ul class="notes">
+        <li><b>Five one-way adjacencies.</b> The old table lists these only in one direction: Henon Harga Unisable→Pazdokeen and Aroly→Klinc; Shapes Purple Heart→Purple People Eater; US Arkansas→Texas and Oregon→California. The JSON treats them as two-way, which is what the rules say.</li>
+        <li><b>Borders with no adjacency.</b> In the artwork these pairs touch but aren't adjacent in the data: North Africa and South Africa; Northern B.C. and Western Alberta, Northern Saskatchewan and Southern Manitoba, Northern Manitoba and Northwest Territories; Colorado and Arizona (Four Corners). Several Shapes pieces meet only at a corner. Probably intentional, but worth a look.</li>
+        <li><b>Wrap-around links.</b> Alaska–Kamchatka, Oregon–Maine and California–North Carolina go off the map edges, as they did in the original.</li>
+        <li><b>Greenland includes the Arctic islands</b> on Global Conquest, matching the original colours and Greenland's adjacency to Northwest Territories and Central Canada.</li>
+        <li><b>Card types aren't in the database.</b> Each map has three card images, but no table says which country gets which type.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small" style="margin-top:20px">Game preview deals countries at random to four sample players, with the rules' starting 3 troops each.</p>
+</section>
+
+<script>
+{
+const MAPS=[['global-conquest','Global Conquest'],['canadian-separation','Canadian Separation'],['henon-harga','Henon Harga'],['shapes','Shapes'],['united-states-of-advertising','United States of Advertising']];
+const THEME={
+ 'global-conquest':{s0:'#e3eef5',s1:'#c3d9e8',bd:'#ffffff',bw:1.1,cn:'#3d5266'},
+ 'canadian-separation':{s0:'#edf3f6',s1:'#d3e2ea',bd:'#ffffff',bw:1.3,cn:'#3d5266'},
+ 'henon-harga':{s0:'#f4f7fc',s1:'#dfe8f6',bd:'#2a2440',bw:1,cn:'#2a2440',halo:'#3d5bd9'},
+ 'shapes':{s0:'#faf8f3',s1:'#ece8de',bd:'#2b2a33',bw:2.4,cn:'#2b2a33'},
+ 'united-states-of-advertising':{s0:'#2c4470',s1:'#1d2f50',bd:'#1b1d22',bw:1,cn:'#e8eef7',dc:'#4a4f5a',ds:'#30343c'}};
+const PLAYERS=[['Kaye','#d7263d'],['Mark','#1b6ef3'],['Player 3','#f2a516'],['Player 4','#7a3fd1']];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const cache={};let cur=null,data=null,mode='atlas',owners={},sel=null;
+const tabs=$('tabs'),box=$('mapbox'),tip=$('tip');
+tabs.innerHTML=MAPS.map(([s,n])=>`<button role="tab" id="t-${s}" data-s="${s}" aria-selected="false">${n}</button>`).join('');
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b)location.hash=b.dataset.s});
+async function load(slug){
+  if(!cache[slug]){const r=await fetch(`../maps/${slug}.json`);cache[slug]=await r.json()}
+  return cache[slug];
+}
+function deal(){owners={};const ids=data.countries.map(c=>c.id).sort(()=>Math.random()-.5);ids.forEach((id,i)=>owners[id]=i%PLAYERS.length)}
+function draw(){
+  const d=data,t=THEME[d.slug],[,,W,H]=d.viewBox;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.name)} map"><defs>
+  <radialGradient id="sea" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="${t.s0}"/><stop offset="1" stop-color="${t.s1}"/></radialGradient>
+  <filter id="sh" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/><feOffset dy="1.6"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="halo" x="-10%" y="-10%" width="120%" height="120%"><feMorphology operator="dilate" radius="5" in="SourceAlpha"/><feGaussianBlur stdDeviation="7" result="g"/><feFlood flood-color="${t.halo||'#000'}" flood-opacity=".55"/><feComposite in2="g" operator="in"/></filter></defs>
+  <rect width="${W}" height="${H}" fill="url(#sea)"/>`;
+  if(d.decor)s+=`<path d="${d.decor}" fill="${t.dc}" stroke="${t.ds||'none'}" fill-rule="evenodd"/>`;
+  if(t.halo)s+=`<g filter="url(#halo)">${d.countries.map(c=>`<path d="${c.path}" fill-rule="evenodd"/>`).join('')}</g>`;
+  s+=`<g stroke="${t.cn}" stroke-width="2" stroke-linecap="round" fill="none">`+d.connectors.map(c=>{
+    const segs=c.wrap?[c.aStub,c.bStub]:[c.line];
+    return segs.map(([[a,b],[p,q]])=>`<line class="conn" data-a="${c.a}" data-b="${c.b}" x1="${a}" y1="${b}" x2="${p}" y2="${q}" stroke-dasharray="1 6" opacity=".75"/>`).join('')}).join('')+'</g>';
+  s+=`<g filter="url(#sh)" stroke="${t.bd}" stroke-width="${t.bw}" stroke-linejoin="round">`+d.countries.map(c=>{
+    const fill=mode==='game'?mix(PLAYERS[owners[c.id]][1],c.color):c.color;
+    return `<path class="c" data-id="${c.id}" fill="${fill}" fill-rule="evenodd" d="${c.path}"/>`}).join('')+'</g>';
+  if(mode==='game'){s+='<g font-family="Archivo,sans-serif" font-weight="800" text-anchor="middle" pointer-events="none">'+d.countries.map(c=>{
+    const [x,y]=c.label,r=Math.max(9,Math.min(13,c.labelRoom));
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${PLAYERS[owners[c.id]][1]}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+r*.38}" font-size="${r*1.1}" fill="#fff">3</text>`}).join('')+'</g>'}
+  s+='</svg>';
+  box.querySelector('svg')?.remove();box.insertAdjacentHTML('afterbegin',s);
+  if(sel!=null)select(sel);
+}
+function mix(a,b){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const p=h(a),q=h(b);return '#'+p.map((v,i)=>Math.round(v*.62+q[i]*.38).toString(16).padStart(2,'0')).join('')}
+const nbrs=id=>data.adjacency.filter(p=>p.includes(id)).map(p=>p[0]===id?p[1]:p[0]);
+const byId=id=>data.countries.find(c=>c.id===id);
+function select(id){
+  sel=id;const svg=box.querySelector('svg');
+  svg.querySelectorAll('path.c').forEach(p=>p.classList.remove('on','nb'));
+  svg.querySelectorAll('.conn').forEach(l=>l.classList.remove('hot'));
+  if(id==null){box.classList.remove('sel');$('info').innerHTML='<p class="small">Click a country on the map, or pick one above.</p>';$('find').value='';return}
+  box.classList.add('sel');const n=nbrs(id);
+  svg.querySelector(`path.c[data-id="${id}"]`).classList.add('on');
+  n.forEach(k=>svg.querySelector(`path.c[data-id="${k}"]`)?.classList.add('nb'));
+  svg.querySelectorAll(`.conn[data-a="${id}"],.conn[data-b="${id}"]`).forEach(l=>l.classList.add('hot'));
+  const c=byId(id),ct=data.continents.find(k=>k.id===c.continent);
+  $('info').innerHTML=`<h3>${esc(c.name)}</h3><div class="k">${esc(ct.name)} · continent bonus +${ct.bonus} · id ${c.id}</div>
+   <p class="small" style="margin:10px 0 0">Adjacent to ${n.length}:</p><ul class="nb-list">${n.map(k=>`<li>${esc(byId(k).name)}</li>`).join('')}</ul>`;
+  $('find').value=String(id);
+  svg.querySelector(`path.c[data-id="${id}"]`).parentNode.appendChild(svg.querySelector(`path.c[data-id="${id}"]`));
+}
+box.addEventListener('click',e=>{const p=e.target.closest('path.c');if(!p){select(null);return}const id=+p.dataset.id;select(sel===id?null:id)});
+box.addEventListener('mousemove',e=>{const p=e.target.closest('path.c');if(!p){tip.style.opacity=0;return}
+  const r=box.getBoundingClientRect(),c=byId(+p.dataset.id);tip.textContent=c.name+(mode==='game'?' · '+PLAYERS[owners[c.id]][0]:'');
+  tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px';tip.style.opacity=1});
+box.addEventListener('mouseleave',()=>tip.style.opacity=0);
+$('find').addEventListener('change',e=>select(e.target.value===''?null:+e.target.value));
+function setMode(m){mode=m;$('mAtlas').setAttribute('aria-pressed',m==='atlas');$('mGame').setAttribute('aria-pressed',m==='game');$('mShuffle').hidden=m!=='game';if(m==='game')deal();draw()}
+$('mAtlas').onclick=()=>setMode('atlas');$('mGame').onclick=()=>setMode('game');$('mShuffle').onclick=()=>{deal();draw()};
+async function show(slug){
+  if(!MAPS.some(m=>m[0]===slug))slug=MAPS[0][0];
+  cur=slug;sel=null;box.classList.remove('sel');
+  tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.s===slug));
+  data=await load(slug);if(cur!==slug)return;
+  deal();draw();select(null);
+  const cs=[...data.countries].sort((a,b)=>a.name.localeCompare(b.name));
+  $('find').innerHTML='<option value="">Choose…</option>'+cs.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('legend').innerHTML=data.continents.map(k=>{const sw=byId(k.countries[0])?.color||'#999';
+    return `<li><span class="sw" style="background:${sw}"></span><span>${esc(k.name)} <span class="n">${k.countries.length} countries</span></span><span class="b">+${k.bonus}</span></li>`}).join('');
+  $('stats').innerHTML=`<span><b>${data.countries.length}</b> countries</span><span><b>${data.continents.length}</b> continents</span><span><b>${data.adjacency.length}</b> borders</span><span><b>${data.minPlayers}–${data.maxPlayers}</b> players</span>`;
+}
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+}
+</script>
+</body>
+</html>

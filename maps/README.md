@@ -1,5 +1,7 @@
 # Maps
 
+Interactive viewer: https://kayepaz.github.io/revolution-game/viewer/ (source in `viewer/index.html`).
+
 One JSON + one SVG per map, rebuilt from the 2001 artwork and `revolution.mdb`.
 
 - `*.json`: the map data the app uses. Country `id`s match `tblcountry.countryid` and continent `id`s match `tblbonus.contid`.
