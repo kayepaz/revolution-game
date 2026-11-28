@@ -44,6 +44,7 @@ Every game is set up by its creator. Once a game is created its settings are loc
 Revolution Game is open source under the **GNU AGPL-3.0** licence. It's led jointly by **Kaye Pasenau** and **Mark Baumback**. Bug reports, ideas and pull requests are welcome.
 
 - Full rules: [RULES.md](RULES.md)
+- Maps: [maps/README.md](maps/README.md)
 - Play: [revolutiongame.com](https://revolutiongame.com)
 
 *Built with TypeScript on Cloudflare Workers.*

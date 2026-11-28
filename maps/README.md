@@ -1,0 +1,30 @@
+# Maps
+
+One JSON + one SVG per map, rebuilt from the 2001 artwork and `revolution.mdb`.
+
+- `*.json`: the map data the app uses. Country `id`s match `tblcountry.countryid` and continent `id`s match `tblbonus.contid`.
+  - `countries[].path`: SVG path (even-odd fill) in `viewBox` units, which are 2× the original 760 px images.
+  - `countries[].label` / `labelRoom`: centre and radius for a troop badge (the most interior point of the country).
+  - `countries[].legacyXY`: the original `tblcountry.x,y`, kept for reference.
+  - `adjacency`: undirected pairs, symmetrised from `tbladjancency`.
+  - `connectors`: lines to draw for adjacent countries that don't share a border. `wrap: true` means both ends run off the map edge.
+  - `decor`: non-playable land (only used on the US map).
+- `*.svg`: standalone styled renders, useful for previews, thumbnails and the README.
+
+## Regenerating
+
+`tools/maps/` has the pipeline (Python 3, numpy, scipy, scikit-image, opencv):
+
+1. `mdbread.py revolution.mdb maps.json tblmap tblcountry tbladjancency tblcont tblbonus` reads the Access DB (Jet 4) without mdbtools.
+2. `seg.py 0 1 2 3 4` segments each `mapview.jpg` into countries (watershed seeded from the DB points). `seed_overrides.json` holds the manual fixes: seeds that were off-country, extra seeds, Rhode Island and Maryland painted from raw pixels, and the seahorse removed.
+3. `vectorize.py 0 1 2 3 4` smooths, traces and writes the JSON (fits true circles on Shapes).
+4. `render.py <slug>...` writes the SVGs.
+
+Paths are hard-coded to the working folders, so adjust them before rerunning.
+
+## Data issues found in the legacy DB
+
+- **One-way adjacencies** (made two-way in the JSON, per RULES.md): Henon Harga Unisable→Pazdokeen and Aroly→Klinc; Shapes Purple Heart→Purple People Eater; US Arkansas→Texas and Oregon→California.
+- **Touch in the art but aren't adjacent in the data:** Global Conquest North Africa/South Africa; Canadian Separation Northern B.C./Western Alberta, Northern Saskatchewan/Southern Manitoba, Northern Manitoba/Northwest Territories; US Colorado/Arizona (a corner touch); several Shapes pieces that meet at a corner.
+- **Global Conquest:** the Arctic islands are coloured as Greenland and treated as part of it, which fits Greenland's adjacency to Northwest Territories and Central Canada.
+- **Card types:** each map has three card pictures, but the DB doesn't say which country gets which type.
