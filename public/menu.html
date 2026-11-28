@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Games — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <div class="spread">
+    <h1 id="hello">Games</h1>
+    <a class="btn primary big" href="/create.html">Create a game</a>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+
+  <h2>Your games</h2>
+  <div class="games" id="mine"></div>
+  <p class="empty" id="mine-empty" hidden>You're not in any games yet. Create one, or join an open game below.</p>
+
+  <h2 style="margin-top:2.2rem">Open games</h2>
+  <p class="muted small" style="margin-top:-.4rem">Games waiting for players. A game starts as soon as every seat is filled, or when its creator starts it early.</p>
+  <div class="games" id="open"></div>
+  <p class="empty" id="open-empty" hidden>No open games right now. Why not create one?</p>
+</main>
+
+<script type="module">
+import { $, api, esc, initPage, say, shortSettings, ago } from "/js/common.js";
+
+function status(g) {
+  if (g.status === "lobby" || g.status === "starting") return `<span class="badge lobby">Lobby ${g.playerCount}/${g.config.maxPlayers}</span>`;
+  if (g.status === "active") return `<span class="badge active">Playing</span>`;
+  return `<span class="badge">Finished</span>`;
+}
+
+function card(g, open) {
+  const names = g.players.map((p) => p.isMe ? `<strong>${esc(p.name)}</strong>` : esc(p.name)).join(", ");
+  const seats = g.config.maxPlayers - g.playerCount;
+  const when = g.status === "lobby" ? `created ${ago(g.createdAt)}` : g.startedAt ? `started ${ago(g.startedAt)}` : "";
+  const join = open ? `<button class="btn primary" data-join="${g.id}">Join</button>` : "";
+  return `<div class="game">
+      <div class="spread"><span class="title">${esc(g.map.name)}</span>${status(g)}</div>
+      <div class="meta">${esc(shortSettings(g.config))}</div>
+      <div class="who">${names}${g.status === "lobby" && seats > 0 ? ` <span class="muted">+ ${seats} open seat${seats === 1 ? "" : "s"}</span>` : ""}</div>
+      <div class="meta">${esc(when)}</div>
+      <div class="actions">${join}<a class="btn" href="/game.html?id=${g.id}">${open ? "Details" : "Open"}</a></div>
+    </div>`;
+}
+
+async function load() {
+  const [mine, open] = await Promise.all([api("/api/games?view=mine"), api("/api/games?view=open")]);
+  $("mine").innerHTML = mine.games.map((g) => card(g, false)).join("");
+  $("mine-empty").hidden = mine.games.length > 0;
+  $("open").innerHTML = open.games.map((g) => card(g, true)).join("");
+  $("open-empty").hidden = open.games.length > 0;
+}
+
+$("open").addEventListener("click", async (e) => {
+  const id = e.target.closest("[data-join]")?.dataset.join;
+  if (!id) return;
+  e.target.disabled = true;
+  try { await api(`/api/games/${id}/join`, {}); location.href = `/game.html?id=${id}`; }
+  catch (err) { say("msg", err.message, "error"); e.target.disabled = false; load(); }
+});
+
+const me = await initPage("menu");
+$("hello").textContent = `Welcome, ${me.name}`;
+await load().catch((err) => say("msg", err.message, "error"));
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 30000);
+</script>
+</body>
+</html>

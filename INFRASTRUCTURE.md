@@ -10,7 +10,8 @@ Everything runs on one Cloudflare account. Code deploys automatically from this 
 | Website and API | Worker, with static assets from `public/` | `revolution-game` |
 | Accounts, lobbies, stats | D1 database, bound as `DB` | `revolution-game` (`f4a21484-babe-4140-b610-a2b80c51fdbe`), WNAM |
 | Preview database | D1 database, bound as `DB` in Previews only | `revolution-game-preview` (`7b3cddba-6880-449d-9447-9de64fde6dda`), WNAM |
-| Live games | Durable Object class `GameRoom` (SQLite), bound as `GAME` | one object per game |
+| Live games | Durable Object class `GameRoom` (SQLite), bound as `GAME` | one object per started game; only reached through the Worker |
+| Daily clean-up | Cron Trigger, 11:17 UTC | deletes lobbies older than 30 days |
 | Login codes and alerts by email | Email Service (Email Sending), bound as `EMAIL` | sends from `noreply@revolutiongame.com` |
 | Map viewer (dev preview) | GitHub Pages | https://kayepaz.github.io/revolution-game/viewer/ |
 

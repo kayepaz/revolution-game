@@ -50,7 +50,7 @@
       <p class="soon">Coming soon.</p>
     </div>
     <nav>
-      <a href="/login.html">Log in or sign up</a>
+      <a href="/login.html" id="play">Log in or sign up</a>
       <a href="https://kayepaz.github.io/revolution-game/viewer/">Preview the maps</a>
       <a href="https://github.com/kayepaz/revolution-game">Follow on GitHub</a>
     </nav>
@@ -60,5 +60,9 @@
            alt="The five Revolution Game maps — Global Conquest, Canadian Separation, Henon Harga, Shapes and United States of Advertising — laid out on a campaign table with toy tanks, dice, cards and flags.">
     </figure>
   </main>
+  <script>
+    // Logged in? Go straight to the games menu.
+    fetch("/api/me").then((r) => { if (r.ok) { const a = document.getElementById("play"); a.href = "/menu.html"; a.textContent = "Play"; } }).catch(() => {});
+  </script>
 </body>
 </html>

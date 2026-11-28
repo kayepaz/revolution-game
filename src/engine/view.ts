@@ -1,0 +1,75 @@
+// What one viewer may see of a game (RULES.md §4.3, §12).
+
+import { mapById } from "../maps";
+import type { GameState } from "./state";
+
+export interface Viewer {
+  /** The viewer's player id, or null for a spectator. */
+  playerId: number | null;
+}
+
+/** Display name: "Player N" (join order) in anonymous games until they finish (§4.3). */
+export function displayName(state: GameState, playerId: number): string {
+  const p = state.players.find((x) => x.id === playerId)!;
+  if (!state.config.anonymous) return p.name;
+  return state.stage === "finished" ? `Player ${p.slot} (${p.name})` : `Player ${p.slot}`;
+}
+
+/** Countries whose troop counts (and, in full fog, owners) the viewer can see (§12.1). */
+export function visibleCountries(state: GameState, viewer: Viewer): Set<number> {
+  const all = Object.keys(state.countries).map(Number);
+  if (state.config.fog === "off" || state.stage === "finished") return new Set(all);
+  const map = mapById(state.mapId)!;
+  const seen = new Set<number>();
+  // Spectators see as a player owning nothing (§12.3); during a draft everyone sees everything claimed.
+  if (viewer.playerId === null) return seen;
+  for (const id of all) {
+    if (state.countries[id].owner === viewer.playerId) {
+      seen.add(id);
+      for (const n of map.neighbours[id]) seen.add(n);
+    }
+  }
+  return seen;
+}
+
+export function viewFor(state: GameState, viewer: Viewer) {
+  const visible = visibleCountries(state, viewer);
+  const fog = state.stage === "finished" ? "off" : state.config.fog;
+  const countries: Record<number, { owner: number | null; troops: number | null }> = {};
+  for (const [key, c] of Object.entries(state.countries)) {
+    const id = Number(key);
+    const seen = visible.has(id);
+    countries[id] = {
+      // Full fog hides owners too; draft claims are always public.
+      owner: fog === "full" && !seen && state.stage !== "draft" ? null : c.owner,
+      troops: fog === "off" || seen ? c.troops : null,
+    };
+  }
+
+  const me = viewer.playerId === null ? null : state.players.find((p) => p.id === viewer.playerId) ?? null;
+  return {
+    gameId: state.gameId,
+    stage: state.stage,
+    mapId: state.mapId,
+    mapSlug: state.mapSlug,
+    diceSides: state.diceSides,
+    cardTypes: state.cardTypes,
+    fog,
+    turnOrder: state.turnOrder,
+    players: state.players.map((p) => ({
+      id: p.id,
+      name: displayName(state, p.id),
+      status: p.status,
+      cardCount: p.hand.length, // §12.2: counts only
+      isMe: p.id === viewer.playerId,
+    })),
+    countries,
+    drawPileCount: state.drawPile.length,
+    setsCashed: state.setsCashed,
+    draft: state.draft ? { next: state.draft.order[state.draft.next] ?? null, picksLeft: state.draft.order.length - state.draft.next } : null,
+    turn: state.turn,
+    winner: state.winner,
+    myHand: me ? me.hand.map((i) => state.deck[i]) : null,
+    startedAt: state.startedAt,
+  };
+}

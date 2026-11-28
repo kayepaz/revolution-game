@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Game — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/site.css">
+  <style>
+    .layout { display:grid; grid-template-columns:minmax(0, 1fr) 20rem; gap:1.4rem; align-items:start; }
+    @media (max-width: 900px) { .layout { grid-template-columns:1fr; } }
+    .seats { list-style:none; padding:0; margin:0; }
+    .seats li { display:flex; align-items:center; gap:.7rem; padding:.55rem 0; border-bottom:1px solid var(--line); }
+    .seats li:last-child { border-bottom:0; }
+    .seat-no { width:1.8rem; height:1.8rem; border-radius:50%; display:grid; place-items:center; background:#2a231e; font:700 .8rem system-ui; color:var(--muted); }
+    .seats .open { color:var(--muted); font-style:italic; }
+    .board { position:relative; background:#0f0d0b; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+    .board svg { display:block; width:100%; height:auto; }
+    .board path.c { cursor:pointer; transition:filter .12s; }
+    .board path.c:hover { filter:brightness(1.12); }
+    .tip { position:absolute; pointer-events:none; background:#000c; color:#fff; padding:.35rem .55rem; border-radius:6px; font-size:.82rem; white-space:nowrap; transform:translate(-50%, -130%); }
+    .players { list-style:none; padding:0; margin:0; }
+    .players li { display:grid; grid-template-columns:1rem 1fr auto; gap:.6rem; align-items:center; padding:.5rem 0; border-bottom:1px solid var(--line); font-size:.92rem; }
+    .players li:last-child { border-bottom:0; }
+    .players .sw { width:1rem; height:1rem; border-radius:4px; }
+    .players .stats { color:var(--muted); font-size:.8rem; text-align:right; }
+    .players .now { box-shadow:inset 3px 0 0 var(--accent); padding-left:.4rem; }
+    .players .out { opacity:.5; text-decoration:line-through; }
+    .hand { display:flex; flex-wrap:wrap; gap:.4rem; }
+    .hand .cardx { border:1px solid var(--line); border-radius:6px; padding:.35rem .55rem; font-size:.82rem; background:#221d19; }
+    details summary { cursor:pointer; color:var(--muted); }
+    .notice { border-left:3px solid var(--warn); padding:.6rem .9rem; background:#211b14; border-radius:0 8px 8px 0; font-size:.9rem; margin-bottom:1rem; }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <p class="msg" id="msg" role="status"></p>
+  <div id="page" hidden>
+    <div class="spread" style="margin-bottom:1rem">
+      <h1 id="title" style="margin:0"></h1>
+      <span id="status"></span>
+    </div>
+
+    <!-- Lobby -->
+    <div id="lobby" class="layout" hidden>
+      <div>
+        <section class="panel">
+          <div class="spread"><h2 style="margin:0">Players</h2><span class="muted small" id="seat-count"></span></div>
+          <ul class="seats" id="seats"></ul>
+        </section>
+        <div class="row" id="lobby-actions"></div>
+        <p class="muted small" id="lobby-note"></p>
+      </div>
+      <section class="panel"><h2>Settings</h2><div id="lobby-settings"></div></section>
+    </div>
+
+    <!-- Started -->
+    <div id="started" class="layout" hidden>
+      <div>
+        <div class="notice" id="notice"></div>
+        <div class="board" id="board"><div class="tip" id="tip" hidden></div></div>
+      </div>
+      <div>
+        <section class="panel">
+          <h2 id="turn-title">Players</h2>
+          <p class="muted small" id="turn-info" style="margin-top:-.4rem"></p>
+          <ul class="players" id="players"></ul>
+        </section>
+        <section class="panel" id="hand-panel" hidden>
+          <h3>Your cards</h3>
+          <div class="hand" id="hand"></div>
+          <p class="muted small" id="set-info"></p>
+        </section>
+        <section class="panel"><details><summary>Game settings</summary><div style="margin-top:.8rem" id="game-settings"></div></details></section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script type="module">
+import { $, api, esc, initPage, say, settingsList, setValues } from "/js/common.js";
+import { boardSvg, colourFor, loadMap } from "/js/board.js";
+
+const id = new URLSearchParams(location.search).get("id");
+let game = null, timer = null;
+
+function badge(g) {
+  if (g.status === "lobby" || g.status === "starting") return `<span class="badge lobby">Waiting for players</span>`;
+  if (g.status === "active") return `<span class="badge active">Playing</span>`;
+  return `<span class="badge">Finished</span>`;
+}
+
+function renderLobby(g) {
+  $("lobby").hidden = false; $("started").hidden = true;
+  const seats = [];
+  for (let slot = 1; slot <= g.config.maxPlayers; slot++) {
+    const p = g.players.find((x) => x.slot === slot);
+    seats.push(p
+      ? `<li><span class="seat-no">${slot}</span><span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${p.isCreator && !g.config.anonymous ? " <span class='muted small'>· created the game</span>" : ""}</span></li>`
+      : `<li><span class="seat-no">${slot}</span><span class="open">Open seat</span></li>`);
+  }
+  $("seats").innerHTML = seats.join("");
+  $("seat-count").textContent = `${g.playerCount} of ${g.config.maxPlayers} · needs ${g.config.minPlayers} to start`;
+  const y = g.you, acts = [];
+  if (y.canJoin) acts.push(`<button class="btn primary big" data-act="join">Join this game</button>`);
+  if (y.canStart) acts.push(`<button class="btn primary big" data-act="start">Start now with ${g.playerCount} players</button>`);
+  if (y.canLeave) acts.push(`<button class="btn" data-act="leave">Leave</button>`);
+  if (y.canCancel) acts.push(`<button class="btn danger" data-act="cancel">Cancel game</button>`);
+  $("lobby-actions").innerHTML = acts.join("");
+  const expires = new Date(g.expiresAt).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  $("lobby-note").textContent = `Starts automatically when all ${g.config.maxPlayers} seats are filled. If it hasn't started by ${expires}, the lobby is deleted.`;
+  $("lobby-settings").innerHTML = settingsList(g.config, g.map.name);
+}
+
+async function renderStarted(g) {
+  $("lobby").hidden = true; $("started").hidden = false;
+  $("game-settings").innerHTML = settingsList(g.config, g.map.name);
+  if (!g.you.canView) {
+    $("notice").textContent = "This game doesn't allow spectators until it's finished.";
+    $("board").hidden = true; return;
+  }
+  const board = await api(`/api/games/${id}/board`);
+  const map = await loadMap(board.mapSlug);
+  const colour = colourFor(board);
+  const tip = $("tip");
+  $("board").innerHTML = boardSvg(map, board);
+  $("board").append(tip);
+
+  // Per-player counts from what this viewer can see.
+  const owned = {}, troops = {};
+  for (const c of Object.values(board.countries)) {
+    if (c.owner === null) continue;
+    owned[c.owner] = (owned[c.owner] ?? 0) + 1;
+    if (c.troops !== null) troops[c.owner] = (troops[c.owner] ?? 0) + c.troops;
+  }
+  const byId = new Map(board.players.map((p) => [p.id, p]));
+  const current = board.turn.player;
+  $("players").innerHTML = board.turnOrder.map((pid) => {
+    const p = byId.get(pid);
+    const cls = [pid === current ? "now" : "", p.status !== "active" ? "out" : ""].join(" ");
+    return `<li class="${cls}"><span class="sw" style="background:${colour(pid)}"></span>
+      <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}</span>
+      <span class="stats">${owned[pid] ?? 0} countries${board.fog === "off" ? ` · ${troops[pid] ?? 0} troops` : ""} · ${p.cardCount} cards</span></li>`;
+  }).join("");
+  $("turn-title").textContent = "Turn order";
+  const dice = `1D${board.diceSides}`;
+  if (board.stage === "draft") {
+    const next = byId.get(board.draft.next);
+    $("turn-info").textContent = `Draft: ${board.draft.picksLeft} countries left to pick. Next pick: ${next ? next.name : "—"}. Dice: ${dice}.`;
+    $("notice").textContent = "Players pick their countries in snake order. Picking opens in the next update of the game.";
+  } else {
+    const who = current !== null ? byId.get(current)?.name : null;
+    $("turn-info").textContent = `Round ${board.turn.round}. ${who ? `It's ${who}'s turn.` : "Any player can take their turn."} Dice: ${dice}.`;
+    $("notice").textContent = "The game has started and the board is set. Taking turns (reinforce, attack, fortify) arrives in the next update.";
+  }
+  if (board.myHand) {
+    $("hand-panel").hidden = false;
+    const names = map.countries.reduce((o, c) => (o[c.id] = c.name, o), {});
+    $("hand").innerHTML = board.myHand.length
+      ? board.myHand.map((c) => `<span class="cardx">${esc(board.cardTypes[c.type].name)} · ${esc(names[c.country])}</span>`).join("")
+      : `<span class="muted small">No cards yet. Take a country in a turn to earn one.</span>`;
+    $("set-info").textContent = `Card types: ${board.cardTypes.map((t) => t.name).join(", ")}. Next set is worth ${game.config.armiesPerSet + game.config.cardIncrement * Math.min(board.setsCashed, game.config.maxCardIncreases || Infinity)}. (${setValues(game.config)})`;
+  }
+
+  const svg = $("board").querySelector("svg");
+  svg.addEventListener("mousemove", (e) => {
+    const path = e.target.closest("path.c");
+    if (!path) { tip.hidden = true; return; }
+    const cid = Number(path.dataset.id), st = board.countries[cid], c = map.countries.find((x) => x.id === cid);
+    const owner = st.owner === null ? (board.stage === "draft" ? "Unclaimed" : "Unknown") : byId.get(st.owner)?.name;
+    tip.textContent = `${c.name} · ${owner}${st.troops !== null && st.owner !== null ? ` · ${st.troops} troops` : ""}`;
+    const r = $("board").getBoundingClientRect();
+    tip.style.left = `${e.clientX - r.left}px`; tip.style.top = `${e.clientY - r.top}px`; tip.hidden = false;
+  });
+  svg.addEventListener("mouseleave", () => (tip.hidden = true));
+}
+
+async function load() {
+  const { game: g } = await api(`/api/games/${id}`);
+  game = g;
+  document.title = `${g.map.name} — Revolution Game`;
+  $("title").textContent = g.map.name;
+  $("status").innerHTML = badge(g);
+  $("page").hidden = false;
+  if (g.status === "lobby" || g.status === "starting") renderLobby(g);
+  else await renderStarted(g);
+  clearInterval(timer);
+  // Lobbies refresh so new joins show up; started games refresh slowly until turns are live.
+  timer = setInterval(() => { if (!document.hidden) load().catch(() => {}); }, g.status === "lobby" ? 10000 : 60000);
+}
+
+$("lobby-actions").addEventListener("click", async (e) => {
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (!act) return;
+  if (act === "cancel" && !confirm("Cancel this game? The lobby will be deleted.")) return;
+  e.target.disabled = true; say("msg", "");
+  try {
+    await api(`/api/games/${id}/${act}`, {});
+    if (act === "cancel") { location.href = "/menu.html"; return; }
+    await load();
+  } catch (err) { say("msg", err.message, "error"); e.target.disabled = false; }
+});
+
+await initPage("game");
+if (!id) say("msg", "No game chosen.", "error");
+else await load().catch((err) => say("msg", err.message, "error"));
+</script>
+</body>
+</html>

@@ -15,6 +15,9 @@
     { "pattern": "preview.revolutiongame.com", "custom_domain": true, "previews_enabled": true, "enabled": false }
   ],
 
+  // Daily at 11:17 UTC: delete lobbies that never started within 30 days.
+  "triggers": { "crons": ["17 11 * * *"] },
+
   // Static files (the website itself). The Worker runs first only for /api/*.
   "assets": {
     "directory": "./public",

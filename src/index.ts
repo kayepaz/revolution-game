@@ -2,6 +2,7 @@
 // Static pages in ./public are served directly; this code only handles /api/*.
 
 import { handleAuth, json, type AuthEnv } from "./auth";
+import { deleteExpiredLobbies, handleLobby } from "./lobby";
 
 export { GameRoom } from "./game-room";
 
@@ -44,19 +45,20 @@ export default {
     const authResponse = await handleAuth(request, env);
     if (authResponse) return authResponse;
 
-    // /api/games/:id/... — forwarded to that game's Durable Object.
-    const match = url.pathname.match(/^\/api\/games\/([A-Za-z0-9_-]{1,64})(\/.*)?$/);
-    if (match) {
-      const [, gameId, rest = "/"] = match;
-      const stub = env.GAME.get(env.GAME.idFromName(gameId));
-      const inner = new URL(rest + url.search, "https://game");
-      return stub.fetch(new Request(inner, request));
-    }
+    // Maps and games: /api/maps*, /api/games* (RULES.md §3, §4). Game state in
+    // the GameRoom Durable Objects is only reached through here, after auth.
+    const lobbyResponse = await handleLobby(request, env);
+    if (lobbyResponse) return lobbyResponse;
 
     if (url.pathname.startsWith("/api/")) {
       return json({ error: "not found" }, 404);
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  // Daily clean-up (cron in wrangler.jsonc): delete lobbies older than 30 days (RULES.md §4.7).
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(deleteExpiredLobbies(env));
   },
 } satisfies ExportedHandler<Env>;

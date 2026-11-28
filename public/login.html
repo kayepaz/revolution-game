@@ -37,10 +37,6 @@
     .msg.error { color:#ff8a78; } .msg.ok { color:var(--ok); }
     .card { border:1px solid var(--line); border-radius:8px; padding:1.2rem; margin-top:1.5rem; }
     .card p { margin:.2rem 0; } .muted { color:var(--muted); }
-    .links { display:flex; gap:.8rem; margin-top:1rem; }
-    .links a.primary { flex:1; text-align:center; padding:.8rem; border:1px solid var(--line); border-radius:6px;
-                       color:var(--fg); text-decoration:none; font:600 1rem system-ui, sans-serif; }
-    .links a.primary:hover { border-color:var(--accent); }
     [hidden] { display:none !important; }
   </style>
 </head>
@@ -81,21 +77,6 @@
     </form>
   </section>
 
-  <!-- Logged in -->
-  <section id="in" hidden>
-    <div class="card">
-      <p class="muted">Logged in as</p>
-      <p style="font-size:1.4rem" id="me-name"></p>
-      <p class="muted" id="me-email"></p>
-    </div>
-
-    <nav class="links">
-      <a class="primary" href="/preferences.html">Preferences</a>
-      <a class="primary" href="/admin.html" id="admin-link" hidden>Admin</a>
-    </nav>
-
-    <button type="button" class="link" id="logout">Log out</button>
-  </section>
 
   <p class="msg" id="msg" role="status"></p>
 </main>
@@ -142,19 +123,11 @@ $("start").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
 }); };
 
 $("verify").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
-  const r = await api("/api/auth/verify", { email: $("email").value.trim(), code: $("code").value });
-  showMe(r.player);
+  await api("/api/auth/verify", { email: $("email").value.trim(), code: $("code").value });
+  location.href = "/menu.html";
 }); };
 
-$("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.reload(); };
-
-function showMe(p) {
-  $("out").hidden = true; $("in").hidden = false;
-  $("me-name").textContent = p.name; $("me-email").textContent = p.email; say("");
-  $("admin-link").hidden = !p.isAdmin;
-}
-
-api("/api/me").then((r) => showMe(r.player)).catch(() => {
+api("/api/me").then(() => { location.href = "/menu.html"; }).catch(() => {
   $("out").hidden = false;
   setMode(location.hash === "#signup" ? "signup" : "login");
 });

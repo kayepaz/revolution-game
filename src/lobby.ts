@@ -1,0 +1,364 @@
+// Lobbies: create, list, join, leave, start, cancel (RULES.md §3, §4).
+// Lobby data lives in D1. When a game starts, its state moves into its
+// GameRoom Durable Object, which is only reached through this Worker.
+
+import { currentPlayer, HttpError, json, readBody, type AuthEnv, type Player } from "./auth";
+import { ConfigError, defaultConfig, validateConfig, type GameConfig } from "./config";
+import { createInitialState, type LobbyPlayer } from "./engine/setup";
+import { mapById, mapJsonBySlug, mapSummaries } from "./maps";
+import { randomId } from "./rng";
+
+export interface LobbyEnv extends AuthEnv {
+  GAME: DurableObjectNamespace;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const LOBBY_LIFETIME_MS = 30 * DAY_MS; // §4.7
+const MAX_OPEN_LOBBIES_PER_CREATOR = 10;
+
+const nowIso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
+const lobbyCutoff = () => nowIso(-LOBBY_LIFETIME_MS);
+
+interface GameRow {
+  id: string;
+  creator_id: number;
+  status: "lobby" | "active" | "finished" | "cancelled";
+  config_json: string;
+  map_id: string | null;
+  min_players: number;
+  max_players: number;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  winner_id: number | null;
+}
+
+interface SeatRow {
+  game_id: string;
+  player_id: number;
+  slot: number;
+  name: string;
+}
+
+const isOpenLobby = (g: GameRow) => g.status === "lobby" && !g.started_at && g.created_at > lobbyCutoff();
+
+/** The public description of a game, as one viewer sees it. */
+function describe(g: GameRow, seats: SeatRow[], viewer: Player) {
+  const config = JSON.parse(g.config_json) as GameConfig;
+  const hideNames = config.anonymous && g.status !== "finished";
+  const mapId = g.map_id !== null ? Number(g.map_id) : config.map === "random" ? null : config.map;
+  const players = seats
+    .sort((a, b) => a.slot - b.slot)
+    .map((s) => ({
+      slot: s.slot,
+      name: hideNames ? `Player ${s.slot}` : s.name,
+      isMe: s.player_id === viewer.id,
+      isCreator: s.player_id === g.creator_id,
+    }));
+  const joined = seats.some((s) => s.player_id === viewer.id);
+  const isCreator = g.creator_id === viewer.id;
+  const open = isOpenLobby(g);
+  const canSpectate = !config.noSpectatorsUntilFinished || g.status === "finished";
+  return {
+    id: g.id,
+    status: g.status === "lobby" && g.started_at ? "starting" : g.status,
+    map: mapId === null ? { id: null, name: "Random" } : { id: mapId, name: mapById(mapId)?.name ?? "Unknown", slug: mapById(mapId)?.slug },
+    config,
+    players,
+    playerCount: seats.length,
+    createdAt: g.created_at,
+    startedAt: g.started_at,
+    finishedAt: g.finished_at,
+    expiresAt: g.status === "lobby" ? new Date(Date.parse(g.created_at) + LOBBY_LIFETIME_MS).toISOString() : null,
+    you: {
+      joined,
+      isCreator,
+      canJoin: open && !joined && seats.length < g.max_players,
+      canLeave: open && joined && !isCreator,
+      canStart: open && isCreator && seats.length >= g.min_players,
+      canCancel: open && isCreator,
+      canView: g.status !== "lobby" && (joined || canSpectate),
+    },
+  };
+}
+
+async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, SeatRow[]>> {
+  const out = new Map<string, SeatRow[]>(gameIds.map((id) => [id, []]));
+  if (gameIds.length === 0) return out;
+  const { results } = await env.DB.prepare(
+    `SELECT gp.game_id, gp.player_id, gp.slot, p.name FROM game_players gp JOIN players p ON p.id = gp.player_id
+     WHERE gp.game_id IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(JSON.stringify(gameIds))
+    .all<SeatRow>();
+  for (const r of results) out.get(r.game_id)?.push(r);
+  return out;
+}
+
+async function loadGame(env: LobbyEnv, id: string): Promise<GameRow> {
+  const g = await env.DB.prepare("SELECT * FROM games WHERE id = ?").bind(id).first<GameRow>();
+  // Expired lobbies count as gone (§4.7), even before the daily clean-up deletes them.
+  if (!g || g.status === "cancelled" || (g.status === "lobby" && !g.started_at && g.created_at <= lobbyCutoff())) {
+    throw new HttpError(404, "That game doesn't exist, or its lobby has expired.");
+  }
+  return g;
+}
+
+async function requirePlayer(request: Request, env: LobbyEnv) {
+  const p = await currentPlayer(request, env);
+  if (!p) throw new HttpError(401, "Log in first.");
+  return p;
+}
+
+const stub = (env: LobbyEnv, gameId: string) => env.GAME.get(env.GAME.idFromName(gameId));
+
+// ---------------------------------------------------------------- start (§4.1)
+
+/** Starts a full or early-started lobby. Safe to call twice: only one caller wins. */
+export async function startGame(env: LobbyEnv, gameId: string) {
+  const claimed = await env.DB.prepare(
+    "UPDATE games SET started_at = ? WHERE id = ? AND status = 'lobby' AND started_at IS NULL",
+  )
+    .bind(nowIso(), gameId)
+    .run();
+  if (claimed.meta.changes !== 1) return; // someone else is starting it
+
+  try {
+    const g = (await env.DB.prepare("SELECT * FROM games WHERE id = ?").bind(gameId).first<GameRow>())!;
+    const seats = (await seatsFor(env, [gameId])).get(gameId)!;
+    const lobby: LobbyPlayer[] = seats.map((s) => ({ id: s.player_id, slot: s.slot, name: s.name }));
+    const state = createInitialState(gameId, JSON.parse(g.config_json), lobby);
+
+    const res = await stub(env, gameId).fetch("https://game/init", { method: "POST", body: JSON.stringify(state) });
+    const out = (await res.json()) as { mapId: number };
+    // 409 = already initialised by an earlier attempt; its map wins.
+    if (!res.ok && res.status !== 409) throw new Error(`GameRoom init failed: HTTP ${res.status}`);
+
+    await env.DB.prepare("UPDATE games SET status = 'active', map_id = ? WHERE id = ?").bind(String(out.mapId), gameId).run();
+  } catch (err) {
+    await env.DB.prepare("UPDATE games SET started_at = NULL WHERE id = ? AND status = 'lobby'").bind(gameId).run();
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------- handlers
+
+async function listGames(request: Request, env: LobbyEnv) {
+  const me = await requirePlayer(request, env);
+  const view = new URL(request.url).searchParams.get("view") ?? "mine";
+  let rows: GameRow[];
+  if (view === "open") {
+    ({ results: rows } = await env.DB.prepare(
+      `SELECT g.* FROM games g WHERE g.status = 'lobby' AND g.started_at IS NULL AND g.created_at > ?
+       AND (SELECT COUNT(*) FROM game_players gp WHERE gp.game_id = g.id) < g.max_players
+       AND NOT EXISTS (SELECT 1 FROM game_players gp WHERE gp.game_id = g.id AND gp.player_id = ?)
+       ORDER BY g.created_at DESC LIMIT 100`,
+    )
+      .bind(lobbyCutoff(), me.id)
+      .all<GameRow>());
+  } else if (view === "mine") {
+    ({ results: rows } = await env.DB.prepare(
+      `SELECT g.* FROM games g JOIN game_players gp ON gp.game_id = g.id AND gp.player_id = ?
+       WHERE g.status IN ('active', 'finished') OR (g.status = 'lobby' AND g.created_at > ?)
+       ORDER BY CASE g.status WHEN 'active' THEN 0 WHEN 'lobby' THEN 1 ELSE 2 END, COALESCE(g.started_at, g.created_at) DESC
+       LIMIT 100`,
+    )
+      .bind(me.id, lobbyCutoff())
+      .all<GameRow>());
+  } else {
+    throw new HttpError(400, "view must be open or mine.");
+  }
+  const seats = await seatsFor(env, rows.map((g) => g.id));
+  return json({ games: rows.map((g) => describe(g, seats.get(g.id)!, me)) });
+}
+
+async function createGame(request: Request, env: LobbyEnv) {
+  const me = await requirePlayer(request, env);
+  const body = await readBody(request);
+  let config: GameConfig;
+  try {
+    config = validateConfig(body);
+  } catch (err) {
+    if (err instanceof ConfigError) throw new HttpError(400, err.message);
+    throw err;
+  }
+
+  const open = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM games WHERE creator_id = ? AND status = 'lobby' AND started_at IS NULL AND created_at > ?",
+  )
+    .bind(me.id, lobbyCutoff())
+    .first<{ n: number }>();
+  if ((open?.n ?? 0) >= MAX_OPEN_LOBBIES_PER_CREATOR) {
+    throw new HttpError(429, `You already have ${MAX_OPEN_LOBBIES_PER_CREATOR} open lobbies. Start or cancel one first.`);
+  }
+
+  const id = randomId();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO games (id, creator_id, config_json, min_players, max_players, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(id, me.id, JSON.stringify(config), config.minPlayers, config.maxPlayers, nowIso()),
+    // §4.1: the creator joins automatically, in slot 1.
+    env.DB.prepare("INSERT INTO game_players (game_id, player_id, slot) VALUES (?, ?, 1)").bind(id, me.id),
+  ]);
+  const g = await loadGame(env, id);
+  return json({ ok: true, game: describe(g, (await seatsFor(env, [id])).get(id)!, me) }, 201);
+}
+
+async function getGame(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  return json({ game: describe(g, (await seatsFor(env, [id])).get(id)!, me) });
+}
+
+async function joinGame(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  if (!isOpenLobby(g)) throw new HttpError(409, "That game has already started.");
+  const seats = (await seatsFor(env, [id])).get(id)!;
+  if (seats.some((s) => s.player_id === me.id)) throw new HttpError(409, "You're already in this game.");
+
+  // Lowest free slot (§4.3: slots reopen when someone leaves). The INSERT only
+  // succeeds while the lobby is open and not full, so two joins can't overfill it.
+  const used = new Set(seats.map((s) => s.slot));
+  let slot = 1;
+  while (used.has(slot)) slot++;
+  let inserted;
+  try {
+    inserted = await env.DB.prepare(
+      `INSERT INTO game_players (game_id, player_id, slot)
+       SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM game_players WHERE game_id = ?1) <
+         (SELECT max_players FROM games WHERE id = ?1 AND status = 'lobby' AND started_at IS NULL)`,
+    )
+      .bind(id, me.id, slot)
+      .run();
+  } catch (err) {
+    if (/UNIQUE constraint failed/i.test((err as Error).message)) {
+      throw new HttpError(409, "Someone else just took that seat. Try again.");
+    }
+    throw err;
+  }
+  if (inserted.meta.changes !== 1) throw new HttpError(409, "That game is full or has started.");
+
+  // §4.5: start automatically when every seat is filled.
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?").bind(id).first<{ n: number }>();
+  if ((count?.n ?? 0) >= g.max_players) {
+    // If starting fails, the join still stands and the lobby stays open; the creator can start it.
+    await startGame(env, id).catch((err) => console.error("auto-start failed", id, err));
+  }
+
+  return getGame(request, env, id);
+}
+
+async function leaveGame(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  if (g.creator_id === me.id) throw new HttpError(400, "You created this game, so you can't leave it. You can cancel it instead.");
+  if (!isOpenLobby(g)) throw new HttpError(409, "The game has started, so you can't leave the lobby.");
+  const res = await env.DB.prepare(
+    `DELETE FROM game_players WHERE game_id = ? AND player_id = ?
+     AND EXISTS (SELECT 1 FROM games WHERE id = game_id AND status = 'lobby' AND started_at IS NULL)`,
+  )
+    .bind(id, me.id)
+    .run();
+  if (res.meta.changes !== 1) throw new HttpError(409, "You're not in this lobby.");
+  return getGame(request, env, id);
+}
+
+async function startEarly(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  if (g.creator_id !== me.id) throw new HttpError(403, "Only the game's creator can start it.");
+  if (!isOpenLobby(g)) throw new HttpError(409, "That game has already started.");
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?").bind(id).first<{ n: number }>();
+  if ((count?.n ?? 0) < g.min_players) throw new HttpError(409, `This game needs at least ${g.min_players} players to start.`);
+  await startGame(env, id);
+  return getGame(request, env, id);
+}
+
+async function cancelGame(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  if (g.creator_id !== me.id) throw new HttpError(403, "Only the game's creator can cancel it.");
+  if (!isOpenLobby(g)) throw new HttpError(409, "That game has already started.");
+  await env.DB.batch([
+    env.DB.prepare(
+      "DELETE FROM game_players WHERE game_id = ? AND EXISTS (SELECT 1 FROM games WHERE id = ? AND status = 'lobby' AND started_at IS NULL)",
+    ).bind(id, id),
+    env.DB.prepare("DELETE FROM games WHERE id = ? AND status = 'lobby' AND started_at IS NULL").bind(id),
+  ]);
+  return json({ ok: true });
+}
+
+async function board(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  if (g.status !== "active" && g.status !== "finished") throw new HttpError(409, "This game hasn't started yet.");
+  const seats = (await seatsFor(env, [id])).get(id)!;
+  const isPlayer = seats.some((s) => s.player_id === me.id);
+  const config = JSON.parse(g.config_json) as GameConfig;
+  if (!isPlayer && config.noSpectatorsUntilFinished && g.status !== "finished") {
+    throw new HttpError(403, "This game doesn't allow spectators until it's finished.");
+  }
+  const res = await stub(env, id).fetch(`https://game/view?player=${isPlayer ? me.id : 0}`);
+  if (!res.ok) throw new HttpError(502, "Couldn't load the board.");
+  return json(await res.json());
+}
+
+/** Daily clean-up: delete lobbies that never started within 30 days (§4.7). */
+export async function deleteExpiredLobbies(env: LobbyEnv) {
+  const cutoff = lobbyCutoff();
+  const expired = "SELECT id FROM games WHERE status = 'lobby' AND started_at IS NULL AND created_at <= ?";
+  await env.DB.batch([
+    env.DB.prepare(`DELETE FROM game_players WHERE game_id IN (${expired})`).bind(cutoff),
+    env.DB.prepare(`DELETE FROM games WHERE id IN (${expired})`).bind(cutoff),
+  ]);
+}
+
+// ---------------------------------------------------------------- router
+
+/** Handles /api/maps* and /api/games*. Returns null for other paths. */
+export async function handleLobby(request: Request, env: LobbyEnv): Promise<Response | null> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method;
+  if (!/^\/api\/(maps|games)(\/|$)/.test(path)) return null;
+
+  try {
+    if (method !== "GET") {
+      const origin = request.headers.get("origin");
+      if (origin && origin !== url.origin) throw new HttpError(403, "Cross-site request blocked.");
+    }
+
+    if (method === "GET" && path === "/api/maps") {
+      return json({ maps: mapSummaries(), defaults: defaultConfig("random") });
+    }
+    const mapMatch = path.match(/^\/api\/maps\/([a-z0-9-]+)$/);
+    if (method === "GET" && mapMatch) {
+      const m = mapJsonBySlug(mapMatch[1]);
+      if (!m) throw new HttpError(404, "No such map.");
+      return new Response(JSON.stringify(m), {
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=3600" },
+      });
+    }
+
+    if (path === "/api/games") {
+      if (method === "GET") return await listGames(request, env);
+      if (method === "POST") return await createGame(request, env);
+    }
+
+    const m = path.match(/^\/api\/games\/([a-z0-9]{6,16})(?:\/(join|leave|start|cancel|board))?$/);
+    if (m) {
+      const [, id, action] = m;
+      if (!action && method === "GET") return await getGame(request, env, id);
+      if (action === "board" && method === "GET") return await board(request, env, id);
+      if (method === "POST" && action === "join") return await joinGame(request, env, id);
+      if (method === "POST" && action === "leave") return await leaveGame(request, env, id);
+      if (method === "POST" && action === "start") return await startEarly(request, env, id);
+      if (method === "POST" && action === "cancel") return await cancelGame(request, env, id);
+    }
+    return json({ error: "not found" }, 404);
+  } catch (err) {
+    if (err instanceof HttpError) return json({ error: err.message }, err.status);
+    console.error("lobby error", err);
+    return json({ error: "Something went wrong." }, 500);
+  }
+}

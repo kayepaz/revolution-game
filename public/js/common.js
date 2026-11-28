@@ -1,0 +1,100 @@
+// Shared helpers for the logged-in pages.
+
+export const $ = (id) => document.getElementById(id);
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+export async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { location.href = "/login.html"; throw new Error("Log in first."); }
+  if (!res.ok) { const e = new Error(data.error || `Something went wrong (${res.status}).`); e.status = res.status; throw e; }
+  return data;
+}
+
+export function say(el, text, kind = "") {
+  el = typeof el === "string" ? $(el) : el;
+  el.textContent = text; el.className = "msg " + kind;
+}
+
+/** Loads the logged-in player and fills in the top bar. Redirects to login if needed. */
+export async function initPage(current) {
+  const { player } = await api("/api/me");
+  const nav = document.querySelector(".top nav");
+  if (nav) {
+    nav.innerHTML = `
+      <a href="/menu.html"${current === "menu" ? ' aria-current="page"' : ""}>Games</a>
+      <a href="/preferences.html">Preferences</a>
+      ${player.isAdmin ? '<a href="/admin.html">Admin</a>' : ""}
+      <button type="button" id="logout">Log out</button>`;
+    $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
+  }
+  return player;
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export function duration(days) {
+  if (days < 1) return plural(Math.round(days * 24), "hour");
+  if (Number.isInteger(days)) return plural(days, "day");
+  const h = Math.round(days * 24);
+  return h % 24 === 0 ? plural(h / 24, "day") : `${Math.floor(h / 24)} d ${h % 24} h`;
+}
+
+export const DICE = { d6: "1D6", d12: "1D12", d100: "1D100", random: "Random" };
+export const FOG = { off: "Off", troops: "Troops hidden", full: "Full fog" };
+
+/** One-line description of the main settings. */
+export function shortSettings(c) {
+  const timer = c.turnMode === "sequential" ? `${duration(c.skipTimerDays)} per turn` : `${duration(c.turnTimerDays)} per round`;
+  const bits = [c.turnMode === "sequential" ? "Sequential" : "Non-sequential", timer, DICE[c.dice]];
+  if (c.fog !== "off") bits.push(FOG[c.fog]);
+  if (c.anonymous) bits.push("Anonymous");
+  if (c.assignment === "draft") bits.push("Draft");
+  return bits.join(" · ");
+}
+
+/** §8.3 set values, e.g. "5, 7, 9, 11, 13, 15, then 15". */
+export function setValues(c) {
+  const vals = [];
+  const steps = c.maxCardIncreases > 0 ? c.maxCardIncreases : 5;
+  for (let i = 0; i <= steps; i++) vals.push(c.armiesPerSet + c.cardIncrement * i);
+  if (c.cardIncrement === 0) return `always ${c.armiesPerSet}`;
+  return c.maxCardIncreases > 0 ? `${vals.join(", ")}, then stays at ${vals.at(-1)}` : `${vals.join(", ")} … (no cap)`;
+}
+
+/** Full settings as [label, value] pairs (RULES.md §3). */
+export function allSettings(c, mapName) {
+  return [
+    ["Map", mapName],
+    ["Players", c.minPlayers === c.maxPlayers ? `${c.maxPlayers}` : `${c.minPlayers}–${c.maxPlayers}`],
+    ["Turn mode", c.turnMode === "sequential" ? "Sequential (one at a time)" : "Non-sequential (everyone each round)"],
+    [c.turnMode === "sequential" ? "Skip timer" : "Turn timer", duration(c.turnMode === "sequential" ? c.skipTimerDays : c.turnTimerDays)],
+    ["Removed after", c.maxConsecutiveSkips === 0 ? "Never" : `${plural(c.maxConsecutiveSkips, "skip")} in a row`],
+    ["Dice", DICE[c.dice]],
+    ["Countries", c.assignment === "deal" ? "Random deal" : "Players pick (snake draft)"],
+    ["Attacks per turn", c.attacksPerTurn],
+    ["Fortifications per turn", `${c.fortificationsPerTurn}${c.adjacentFortifyOnly ? ", adjacent only" : ""}`],
+    ["Min reinforcements", c.minReinforcements],
+    ["Starting troops", `${c.startingTroops} per country`],
+    ["Card sets worth", setValues(c)],
+    ["Card country bonus", `+${c.cardCountryBonus}`],
+    ["Starting cards", c.startingCards],
+    ["Fog of war", FOG[c.fog]],
+    ["Anonymous", c.anonymous ? "Yes" : "No"],
+    ["Spectators", c.noSpectatorsUntilFinished ? "Only after it ends" : "Allowed"],
+  ];
+}
+
+export function settingsList(c, mapName) {
+  return `<dl class="settings">${allSettings(c, mapName).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+}
+
+export function ago(iso) {
+  const s = (Date.now() - Date.parse(iso)) / 1000;
+  if (s < 90) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return plural(Math.round(s / 3600), "hour") + " ago";
+  return plural(Math.round(s / 86400), "day") + " ago";
+}
