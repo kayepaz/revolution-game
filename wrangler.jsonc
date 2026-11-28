@@ -5,9 +5,6 @@
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
 
-  // Give each Preview deployment its own *.workers.dev address to test with.
-  "preview_urls": true,
-
   // Live on the real domain. These were attached by hand in the dashboard
   // after the first deploy (see INFRASTRUCTURE.md → Deploys).
   "routes": [
