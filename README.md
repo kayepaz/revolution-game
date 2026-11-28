@@ -45,6 +45,7 @@ Revolution Game is open source under the **GNU AGPL-3.0** licence. It's led join
 
 - Full rules: [RULES.md](RULES.md)
 - Maps: [maps/README.md](maps/README.md) · [interactive viewer](https://kayepaz.github.io/revolution-game/viewer/)
+- Hosting, deploys and database: [INFRASTRUCTURE.md](INFRASTRUCTURE.md)
 - Play: [revolutiongame.com](https://revolutiongame.com)
 
 *Built with TypeScript on Cloudflare Workers.*

@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "revolution-game",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+
+  // Live on the real domain. Workers Builds' default token has
+  // Workers Routes (edit) on all zones, so the first deploy attaches these.
+  "routes": [
+    { "pattern": "revolutiongame.com", "custom_domain": true },
+    { "pattern": "www.revolutiongame.com", "custom_domain": true }
+  ],
+
+  // Static files (the website itself). The Worker runs first only for /api/*.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Accounts, lobbies, stats, finished games (RULES.md §16).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "revolution-game",
+      "database_id": "f4a21484-babe-4140-b610-a2b80c51fdbe",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // One Durable Object per active game: authoritative state, turn lock,
+  // timers (alarms) and WebSockets (RULES.md §16).
+  "durable_objects": {
+    "bindings": [{ "name": "GAME", "class_name": "GameRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
+}
