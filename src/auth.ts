@@ -57,14 +57,14 @@ function randomCode() {
   return String(buf[0] % 1_000_000).padStart(6, "0");
 }
 
-function sameString(a: string, b: string) {
+export function sameString(a: string, b: string) {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
 
-async function readBody(request: Request): Promise<Record<string, unknown>> {
+export async function readBody(request: Request): Promise<Record<string, unknown>> {
   if (!(request.headers.get("content-type") ?? "").includes("application/json")) {
     throw new HttpError(415, "Send JSON.");
   }
@@ -75,7 +75,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   throw new HttpError(400, "Invalid JSON.");
 }
 
-const str = (v: unknown) => (typeof v === "string" ? v : "");
+export const str = (v: unknown) => (typeof v === "string" ? v : "");
 
 // ---------------------------------------------------------------- validation (§2.1)
 

@@ -29,4 +29,8 @@ Paths are hard-coded to the working folders, so adjust them before rerunning.
 - **One-way adjacencies** (made two-way in the JSON, per RULES.md): Henon Harga Unisable→Pazdokeen and Aroly→Klinc; Shapes Purple Heart→Purple People Eater; US Arkansas→Texas and Oregon→California.
 - **Touch in the art but aren't adjacent in the data:** Global Conquest North Africa/South Africa; Canadian Separation Northern B.C./Western Alberta, Northern Saskatchewan/Southern Manitoba, Northern Manitoba/Northwest Territories; US Colorado/Arizona (a corner touch); several Shapes pieces that meet at a corner.
 - **Global Conquest:** the Arctic islands are coloured as Greenland and treated as part of it, which fits Greenland's adjacency to Northwest Territories and Central Canada.
-- **Card types:** each map has three card pictures, but the DB doesn't say which country gets which type.
+- **Card types:** each map has three card pictures, but the DB doesn't say which country gets which type. Types are shuffled each game instead (see Cards below).
+
+## Cards
+
+Each map has 3 card types (name and picture) and default card values, from the 2001 site's config. They live in `src/maps.ts`; see RULES.md §3 and §15. Map ids 0–4 in that config match the `id` in each JSON file. Which country gets which card type isn't stored: it's shuffled at the start of each game (RULES.md §8.1).

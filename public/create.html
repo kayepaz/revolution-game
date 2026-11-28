@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create a game — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main class="narrow">
+  <h1>Create a game</h1>
+  <p class="muted">Settings are locked once the game is created, so everyone who joins plays by exactly what they see.</p>
+
+  <form id="form" novalidate>
+    <section class="panel">
+      <h2>Basics</h2>
+      <label class="field"><span>Style</span>
+        <div class="seg">
+          <label><input type="radio" name="style" value="single" checked>Single</label>
+          <label title="Coming later"><input type="radio" name="style" value="team" disabled>Team (coming later)</label>
+        </div>
+      </label>
+      <label class="field"><span>Map</span><select name="map" id="map"></select></label>
+      <p class="hint" id="map-hint"></p>
+      <div class="grid2">
+        <label class="field"><span>Min players</span><select name="minPlayers" id="minPlayers"></select></label>
+        <label class="field"><span>Max players</span><select name="maxPlayers" id="maxPlayers"></select></label>
+      </div>
+      <p class="hint">The game starts when all max seats fill. Once min players have joined, you can start it early.</p>
+      <label class="field"><span>Countries</span>
+        <div class="seg">
+          <label><input type="radio" name="assignment" value="deal" checked>Random deal</label>
+          <label><input type="radio" name="assignment" value="draft">Players pick (draft)</label>
+        </div>
+      </label>
+      <label class="field"><span>Dice</span>
+        <div class="seg">
+          <label><input type="radio" name="dice" value="d6" checked>1D6</label>
+          <label><input type="radio" name="dice" value="d12">1D12</label>
+          <label><input type="radio" name="dice" value="d100">1D100</label>
+          <label><input type="radio" name="dice" value="random">Random</label>
+        </div>
+      </label>
+    </section>
+
+    <section class="panel">
+      <h2>Turns and timers</h2>
+      <label class="field"><span>Turn mode</span>
+        <div class="seg">
+          <label><input type="radio" name="turnMode" value="sequential" checked>Sequential</label>
+          <label><input type="radio" name="turnMode" value="nonsequential">Non-sequential</label>
+        </div>
+      </label>
+      <p class="hint" id="mode-hint"></p>
+      <div class="grid2">
+        <label class="field" id="skip-field"><span>Skip timer (days)</span>
+          <input type="number" name="skipTimerDays" min="0.042" max="30" step="any"></label>
+        <label class="field" id="turn-field" hidden><span>Turn timer (days)</span>
+          <input type="number" name="turnTimerDays" min="0.042" max="14" step="any"></label>
+        <label class="field"><span>Remove after this many skips in a row</span>
+          <input type="number" name="maxConsecutiveSkips" min="0" max="10" step="1"></label>
+      </div>
+      <p class="hint" id="timer-hint"></p>
+      <div class="grid3">
+        <label class="field"><span>Attacks per turn</span><input type="number" name="attacksPerTurn" min="1" max="100" step="1"></label>
+        <label class="field"><span>Fortifications per turn</span><input type="number" name="fortificationsPerTurn" min="1" max="100" step="1"></label>
+        <label class="field"><span>Min reinforcements</span><input type="number" name="minReinforcements" min="1" max="100" step="1"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="adjacentFortifyOnly">
+        <span>Adjacent fortifications only<small>Troops can only move to a neighbouring country, not along a chain of your countries.</small></span></label>
+      <div class="grid3">
+        <label class="field"><span>Starting troops per country</span><input type="number" name="startingTroops" min="1" max="25" step="1"></label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Cards</h2>
+      <p class="hint" id="cards-hint" style="margin-top:0"></p>
+      <div class="grid3">
+        <label class="field"><span>First set worth</span><input type="number" name="armiesPerSet" min="1" max="25" step="1"></label>
+        <label class="field"><span>Each set after adds</span><input type="number" name="cardIncrement" min="0" max="25" step="1"></label>
+        <label class="field"><span>Stop increasing after</span><input type="number" name="maxCardIncreases" min="0" max="25" step="1"></label>
+      </div>
+      <p class="hint" id="set-preview"></p>
+      <div class="grid3">
+        <label class="field"><span>Bonus per owned card country</span><input type="number" name="cardCountryBonus" min="0" max="10" step="1"></label>
+        <label class="field"><span>Starting cards</span><input type="number" name="startingCards" min="0" max="5" step="1"></label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Visibility</h2>
+      <label class="field"><span>Fog of war</span>
+        <div class="seg">
+          <label><input type="radio" name="fog" value="off" checked>Off</label>
+          <label><input type="radio" name="fog" value="troops">Troops hidden</label>
+          <label><input type="radio" name="fog" value="full">Full fog</label>
+        </div>
+      </label>
+      <p class="hint" id="fog-hint"></p>
+      <label class="check"><input type="checkbox" name="anonymous">
+        <span>Anonymous<small>Everyone shows as "Player 1", "Player 2"… until the game ends.</small></span></label>
+      <label class="check"><input type="checkbox" name="noSpectatorsUntilFinished">
+        <span>No spectators until finished<small>Only players can watch while the game is on.</small></span></label>
+    </section>
+
+    <div class="row">
+      <button class="btn primary big" id="create">Create game</button>
+      <a class="btn big" href="/menu.html">Cancel</a>
+    </div>
+    <p class="msg" id="msg" role="status"></p>
+  </form>
+</main>
+
+<script type="module">
+import { $, api, initPage, say, setValues, duration } from "/js/common.js";
+
+await initPage("create");
+const { maps, defaults } = await api("/api/maps");
+const form = $("form");
+const f = (name) => form.elements[name];
+const radio = (name) => form.querySelector(`input[name="${name}"]:checked`).value;
+
+$("map").innerHTML = `<option value="random">Random (picked when the game starts)</option>` +
+  maps.map((m) => `<option value="${m.id}">${m.name} (${m.countries} countries, up to ${m.maxPlayers} players)</option>`).join("");
+
+function setRadio(name, value) { form.querySelector(`input[name="${name}"][value="${value}"]`).checked = true; }
+
+function fill(c) {
+  for (const [k, v] of Object.entries(c)) {
+    const el = f(k);
+    if (!el) continue;
+    if (el instanceof RadioNodeList) setRadio(k, v);
+    else if (el.type === "checkbox") el.checked = v;
+    else el.value = v;
+  }
+}
+
+function mapInfo() {
+  const v = f("map").value;
+  return v === "random" ? null : maps.find((m) => m.id === Number(v));
+}
+
+function playerOptions() {
+  const m = mapInfo();
+  const max = m ? m.maxPlayers : Math.max(...maps.map((x) => x.maxPlayers));
+  const lo = Number(f("minPlayers").value) || defaults.minPlayers, hi = Number(f("maxPlayers").value) || defaults.maxPlayers;
+  const opts = (sel) => Array.from({ length: max - 1 }, (_, i) => i + 2).map((n) => `<option${n === sel ? " selected" : ""}>${n}</option>`).join("");
+  f("minPlayers").innerHTML = opts(Math.min(lo, max));
+  f("maxPlayers").innerHTML = opts(Math.min(hi, max));
+}
+
+function cardDefaults() {
+  const m = mapInfo();
+  return m ? m.cardDefaults : { armiesPerSet: defaults.armiesPerSet, cardIncrement: defaults.cardIncrement,
+    maxCardIncreases: defaults.maxCardIncreases, cardCountryBonus: defaults.cardCountryBonus };
+}
+
+function update() {
+  const m = mapInfo();
+  $("map-hint").textContent = m
+    ? `Cards: ${m.cardTypes.map((t) => t.name).join(", ")}. ${m.continents} continents.`
+    : "Picks one of the maps that fits everyone, when the game starts.";
+  const seq = radio("turnMode") === "sequential";
+  $("skip-field").hidden = !seq; $("turn-field").hidden = seq;
+  $("mode-hint").textContent = seq
+    ? "Players take turns one at a time. If someone runs out of time, their turn is auto-reinforced and skipped."
+    : "Every player gets one turn each round, in any order. Only one player can be mid-turn at a time.";
+  const days = Number(f(seq ? "skipTimerDays" : "turnTimerDays").value);
+  $("timer-hint").textContent = days > 0 ? `${seq ? "Each turn" : "Each round"} lasts up to ${duration(days)}. Use decimals for parts of a day (0.5 = 12 hours).` : "";
+  const c = { armiesPerSet: +f("armiesPerSet").value, cardIncrement: +f("cardIncrement").value, maxCardIncreases: +f("maxCardIncreases").value };
+  $("set-preview").textContent = c.armiesPerSet > 0 ? `Sets will be worth ${setValues(c)}. 0 in "stop increasing after" means no cap.` : "";
+  $("cards-hint").textContent = `Card values start at the ${m ? m.name : "standard"} defaults from the original game. Change them if you like.`;
+  const fog = radio("fog");
+  $("fog-hint").textContent = { off: "Everyone sees every country's owner and troops.",
+    troops: "Everyone sees owners, but troop counts only next to their own countries.",
+    full: "Players only see countries they own and their neighbours." }[fog];
+}
+
+fill(defaults);
+playerOptions();
+update();
+
+f("map").addEventListener("change", () => { fill(cardDefaults()); playerOptions(); update(); });
+form.addEventListener("input", update);
+form.addEventListener("change", (e) => {
+  const lo = +f("minPlayers").value, hi = +f("maxPlayers").value;
+  if (e.target === f("minPlayers") && lo > hi) f("maxPlayers").value = lo;
+  if (e.target === f("maxPlayers") && hi < lo) f("minPlayers").value = hi;
+});
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = { map: f("map").value === "random" ? "random" : Number(f("map").value) };
+  for (const k of Object.keys(defaults)) {
+    if (k === "map" || k === "style") continue;
+    const el = f(k);
+    if (!el) continue;
+    body[k] = el instanceof RadioNodeList ? radio(k) : el.type === "checkbox" ? el.checked : el.tagName === "SELECT" || el.type === "number" ? Number(el.value) : el.value;
+  }
+  $("create").disabled = true; say("msg", "");
+  try {
+    const r = await api("/api/games", body);
+    location.href = `/game.html?id=${r.game.id}`;
+  } catch (err) { say("msg", err.message, "error"); $("create").disabled = false; }
+});
+</script>
+</body>
+</html>

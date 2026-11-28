@@ -65,8 +65,8 @@ Games are created with a fixed configuration. **Once created, a game cannot be e
 |---|---|---|
 | Style | Single. Team is shown but greyed out (pending feature, §14) | Single |
 | Turn mode | Sequential / Non-sequential | Sequential |
-| Skip timer (sequential only) | Days, fractions allowed (0.5 = 12 h), max 30 | 1 |
-| Turn timer (non-sequential only) | Days, fractions allowed, max 14 | 1 |
+| Skip timer (sequential only) | Days, fractions allowed (0.5 = 12 h), min 1 hour, max 30 | 1 |
+| Turn timer (non-sequential only) | Days, fractions allowed, min 1 hour, max 14 | 1 |
 | Max consecutive skips | 0–10 (0 = never remove) | 3 |
 | Map | One specific map, or Random | Random |
 | Dice | 1D6 / 1D12 / 1D100 / Random | 1D6 |
@@ -78,8 +78,9 @@ Games are created with a fixed configuration. **Once created, a game cannot be e
 | Adjacent fortifications only | Checkbox | Unchecked |
 | Min reinforcements | 1–100 | 3 |
 | Starting troops (per country) | 1–25 | 3 |
-| Armies per set | 1–25 | 5 |
-| Card increment | 0–25 | 3 |
+| Armies per set (first set's value) | 1–25 | Per map (see below) |
+| Card increment | 0–25 | 2 |
+| Max card increases (0 = no cap) | 0–25 | Per map (see below) |
 | Card country bonus (troops per matching card) | 0–10 | 2 |
 | Starting cards | 0–5 | 0 |
 | Fog of war | Off / Troops hidden / Full fog | Off |
@@ -89,6 +90,16 @@ Games are created with a fixed configuration. **Once created, a game cannot be e
 Notes:
 - **Random map** is resolved when the game starts. It picks only from maps whose max players is at least the number of players in the game.
 - **Random dice** is resolved once when the game starts and stays fixed for the whole game.
+- **Card defaults follow the map**, from the 2001 site's config. Picking a map in the create form fills them in; the creator can still change them.
+
+  | Map | Armies per set | Increment | Max increases | Country bonus |
+  |---|---|---|---|---|
+  | Global Conquest | 5 | 2 | 5 | 2 |
+  | Canadian Separation | 5 | 2 | 5 | 2 |
+  | Henon Harga | 3 | 2 | 4 | 2 |
+  | Shapes | 5 | 2 | 5 | 2 |
+  | United States of Advertising | 7 | 2 | 4 | 2 |
+  | Random | 5 | 2 | 5 | 2 |
 
 ---
 
@@ -101,6 +112,9 @@ Notes:
 5. The game **starts automatically** when all max-player slots are filled.
 6. Once at least min players have joined, the **creator may start the game early**.
 7. A lobby that has not started within **30 days** of creation expires and is deleted.
+8. Cancelling a lobby deletes it.
+9. A player can have at most **10 open lobbies they created** at once.
+10. Seats are numbered by join order. When someone leaves, the next player to join takes the lowest free seat.
 
 ### 4.1 When the game starts
 1. Resolve Random map and Random dice, if chosen.
@@ -185,7 +199,8 @@ At the end of the attack phase, a player who conquered **at least one country** 
 
 ### 8.1 Deck
 - Each map defines **3 card types**, each with a name and a picture.
-- The deck is **finite: one card per country**. Each card shows a country and one of the 3 types, as defined in the map data.
+- The deck is **finite: one card per country**. Each card shows a country and one of the 3 types.
+- **Which country gets which type is shuffled at the start of each game**, split as evenly as possible (each type gets a third of the countries, ±1).
 - Cashed cards go back into the draw pile, which is then reshuffled.
 - If the draw pile is empty when a card is due, no card is awarded.
 
@@ -199,9 +214,10 @@ There are no wildcards.
 ### 8.3 Cashing a set
 - The armies a set is worth depend on how many sets have been cashed **in the whole game so far, by any player** (global escalation):
   ```
-  setValue = armiesPerSet + cardIncrement × setsCashedSoFarInGame
+  increases = setsCashedSoFarInGame, capped at maxCardIncreases (no cap if 0)
+  setValue  = armiesPerSet + cardIncrement × increases
   ```
-  Example with defaults: 5, 8, 11, 14, …
+  Example with Global Conquest defaults (5, +2, max 5 increases): 5, 7, 9, 11, 13, 15, 15, 15, …
 - **Country bonus:** for **each** card in the set whose country the player owns, add *card country bonus* troops (default 2) **to that specific country**.
 - Cash value goes into the reinforcement pool (§6).
 
@@ -308,14 +324,17 @@ There are five maps:
 4. Shapes
 5. United States of Advertising
 
-Full details for each map will be provided separately. Every map must define:
-- Map image or artwork, and clickable country regions
-- Countries (id, name)
-- Adjacency list (undirected)
-- Continents: member countries and bonus armies
-- 3 card types: name and picture
-- Card deck: one card per country, with its type
-- Max players
+Map data (countries, shapes, adjacency, continents and bonuses) is in `maps/*.json`; see MAPS.md. Each map has 3 card types, from the 2001 site's config:
+
+| Map | Card types (picture file) |
+|---|---|
+| Global Conquest | Gun (gun.gif), Knife (knife.gif), Grenade (grenade.gif) |
+| Canadian Separation | Beaver (beaver.gif), Canoe (canoe.gif), Hockey (hockey.gif) |
+| Henon Harga | DNA (dna.jpg), Life (life.jpg), Logic (logic.jpg) |
+| Shapes | Euler (eulercard.jpg), Gauss (gausscard.jpg), Newton (newtoncard.jpg) |
+| United States of Advertising | Fast Food (fastfood.gif), Obesity (fatman.gif), Prison (prison.gif) |
+
+Card names, pictures and default card values are in `src/maps.ts`. Card pictures go in `public/img/cards/`. Which country has which card type is not fixed; it's shuffled each game (§8.1).
 
 ---
 
