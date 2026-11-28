@@ -52,6 +52,14 @@ Cloudflare **Workers Builds** is connected to this repo:
 - Pushes to other branches run `npx wrangler preview`, which creates a Preview deployment and doesn't touch the live site.
   Previews use the `previews` block in `wrangler.jsonc`: their own database (`revolution-game-preview`),
   their own GameRoom storage per Preview, and the same email sending.
+- Each Preview is served at **`<branch-name>.preview.revolutiongame.com`** (for example
+  `feature-passwordless-accounts.preview.revolutiongame.com`). This comes from the Preview-only
+  custom domain in `routes`, which only takes effect on a production deploy (`wrangler deploy` from `main`),
+  or can be added by hand: Workers & Pages → `revolution-game` → Domains → + Add Domain →
+  `preview.revolutiongame.com`, Enable for **Preview**. Cloudflare creates the `*.preview` DNS record and
+  certificate itself; the certificate can take a while after the first Preview.
+- Preview links work for anyone who has them. Previews have their own database and login cookies,
+  so they can't see or affect real accounts.
 - `revolutiongame.com` and `www.revolutiongame.com` are listed as Custom Domains in `routes` in `wrangler.jsonc`.
   On the first deploy they were **not** attached automatically and were added by hand
   (Workers & Pages → `revolution-game` → Settings → Domains & Routes). Production only; previews use their
