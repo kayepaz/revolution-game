@@ -1,0 +1,300 @@
+# Revolution Game — Rules Specification
+
+This is the authoritative rules reference for the Revolution Game rebuild (25th Anniversary Edition). It is written for developers and AI assistants working on the codebase. When implementing or changing any feature, follow these rules exactly. If a rule here is ambiguous or missing, flag it rather than guessing.
+
+---
+
+## 1. Overview
+
+- Turn-based, multiplayer strategy game played asynchronously in the browser.
+- Players fight for control of a map made of countries grouped into continents.
+- **Win condition:** a player wins when every other player (not on their team) has been eliminated. A player is eliminated when they own zero countries.
+- A country must always contain at least 1 troop. A country can never have zero troops.
+
+---
+
+## 2. Players (accounts)
+
+Each player account has:
+
+| Field | Notes |
+|---|---|
+| Name | Unique, used to log in and shown in games (unless anonymous) |
+| Password | Stored hashed |
+| Email | Optional. Used for turn alerts and password reset |
+| ntfy topic | Optional. Alerts are pushed to this ntfy topic |
+| Last login date | Updated on each login |
+| Number of logins | Incremented on each login |
+| Stats | Games played, wins, losses (see §13) |
+
+---
+
+## 3. Game configuration
+
+Games are created with a fixed configuration. **Once created, a game cannot be edited.** This prevents exploits where a creator changes settings right before the game starts. A player joining a game can rely on the config they see being the config they play.
+
+| Setting | Values | Default |
+|---|---|---|
+| Style | Single. Team is shown but greyed out (pending feature, §14) | Single |
+| Turn mode | Sequential / Non-sequential | Sequential |
+| Skip timer (sequential only) | Days, fractions allowed (0.5 = 12 h), max 30 | 1 |
+| Turn timer (non-sequential only) | Days, fractions allowed, max 14 | 1 |
+| Max consecutive skips | 0–10 (0 = never remove) | 3 |
+| Map | One specific map, or Random | Random |
+| Dice | 1D6 / 1D12 / 1D100 / Random | 1D6 |
+| Country assignment | Random deal / Players pick (snake draft) | Random deal |
+| Min players | 2–10 | 4 |
+| Max players | 2–10, must be ≥ min and ≤ the selected map's max players | 4 |
+| Attacks per turn | 1–100 | 10 |
+| Fortifications per turn | 1–100 | 3 |
+| Adjacent fortifications only | Checkbox | Unchecked |
+| Min reinforcements | 1–100 | 3 |
+| Starting troops (per country) | 1–25 | 3 |
+| Armies per set | 1–25 | 5 |
+| Card increment | 0–25 | 3 |
+| Card country bonus (troops per matching card) | 0–10 | 2 |
+| Starting cards | 0–5 | 0 |
+| Fog of war | Off / Troops hidden / Full fog | Off |
+| Anonymous | Checkbox | Unchecked |
+| Do not allow spectators until finished | Checkbox | Unchecked |
+
+Notes:
+- **Random map** is resolved when the game starts. It picks only from maps whose max players is at least the number of players in the game.
+- **Random dice** is resolved once when the game starts and stays fixed for the whole game.
+
+---
+
+## 4. Lobby and game start
+
+1. The creator creates a game and **automatically joins it** (slot 1).
+2. The game sits in the lobby until it starts.
+3. Other players may join any open slot. Players **other than the creator** may leave the lobby before the game starts, which reopens their slot.
+4. The **creator cannot leave** their own lobby. They can only cancel the game.
+5. The game **starts automatically** when all max-player slots are filled.
+6. Once at least min players have joined, the **creator may start the game early**.
+7. A lobby that has not started within **30 days** of creation expires and is deleted.
+
+### 4.1 When the game starts
+1. Resolve Random map and Random dice, if chosen.
+2. **Turn order is randomised** once and stays fixed for the whole game.
+3. Assign countries (see §4.2).
+4. Every country receives **starting troops** (the config value) once it is assigned.
+5. Shuffle the deck and deal **starting cards** randomly to each player.
+6. The first player in turn order begins a normal turn (all four phases).
+
+### 4.2 Country assignment
+- **Random deal (default):** countries are shuffled and dealt round-robin in turn order. Some players may receive one more country than others.
+- **Players pick (snake draft):** players pick unclaimed countries one at a time in snake order based on turn order (1, 2, 3 … N, N … 3, 2, 1, 1, 2 …), until every country is claimed.
+  - Each pick has a timer equal to the game's skip timer (sequential) or turn timer (non-sequential).
+  - If the timer expires, an unclaimed country is picked at random for that player.
+
+### 4.3 Anonymous games
+- All player names are replaced with "Player 1", "Player 2", etc. The number is the order in which players **joined** the game, not turn order.
+- This applies everywhere in the game, including chat and the game log.
+- When the game ends, real names are revealed in brackets beside the anonymous names, e.g. "Player 2 (Kaye)".
+
+---
+
+## 5. Turn structure
+
+Each turn has four phases, in this order:
+
+1. **Cash cards**: optional, unless the player holds 10 cards (§8.4).
+2. **Reinforce**: mandatory. All reinforcements must be placed before moving on.
+3. **Attack**: optional, can be skipped entirely.
+4. **Fortify**: optional, can be skipped entirely.
+
+---
+
+## 6. Reinforcements
+
+Reinforcements are calculated at the start of the reinforce phase:
+
+```
+reinforcements = minReinforcements
+               + floor(countriesOwned / 3)
+               + sum(continent bonuses for every continent fully owned)
+               + armies from cards cashed this turn
+```
+
+- Min reinforcements is **always added**. It is not a floor.
+- Card country bonuses (§8.3) are placed separately on their specific countries and are not part of this pool.
+- Reinforcements can be **split across any countries** the player owns, in any amounts.
+
+---
+
+## 7. Attack
+
+### 7.1 Procedure
+1. Select a **source** country you own, with at least 2 troops.
+2. Select a **destination** country that is **adjacent** to the source and owned by another player.
+3. Choose the number of attacking troops: **1–3, default 3**. The **number of attacker dice equals the troops chosen**. The source must have at least *chosen + 1* troops, because 1 troop always stays behind.
+4. The defender rolls **2 dice if the defending country has 2 or more troops**, otherwise 1.
+5. Sort both sides' dice from highest to lowest and compare in pairs: highest vs highest, then second-highest vs second-highest. The number of comparisons is min(attacker dice, defender dice).
+6. For each pair, the higher die wins. **The defender wins ties.** Each lost comparison removes 1 troop from the losing side.
+7. The UI lets the player repeat the same roll with one click, as long as they still have enough troops.
+
+### 7.2 Dice types
+1D6, 1D12 and 1D100 all use exactly the same rules. Only the die size differs.
+
+### 7.3 Attack limit
+- Each game has a limit on **attacks per turn**.
+- **One attack** = an unbroken series of rolls on the same source → destination pair.
+- The attack ends when the attacker stops, switches to a different source or destination, conquers the country, or can no longer roll.
+- Coming back later in the same turn to attack the same pair again **counts as a new attack**.
+
+### 7.4 Conquest
+- When the defending country reaches 0 troops, the attacker takes ownership.
+- The attacker must move troops in: **at least the number of dice used in the final roll**, and at most *source troops − 1*.
+- A player who loses their last country is **eliminated** (§9).
+
+### 7.5 Card award
+At the end of the attack phase, a player who conquered **at least one country** this turn draws **exactly 1 card**, no matter how many countries they took.
+
+---
+
+## 8. Cards
+
+### 8.1 Deck
+- Each map defines **3 card types**, each with a name and a picture.
+- The deck is **finite: one card per country**. Each card shows a country and one of the 3 types, as defined in the map data.
+- Cashed cards go back into the draw pile, which is then reshuffled.
+- If the draw pile is empty when a card is due, no card is awarded.
+
+### 8.2 Sets
+A set is 3 cards that are either:
+- **three of the same type**, or
+- **one of each type**.
+
+There are no wildcards.
+
+### 8.3 Cashing a set
+- The armies a set is worth depend on how many sets have been cashed **in the whole game so far, by any player** (global escalation):
+  ```
+  setValue = armiesPerSet + cardIncrement × setsCashedSoFarInGame
+  ```
+  Example with defaults: 5, 8, 11, 14, …
+- **Country bonus:** for **each** card in the set whose country the player owns, add *card country bonus* troops (default 2) **to that specific country**.
+- Cash value goes into the reinforcement pool (§6).
+
+### 8.4 Hand limit
+- A player holds 0–10 cards.
+- A player may wait to cash a set, as long as they hold **fewer than 10 cards**.
+- With **10 cards** at the start of the turn, the player **must cash** before reinforcing, and keep cashing until they hold fewer than 10.
+
+### 8.5 Starting cards
+Each player is dealt *starting cards* at random from the deck when the game starts.
+
+---
+
+## 9. Elimination
+
+- A player is eliminated when they own no countries.
+- The eliminating player **takes all of the eliminated player's cards**.
+- If this brings their hand to **10 or more**, they **must cash immediately**, in the middle of the attack phase, until they hold fewer than 10. The resulting armies (and any country bonuses) are placed **immediately** on their own countries, then the attack phase continues.
+- Immediate cashes count toward global set escalation.
+- Eliminated players lose the game and keep read access to it (as spectators).
+
+---
+
+## 10. Fortification
+
+- Select a source country, a destination country you own, and a number of troops. You may move up to *source troops − 1*.
+- **Each move counts as 1 fortification** toward the per-turn limit.
+- Troops moved earlier in the turn **may be moved again**. Only the limit restricts this.
+- **Adjacent fortifications only = checked:** the destination must be directly adjacent to the source.
+- **Adjacent fortifications only = unchecked:** the destination must be connected to the source by a continuous path of countries the player owns. Movement can never jump to a country that isn't connected through adjacency.
+
+---
+
+## 11. Turn modes and timers
+
+### 11.1 Sequential (default)
+- Players take turns one at a time in turn order.
+- Each turn has a **skip timer** (days, max 30). If it runs out before the player finishes:
+  - The player's turn is **auto-reinforced**. Reinforcements are placed randomly on their countries. Forced cashes at 10 cards are done automatically.
+  - Attack and fortify are skipped, and play passes to the next player.
+- **Consecutive skips:** if a player is skipped *max consecutive skips* times in a row (config 0–10, default 3, 0 = never), they are **removed** and become a passive player (§11.3).
+
+### 11.2 Non-sequential
+- Play happens in **rounds**. In each round, every active player gets **exactly one turn**, in any order.
+- **Only one player can play at a time.** Starting a turn **locks the board** until that turn ends.
+- **Idle lock timeout: 15 minutes.** If the active player does nothing for 15 minutes, their turn ends and the lock is released. Anything already done stays done. Unplaced reinforcements are placed randomly.
+- The round ends when every player has played, or when the **turn timer** (days, max 14) expires.
+- Players who did not play before the turn timer expired are **auto-reinforced**, as in sequential mode, and this counts as a skip.
+- The skip limit applies in the same way.
+
+### 11.3 Resigned or removed (passive) players
+- A player may **resign** at any time.
+- Resigned players and players removed for skipping become **passive**. They keep their countries and cards.
+- Passive players are **auto-reinforced every turn**. They never attack or fortify.
+- Passive players must still be **conquered** before another player can win.
+- A resigned or removed player counts as a loss in stats.
+
+---
+
+## 12. Visibility
+
+### 12.1 Fog of war (config)
+| Mode | What a player sees |
+|---|---|
+| Off (default) | Owner and troop count of every country |
+| Troops hidden | Owner of every country. Troop counts only on countries they own and countries adjacent to them |
+| Full fog | Owner and troop count only on countries they own and countries adjacent to them. All other countries show neither |
+
+- Game log entries (§13) are filtered to what the viewer is allowed to see.
+
+### 12.2 Cards
+Players can see how many cards each opponent holds, but **not the card types or countries**.
+
+### 12.3 Spectators
+- Any logged-in player can spectate any game, unless *Do not allow spectators until finished* is checked. Then spectating is only possible once the game has finished.
+- In fog games, spectators see the board **fogged as if they were a player owning no countries**, until the game ends.
+
+---
+
+## 13. Communication, log, alerts and stats
+
+- **In-game chat**, per game. Shows anonymous names in anonymous games.
+- **Game log**, per game: dice results, conquests, eliminations, card cashes, reinforcements, fortifications, skips and resignations.
+- **Alerts** go to email and/or the player's ntfy topic, if set. They are sent when it's your turn (or a new round starts in non-sequential), when a game you joined starts, and when a game you're in ends.
+- **Player stats:** games played, wins, losses, plus a leaderboard.
+
+---
+
+## 14. Team mode (placeholder)
+
+Team mode is a **pending feature**. It is shown in game config but cannot be selected yet. The win condition already reads "eliminate all players not on your team". Everything else is still to be designed: team formation, shared victory, fortifying into a teammate's country, card handling and turn order.
+
+---
+
+## 15. Maps
+
+There are five maps:
+1. Global Conquest
+2. Canadian Separation
+3. Henon Harga
+4. Shapes
+5. United States of Advertising
+
+Full details for each map will be provided separately. Every map must define:
+- Map image or artwork, and clickable country regions
+- Countries (id, name)
+- Adjacency list (undirected)
+- Continents: member countries and bonus armies
+- 3 card types: name and picture
+- Card deck: one card per country, with its type
+- Max players
+
+---
+
+## 16. Technology
+
+- Open-source project under **AGPL-3.0**, with joint BDFLs **Kaye Pasenau** and **Mark Baumback**.
+- Domain: **revolutiongame.com**.
+- Recommended stack:
+  - **TypeScript** on **Cloudflare Workers**.
+  - **D1** (SQLite) for accounts, lobbies, stats and finished games.
+  - **Durable Objects** with SQLite storage, one per active game. These hold the authoritative game state, the non-sequential turn lock, and timers via alarms (skip, turn, idle and draft timers). They also serve WebSocket connections for live chat and board updates.
+- All game rules are enforced **server-side**. The client only sends intents, for example "attack X from Y with 3".
+- All randomness (dice, shuffles, random picks) happens **on the server** using a cryptographically secure RNG.
