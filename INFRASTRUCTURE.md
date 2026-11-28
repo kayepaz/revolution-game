@@ -10,6 +10,7 @@ Everything runs on one Cloudflare account. Code deploys automatically from this 
 | Website and API | Worker, with static assets from `public/` | `revolution-game` |
 | Accounts, lobbies, stats | D1 database, bound as `DB` | `revolution-game` (`f4a21484-babe-4140-b610-a2b80c51fdbe`), WNAM |
 | Live games | Durable Object class `GameRoom` (SQLite), bound as `GAME` | one object per game |
+| Login codes and alerts by email | Email Service (Email Sending), bound as `EMAIL` | sends from `noreply@revolutiongame.com` |
 | Map viewer (dev preview) | GitHub Pages | https://kayepaz.github.io/revolution-game/viewer/ |
 
 All configuration is in `wrangler.jsonc`.
@@ -17,8 +18,30 @@ All configuration is in `wrangler.jsonc`.
 ## Plan
 
 The account is on the **Workers Free** plan, which covers Workers, D1 and SQLite Durable Objects.
-Upgrade to **Workers Paid** (US$5/month minimum) when turn alerts by email are built,
-because Cloudflare Email Sending requires it. ntfy alerts work on Free.
+
+Logins use codes sent by email, so email is needed from day one. On Free, Cloudflare Email Sending
+can only deliver to **verified destination addresses** in this Cloudflare account, which is fine for
+testing with a handful of known people. **Upgrade to Workers Paid (US$5/month, 3,000 emails/month
+included) before opening sign-up to the public.** No code changes are needed when upgrading.
+
+## Email setup
+
+One-time, in the Cloudflare dashboard:
+
+1. **Email Service → Email Sending:** onboard `revolutiongame.com` as a sending domain and add the DNS records it asks for.
+2. **While on Workers Free:** add each tester's address under **Email Routing → Destination addresses**.
+   Cloudflare emails them a link; the address can only receive codes once they click it.
+   Sending to any other address fails, and the site says that address can't receive email yet.
+
+The Worker sends with the `EMAIL` binding in `wrangler.jsonc` (code in `src/email.ts`).
+
+## Admins
+
+There is no UI to make someone an admin. In D1 → `revolution-game` → Console, after the person has signed up:
+
+```sql
+UPDATE players SET is_admin = 1 WHERE name = 'Kaye';
+```
 
 ## Deploys
 
@@ -26,7 +49,10 @@ Cloudflare **Workers Builds** is connected to this repo:
 
 - Every push to `main` runs `npm install` and `npx wrangler deploy`.
 - Pushes to other branches create preview deployments and don't touch the live site.
-- `revolutiongame.com` and `www.revolutiongame.com` are attached as Custom Domains through `routes` in `wrangler.jsonc`.
+- `revolutiongame.com` and `www.revolutiongame.com` are listed as Custom Domains in `routes` in `wrangler.jsonc`.
+  On the first deploy they were **not** attached automatically and were added by hand
+  (Workers & Pages → `revolution-game` → Settings → Domains & Routes). Production only; previews use their
+  `*.workers.dev` address because a hostname can only point to one Worker.
 
 Check after a deploy: https://revolutiongame.com/api/health should return `"status": "ok"`.
 
@@ -48,6 +74,9 @@ npm install
 npm run db:migrate:local   # create local D1 tables
 npm run dev                # http://localhost:8787
 ```
+
+To log in locally without sending real email, create a `.dev.vars` file (it's git-ignored) containing
+`DEV_LOG_EMAIL=1`. Login codes are then printed in the `npm run dev` terminal instead of emailed.
 
 ## Access
 

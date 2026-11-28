@@ -5,8 +5,8 @@
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
 
-  // Live on the real domain. Workers Builds' default token has
-  // Workers Routes (edit) on all zones, so the first deploy attaches these.
+  // Live on the real domain. These were attached by hand in the dashboard
+  // after the first deploy (see INFRASTRUCTURE.md → Deploys).
   "routes": [
     { "pattern": "revolutiongame.com", "custom_domain": true },
     { "pattern": "www.revolutiongame.com", "custom_domain": true }
@@ -28,6 +28,10 @@
       "migrations_dir": "migrations"
     }
   ],
+
+  // Login codes and alerts (INFRASTRUCTURE.md → Email setup). On Workers Free
+  // this can only deliver to verified destination addresses in the account.
+  "send_email": [{ "name": "EMAIL" }],
 
   // One Durable Object per active game: authoritative state, turn lock,
   // timers (alarms) and WebSockets (RULES.md §16).
