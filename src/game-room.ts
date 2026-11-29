@@ -7,9 +7,11 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
 import { sendAlerts } from "./alerts";
+import { postSystem, type ChatMessage } from "./chat";
+import { closeBack } from "./chat-hub";
 import { blankTurn } from "./engine/setup";
 import type { GameState } from "./engine/state";
-import { applyAction, beginGame, newCtx, nextDeadline, processTimeouts, RuleError, waitingOn, type Action, type Ctx, type LogEntry } from "./engine/turns";
+import { applyAction, beginGame, goPassive, newCtx, nextDeadline, processTimeouts, RuleError, waitingOn, type Action, type Ctx, type LogEntry } from "./engine/turns";
 import { viewFor, visibleCountries } from "./engine/view";
 
 const LOG_IN_VIEW = 60;
@@ -57,7 +59,12 @@ export class GameRoom extends DurableObject<Env> {
     else await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 1000));
 
     const jobs: Promise<unknown>[] = [];
-    if (ctx.alerts.length) jobs.push(sendAlerts(this.env, state.gameId, ctx.alerts));
+    if (ctx.alerts.length) {
+      jobs.push(sendAlerts(this.env, state.gameId, ctx.alerts));
+      jobs.push(postSystem(this.env, ctx.alerts.map((a) => ({ players: a.players, text: a.text, gameId: state.gameId }))));
+    }
+    // Everyone on the game page fetches the new board straight away (§13.1).
+    this.broadcast(JSON.stringify({ type: "board", seq: state.seq }));
     if (state.stage === "finished" && !wasFinished) jobs.push(this.recordResult(state));
     // Add this turn's dice to the site-wide stats once the attack phase is over.
     if (state.turn.phase !== "attack" || state.stage === "finished") jobs.push(this.flushDice());
@@ -153,7 +160,7 @@ export class GameRoom extends DurableObject<Env> {
     const result = (id: number) => {
       if (s.winner === id) return "won";
       const p = s.players.find((x) => x.id === id)!;
-      if (p.status === "passive") return p.passiveReason === "resigned" ? "resigned" : "removed";
+      if (p.status === "passive") return p.passiveReason === "resigned" ? "resigned" : "removed"; // banned counts as removed
       return "lost";
     };
     await db.batch([
@@ -194,10 +201,48 @@ export class GameRoom extends DurableObject<Env> {
     return { ...viewFor(state, { playerId }), log: this.logFor(state, playerId) };
   }
 
+  // ---------------------------------------------------------------- live (game page sockets)
+
+  /** Sends to every socket on this game's page, optionally per viewer. */
+  private broadcast(body: string | ((player: number) => string | null)) {
+    for (const ws of this.ctx.getWebSockets()) {
+      const player = (ws.deserializeAttachment() as { player?: number } | null)?.player ?? 0;
+      const out = typeof body === "string" ? body : body(player);
+      if (out === null) continue;
+      try { ws.send(out); } catch { /* closing */ }
+    }
+  }
+
+  async webSocketMessage() { /* only pings, answered automatically */ }
+
+  async webSocketClose(ws: WebSocket, code: number) {
+    closeBack(ws, code);
+  }
+
   // ---------------------------------------------------------------- requests
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+
+    // GET /connect?player=<id> — a game page socket (the Worker checked access). Works in lobbies too.
+    if (url.pathname === "/connect") {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment({ player: Number(url.searchParams.get("player") ?? 0) });
+      this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
+    // POST /chat — a new or changed game chat message, for everyone on the page except those who blocked the author.
+    if (url.pathname === "/chat" && request.method === "POST") {
+      const { type, message, authorId, hideFor } = (await request.json()) as { type: string; message: ChatMessage; authorId: number | null; hideFor: number[] };
+      this.broadcast((player) => hideFor.includes(player) ? null : JSON.stringify({
+        type,
+        message: { ...message, author: message.author && { ...message.author, me: authorId !== null && authorId === player } },
+      }));
+      return Response.json({ ok: true });
+    }
 
     if (url.pathname === "/ping") {
       const row = this.ctx.storage.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'pings'").toArray()[0];
@@ -249,6 +294,16 @@ export class GameRoom extends DurableObject<Env> {
       }
       await this.commit(state, ctx, wasFinished);
       return Response.json({ ok: true, view: this.view(state, player) });
+    }
+
+    // POST /ban {player} — an admin banned this player: they go passive at once (RULES.md §2.4).
+    if (url.pathname === "/ban" && request.method === "POST") {
+      const { player } = (await request.json()) as { player: number };
+      const wasFinished = state.stage === "finished";
+      const ctx = newCtx();
+      if (!goPassive(state, player, "banned", ctx)) return Response.json({ ok: true, changed: false });
+      await this.commit(state, ctx, wasFinished);
+      return Response.json({ ok: true, changed: true });
     }
 
     return Response.json({ error: "not found" }, { status: 404 });

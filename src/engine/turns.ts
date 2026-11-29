@@ -20,7 +20,8 @@ export interface LogEntry {
 }
 
 export interface Alert {
-  kind: "turn" | "gameStart" | "gameEnd";
+  /** "round" goes to the in-game system messages only, never email or ntfy (§13.1). */
+  kind: "turn" | "gameStart" | "gameEnd" | "round";
   players: number[];
   text: string;
 }
@@ -249,6 +250,9 @@ function autoReinforce(s: GameState, id: number, ctx: Ctx) {
 // ---- sequential (§11.1)
 
 function startSeqTurn(s: GameState, id: number, round: number, ctx: Ctx) {
+  if (round > 1 && round > s.turn.round) {
+    ctx.alerts.push({ kind: "round", players: activeAlive(s).map((p) => p.id), text: `Round ${round} of ${gameLabel(s)} has started.` });
+  }
   s.turn = blankTurn(iso(ctx.now), iso(ctx.now + timerMs(s)), round);
   s.turn.player = id;
   enterPhases(s, id);
@@ -477,6 +481,33 @@ function fortify(s: GameState, id: number, from: number, to: number, count: numb
   ctx.log.push({ type: "fortify", players: [id], countries: [from, to], from, to, count });
 }
 
+// ---------------------------------------------------------------- going passive (§11.3, §2.4)
+
+/**
+ * Makes an active player passive straight away: they resigned, or an admin banned them.
+ * Their countries stay (auto-reinforced) and must still be conquered. Returns false if
+ * the player wasn't active (already passive, knocked out, or the game is over).
+ */
+export function goPassive(s: GameState, id: number, reason: "resigned" | "banned", ctx: Ctx): boolean {
+  const me = s.players.find((p) => p.id === id);
+  if (!me || me.status !== "active" || s.stage === "finished") return false;
+  me.status = "passive";
+  me.passiveReason = reason;
+  ctx.log.push({ type: reason, players: [id] });
+  if (s.stage === "draft") {
+    if (s.turn.player === id) advanceDraft(s, ctx);
+    if (s.stage === "draft") checkAbandoned(s, ctx);
+    return true;
+  }
+  if (s.turn.player === id) {
+    wrapUpTurn(s, id, ctx);
+    finishTurn(s, id, false, ctx);
+  } else if (!checkAbandoned(s, ctx) && !sequential(s) && s.turn.player === null && allPlayed(s)) {
+    endRound(s, ctx); // they were the last one the round was waiting for
+  }
+  return true;
+}
+
 // ---------------------------------------------------------------- actions
 
 /** Applies one player action. Throws RuleError with a player-facing message if it isn't allowed. */
@@ -487,20 +518,7 @@ export function applyAction(s: GameState, id: number, action: Action, ctx: Ctx) 
 
   if (action.type === "resign") {
     if (me.status !== "active") throw new RuleError("You're not an active player in this game.");
-    me.status = "passive";
-    me.passiveReason = "resigned";
-    ctx.log.push({ type: "resigned", players: [id] });
-    if (s.stage === "draft") {
-      if (s.turn.player === id) advanceDraft(s, ctx);
-      if (s.stage === "draft") checkAbandoned(s, ctx);
-      return;
-    }
-    if (s.turn.player === id) {
-      wrapUpTurn(s, id, ctx);
-      finishTurn(s, id, false, ctx);
-    } else if (!checkAbandoned(s, ctx) && !sequential(s) && s.turn.player === null && allPlayed(s)) {
-      endRound(s, ctx); // the resigner was the last one the round was waiting for
-    }
+    goPassive(s, id, "resigned", ctx);
     return;
   }
 

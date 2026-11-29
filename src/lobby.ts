@@ -19,7 +19,7 @@ const MAX_OPEN_LOBBIES_PER_CREATOR = 10;
 const nowIso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
 const lobbyCutoff = () => nowIso(-LOBBY_LIFETIME_MS);
 
-interface GameRow {
+export interface GameRow {
   id: string;
   name: string;
   creator_id: number;
@@ -36,7 +36,7 @@ interface GameRow {
   waiting_json: string | null;
 }
 
-interface SeatRow {
+export interface SeatRow {
   game_id: string;
   player_id: number;
   slot: number;
@@ -105,7 +105,7 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player) {
   };
 }
 
-async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, SeatRow[]>> {
+export async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, SeatRow[]>> {
   const out = new Map<string, SeatRow[]>(gameIds.map((id) => [id, []]));
   if (gameIds.length === 0) return out;
   const { results } = await env.DB.prepare(
@@ -118,7 +118,7 @@ async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, S
   return out;
 }
 
-async function loadGame(env: LobbyEnv, id: string): Promise<GameRow> {
+export async function loadGame(env: LobbyEnv, id: string): Promise<GameRow> {
   const g = await env.DB.prepare("SELECT * FROM games WHERE id = ?").bind(id).first<GameRow>();
   // Expired lobbies count as gone (§4.7), even before the daily clean-up deletes them.
   if (!g || g.status === "cancelled" || (g.status === "lobby" && !g.started_at && g.created_at <= lobbyCutoff())) {
@@ -341,6 +341,33 @@ async function gameAction(request: Request, env: LobbyEnv, id: string) {
   if (res.status === 400) throw new HttpError(400, out.error ?? "That move isn't allowed.");
   if (!res.ok) throw new HttpError(502, "Couldn't reach the game. Try again.");
   return json(out);
+}
+
+/**
+ * A player was banned (RULES.md §2.4): they go passive in started games, leave lobbies
+ * they joined, and lobbies they created are cancelled.
+ */
+export async function removeBannedPlayer(env: LobbyEnv, playerId: number) {
+  const { results } = await env.DB.prepare(
+    `SELECT g.id, g.status, g.creator_id, g.started_at FROM games g JOIN game_players gp ON gp.game_id = g.id
+     WHERE gp.player_id = ? AND g.status IN ('lobby', 'active')`,
+  )
+    .bind(playerId)
+    .all<{ id: string; status: string; creator_id: number; started_at: string | null }>();
+  for (const g of results) {
+    if (g.status === "active") {
+      await stub(env, g.id).fetch("https://game/ban", { method: "POST", body: JSON.stringify({ player: playerId }) });
+    } else if (g.creator_id === playerId) {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM game_players WHERE game_id = ? AND EXISTS (SELECT 1 FROM games WHERE id = ? AND status = 'lobby' AND started_at IS NULL)").bind(g.id, g.id),
+        env.DB.prepare("DELETE FROM games WHERE id = ? AND status = 'lobby' AND started_at IS NULL").bind(g.id),
+      ]);
+    } else {
+      await env.DB.prepare(
+        "DELETE FROM game_players WHERE game_id = ? AND player_id = ? AND EXISTS (SELECT 1 FROM games WHERE id = game_id AND status = 'lobby' AND started_at IS NULL)",
+      ).bind(g.id, playerId).run();
+    }
+  }
 }
 
 /** Daily clean-up: delete lobbies that never started within 30 days (§4.7). */

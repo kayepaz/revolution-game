@@ -3,13 +3,24 @@
 
 import { $, api, esc, say, setValues } from "/js/common.js";
 import { boardSvg, colourFor, loadMap } from "/js/board.js";
+import { attachZoom } from "/js/zoom.js";
 
 let gameId, game, map, board;
 let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888";
 let sel = { src: null, dst: null };
-let amount = 1, picked = new Set(), busy = false, phaseKey = "";
+let amount = 1, picked = new Set(), busy = false, phaseKey = "", zoom = null;
 
 const POLL_MS = 4000;
+// While the game page socket is open, board changes arrive instantly (chat.js), and
+// polling only runs now and then as a safety net.
+const LIVE_POLL_MS = 60000;
+let live = false, lastPoll = 0;
+
+/** The game page socket is open (or closed again). */
+export function setLive(on) { live = on; }
+
+/** The server says the board changed. */
+export function boardChanged(seq) { if (board && seq !== board.seq) poll(true); }
 
 export async function startPlay(id, g) {
   gameId = id; game = g;
@@ -19,6 +30,7 @@ export async function startPlay(id, g) {
   for (const c of map.countries) neighbours[c.id] = [];
   for (const [a, b] of map.adjacency) { neighbours[a].push(b); neighbours[b].push(a); }
 
+  zoom = attachZoom($("board"));
   $("board").addEventListener("click", onBoardClick);
   $("board").addEventListener("mousemove", onHover);
   $("board").addEventListener("mouseleave", () => ($("tip").hidden = true));
@@ -36,8 +48,9 @@ export async function startPlay(id, g) {
 
 // ---------------------------------------------------------------- server
 
-async function poll() {
-  if (document.hidden || busy) return;
+async function poll(now = false) {
+  if (busy || (!now && (document.hidden || (live && Date.now() - lastPoll < LIVE_POLL_MS)))) return;
+  lastPoll = Date.now();
   try {
     const r = await api(`/api/games/${gameId}/board?since=${board.seq}`);
     if (r.unchanged) return;
@@ -106,7 +119,7 @@ function clickable() {
 
 function onBoardClick(e) {
   const path = e.target.closest("path.c");
-  if (!path || busy) return;
+  if (!path || busy || zoom.justDragged()) return; // a drag or pinch isn't a tap
   const cid = Number(path.dataset.id);
   if (!clickable().has(cid)) return;
   say("act-msg", "");
@@ -212,6 +225,7 @@ function renderBoard() {
   const tip = $("tip");
   $("board").innerHTML = boardSvg(map, board);
   $("board").append(tip);
+  zoom.apply(); // keep the player's zoom across redraws
   const can = clickable();
   $("board").classList.toggle("clickable", can.size > 0);
   for (const p of $("board").querySelectorAll("path.c")) {
@@ -260,7 +274,7 @@ function renderTurnPanel() {
     title = "You're out";
     html = `<p class="muted">You've lost all your countries. You can keep watching until the end.</p>`;
   } else if (m.status === "passive") {
-    title = m.passiveReason === "resigned" ? "You resigned" : "You were removed";
+    title = m.passiveReason === "resigned" ? "You resigned" : m.passiveReason === "banned" ? "You were banned" : "You were removed";
     html = `<p class="muted">Your countries get troops automatically each turn, but you don't attack or fortify. Other players still have to conquer them.</p>`;
   } else if (board.stage === "draft") {
     title = myTurn() ? "Your pick" : "Draft";
@@ -376,7 +390,7 @@ function renderPlayers() {
   $("players").innerHTML = board.turnOrder.map((pid) => {
     const p = byId.get(pid);
     const now = pid === tt.player && board.stage !== "finished";
-    const tag = p.status === "eliminated" ? "knocked out" : p.status === "passive" ? (p.passiveReason === "resigned" ? "resigned" : "removed") :
+    const tag = p.status === "eliminated" ? "knocked out" : p.status === "passive" ? (p.passiveReason ?? "removed") :
       board.winner === pid ? "winner" : nonseq && board.stage === "playing" && tt.played.includes(pid) ? "played" : now ? (board.stage === "draft" ? "picking" : "playing") : "";
     return `<li class="${now ? "now" : ""} ${p.status !== "active" ? "out" : ""}"><span class="sw" style="background:${colour(pid)}"></span>
       <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${tag ? ` <span class="tag">· ${tag}</span>` : ""}</span>
@@ -408,6 +422,7 @@ function logText(e) {
     case "skipped": return `${P()} missed a turn (${e.count} in a row).`;
     case "removed": return `${P()} was removed for missing too many turns. Their countries now play automatically.`;
     case "resigned": return `${P()} resigned.`;
+    case "banned": return `${P()} was banned. Their countries now play automatically.`;
     case "won": return `<strong>${P()} won the game!</strong>`;
     case "abandoned": return "The game ended with no winner.";
     default: return esc(e.type);

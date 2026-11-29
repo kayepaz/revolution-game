@@ -10,7 +10,8 @@ Everything runs on one Cloudflare account. Code deploys automatically from this 
 | Website and API | Worker, with static assets from `public/` | `revolution-game` |
 | Accounts, lobbies, stats | D1 database, bound as `DB` | `revolution-game` (`f4a21484-babe-4140-b610-a2b80c51fdbe`), WNAM |
 | Preview database | D1 database, bound as `DB` in Previews only | `revolution-game-preview` (`7b3cddba-6880-449d-9447-9de64fde6dda`), WNAM |
-| Live games | Durable Object class `GameRoom` (SQLite), bound as `GAME` | one object per started game, holding its state and game log; only reached through the Worker. Turn, round, idle and draft timers run on the object's **alarm** |
+| Live games | Durable Object class `GameRoom` (SQLite), bound as `GAME` | one object per started game, holding its state and game log; only reached through the Worker. Turn, round, idle and draft timers run on the object's **alarm**. It also holds the game page's WebSockets (live board and game chat) |
+| Chat | D1 tables `chat_*` (migration 0006), and Durable Object class `ChatHub` (SQLite), bound as `HUB` | messages are stored in D1. One ChatHub per player holds the WebSockets of their open tabs (hibernation API, so idle sockets cost nothing) and pushes new messages to them |
 | Dice stats | D1 tables `dice_faces` and `dice_rolls` (running totals) | each game adds its rolls after every attack phase; public at `/api/stats/dice` |
 | Daily clean-up | Cron Trigger, 11:17 UTC | deletes lobbies older than 30 days |
 | Login codes and alerts by email | Email Service (Email Sending), bound as `EMAIL` | sends from `noreply@revolutiongame.com` |

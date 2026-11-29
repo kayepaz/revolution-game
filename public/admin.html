@@ -55,6 +55,14 @@
   <p class="msg error" id="denied" hidden></p>
 
   <div id="page" hidden>
+    <h2 style="font:700 1.2rem Georgia, serif;margin:0 0 .5rem">Announcement</h2>
+    <form class="search" id="announce">
+      <input id="announce-text" type="text" maxlength="980" placeholder="Sent to every player's System messages" autocomplete="off">
+      <button class="primary">Send to everyone</button>
+    </form>
+    <p class="msg" id="announce-msg" role="status"></p>
+
+    <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Players</h2>
     <form class="search" id="search">
       <input id="q" type="search" placeholder="Search by name or email (empty shows everyone)" autocomplete="off">
       <button class="primary">Search</button>
@@ -140,8 +148,21 @@ async function load() {
 
 $("search").onsubmit = (e) => { e.preventDefault(); say(""); load().catch((err) => say(err.message, "error")); };
 
+$("announce").onsubmit = async (e) => {
+  e.preventDefault();
+  const body = $("announce-text").value.trim(), out = $("announce-msg");
+  if (!body || !confirm(`Send this to every player?\n\n${body}`)) return;
+  e.submitter.disabled = true;
+  try {
+    const r = await api("/api/chat/announce", { body });
+    out.textContent = `Sent to ${r.sent} players.`; out.className = "msg ok"; $("announce-text").value = "";
+  } catch (err) { out.textContent = err.message; out.className = "msg error"; }
+  e.submitter.disabled = false;
+};
+
 api("/api/me").then((r) => {
   me = r.player;
+  import("/js/chat.js").then((m) => m.startChat(me));
   if (!me.isAdmin) { $("denied").textContent = "Admins only."; $("denied").hidden = false; return; }
   $("page").hidden = false; return load();
 }).catch((err) => {

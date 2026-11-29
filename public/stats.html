@@ -108,6 +108,9 @@
 <script type="module">
 import { $, esc } from "/js/common.js";
 
+// Public page: the Messages drawer only for logged-in visitors.
+fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => d && import("/js/chat.js").then((m) => m.startChat(d.player))).catch(() => {});
+
 const pct = (x, digits = 1) => `${(x * 100).toFixed(digits)}%`;
 const fmt = (n) => n.toLocaleString();
 const ratio = (p) => (p >= 0.1 ? pct(p) : `${pct(p, 2)} (1 in ${Math.round(1 / p).toLocaleString()})`);

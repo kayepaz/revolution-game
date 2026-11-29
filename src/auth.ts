@@ -7,6 +7,8 @@ export interface AuthEnv extends EmailEnv {
   DB: D1Database;
   /** Beta gate (RULES.md §2.2). Secret; when unset, sign-up is closed. */
   BETA_PASSWORD?: string;
+  /** Set by the Worker: takes a newly banned player out of their games and lobbies (§2.4). */
+  onBanned?: (playerId: number) => Promise<void>;
 }
 
 // ---------------------------------------------------------------- settings
@@ -121,12 +123,13 @@ export interface Player {
   alert_email_turn: number;
   alert_email_game_start: number;
   alert_email_game_end: number;
+  alert_dm: number;
   ntfy_test_at: string | null;
 }
 
 const PLAYER_COLS =
   "p.id, p.name, p.email, p.ntfy_topic, p.is_admin, p.banned_at, p.ban_reason, " +
-  "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.ntfy_test_at";
+  "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.alert_dm, p.ntfy_test_at";
 
 export const publicPlayer = (p: Player) => ({
   id: p.id,
@@ -139,6 +142,8 @@ export const publicPlayer = (p: Player) => ({
     gameStart: p.alert_email_game_start === 1,
     gameEnd: p.alert_email_game_end === 1,
   },
+  /** Email and ntfy alert for a new direct message (§13.1). */
+  dmAlerts: p.alert_dm === 1,
 });
 
 function getCookie(request: Request, name: string) {
@@ -431,12 +436,13 @@ async function savePreferences(request: Request, env: AuthEnv) {
     updated.alert_email_game_start = flag(a.gameStart, player.alert_email_game_start);
     updated.alert_email_game_end = flag(a.gameEnd, player.alert_email_game_end);
   }
+  if (typeof body.dmAlerts === "boolean") updated.alert_dm = body.dmAlerts ? 1 : 0;
 
   await env.DB.prepare(
-    `UPDATE players SET ntfy_topic = ?, alert_email_turn = ?, alert_email_game_start = ?, alert_email_game_end = ?
+    `UPDATE players SET ntfy_topic = ?, alert_email_turn = ?, alert_email_game_start = ?, alert_email_game_end = ?, alert_dm = ?
      WHERE id = ?`,
   )
-    .bind(updated.ntfy_topic, updated.alert_email_turn, updated.alert_email_game_start, updated.alert_email_game_end, player.id)
+    .bind(updated.ntfy_topic, updated.alert_email_turn, updated.alert_email_game_start, updated.alert_email_game_end, updated.alert_dm, player.id)
     .run();
   return json({ ok: true, player: publicPlayer(updated) });
 }
@@ -504,7 +510,10 @@ async function adminBan(request: Request, env: AuthEnv, id: number, ban: boolean
     .bind(ban ? nowIso() : null, reason, id)
     .run();
   if (res.meta.changes !== 1) throw new HttpError(404, "No such player.");
-  if (ban) await env.DB.prepare("DELETE FROM sessions WHERE player_id = ?").bind(id).run();
+  if (ban) {
+    await env.DB.prepare("DELETE FROM sessions WHERE player_id = ?").bind(id).run();
+    await env.onBanned?.(id);
+  }
   return json({ ok: true, id, banned: ban });
 }
 

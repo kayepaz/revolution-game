@@ -92,6 +92,17 @@
   </section>
 
   <section>
+    <h2>Messages</h2>
+    <label class="check"><input type="checkbox" id="alert-dm">
+      <span>Someone sends me a direct message<small>By email, and by ntfy if you've set it up. One alert per chat until you've read it.</small></span></label>
+    <p class="msg" id="msg-dm" role="status"></p>
+    <h3 style="font-size:1rem;margin:1.2rem 0 .3rem">Blocked players</h3>
+    <p class="hint">Blocked players can't message you, and you don't see their messages anywhere. Block someone from your direct chat with them.</p>
+    <ul id="blocks" style="padding-left:1.1rem;margin:.6rem 0"></ul>
+    <p class="msg" id="msg-blocks" role="status"></p>
+  </section>
+
+  <section>
     <h2>ntfy push alerts</h2>
     <p class="hint">Get the same alerts as phone or desktop notifications with the free
       <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy app</a>. Pick a topic here, then subscribe to the
@@ -138,6 +149,7 @@ function show(p) {
   $("alert-start").checked = p.emailAlerts.gameStart;
   $("alert-end").checked = p.emailAlerts.gameEnd;
   $("topic").value = p.ntfyTopic || "";
+  $("alert-dm").checked = p.dmAlerts;
   $("admin-link").hidden = !p.isAdmin;
 }
 
@@ -166,6 +178,23 @@ for (const id of ["alert-turn", "alert-start", "alert-end"]) {
   });
 }
 
+// Direct message alerts and blocks
+$("alert-dm").onchange = () => busy(null, "msg-dm", async () => {
+  const r = await api("/api/me/preferences", { dmAlerts: $("alert-dm").checked });
+  show(r.player); say("msg-dm", "Saved.", "ok");
+});
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+async function loadBlocks() {
+  const { blocks } = await api("/api/chat/blocks");
+  $("blocks").innerHTML = blocks.length
+    ? blocks.map((b) => `<li>${escHtml(b.label)} <button type="button" class="btn" style="padding:.2rem .6rem;margin-left:.4rem" data-unblock="${b.channel}">Unblock</button></li>`).join("")
+    : `<li class="muted" style="list-style:none;margin-left:-1.1rem">No one.</li>`;
+}
+$("blocks").onclick = (e) => {
+  const b = e.target.closest("[data-unblock]");
+  if (b) busy(b, "msg-blocks", async () => { await api("/api/chat/unblock", { channel: Number(b.dataset.unblock) }); await loadBlocks(); say("msg-blocks", "Unblocked.", "ok"); });
+};
+
 // ntfy
 $("ntfy").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-ntfy", async () => {
   const r = await api("/api/me/preferences", { ntfyTopic: $("topic").value });
@@ -185,7 +214,11 @@ $("test").onclick = (e) => busy(e.target, "msg-ntfy", async () => {
 
 $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
 
-api("/api/me").then((r) => { show(r.player); $("page").hidden = false; })
+api("/api/me").then((r) => {
+  show(r.player); $("page").hidden = false;
+  loadBlocks().catch(() => {});
+  import("/js/chat.js").then((m) => m.startChat(r.player));
+})
   .catch(() => { location.href = "/login.html"; });
 </script>
 </body>
