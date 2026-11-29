@@ -109,11 +109,11 @@ Set up in the repo on GitHub (Settings → Advanced Security):
 |---|---|---|
 | Secret Protection (secret scanning) | On | Scans every push for known kinds of keys and tokens (for example Cloudflare API tokens) and raises an alert |
 | Push protection | On | Blocks a push that contains one of those tokens before it reaches GitHub |
-| Scanning for non-provider patterns | Recommended | Also looks for generic secrets such as private keys and connection strings |
-| Dependabot alerts | Recommended | Warns when a package we use has a known security problem |
-| Dependabot security updates | Recommended | Opens a pull request that fixes such a problem |
+| Dependabot alerts | On | Warns when a package we use has a known security problem |
+| Dependabot security updates | On | Opens a pull request that fixes such a problem |
 
-Secret scanning only recognises real token formats. It won't catch a plain password like `BETA_PASSWORD`,
+Scanning for generic secrets ("non-provider patterns", such as private keys) isn't available for a repo owned by a
+personal account; GitHub only offers it to organizations on paid plans. Secret scanning only recognises real token formats. It won't catch a plain password like `BETA_PASSWORD`,
 so never paste secret values into code, commits or pull request descriptions.
 
 **Dependabot version updates** are configured in `.github/dependabot.yml`: every Monday it opens pull requests
