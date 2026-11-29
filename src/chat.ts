@@ -414,15 +414,16 @@ async function checkCanMessage(env: ChatEnv, me: Player, channelId: number) {
 /** §13.1: one email/ntfy alert per direct chat until the recipient reads it. */
 async function alertDirect(env: ChatEnv, me: Player, channelId: number, body: string) {
   const r = await env.DB.prepare(
-    `SELECT p.id, p.email, p.ntfy_topic, p.alert_dm, p.banned_at, p.alert_quiet_when_active, p.last_active_at FROM chat_members cm
+    `SELECT p.id, p.email, p.ntfy_topic, p.alert_dm, p.alert_ntfy_dm, p.banned_at, p.alert_quiet_when_active, p.last_active_at FROM chat_members cm
      JOIN chat_channels c ON c.id = cm.channel_id AND c.kind = 'direct'
      JOIN players p ON p.id = cm.player_id
      WHERE cm.channel_id = ? AND cm.player_id != ? AND cm.alerted = 0`,
   ).bind(channelId, me.id).first<{
-    id: number; email: string; ntfy_topic: string | null; alert_dm: number; banned_at: string | null;
+    id: number; email: string; ntfy_topic: string | null; alert_dm: number; alert_ntfy_dm: number; banned_at: string | null;
     alert_quiet_when_active: number; last_active_at: string | null;
   }>();
-  if (!r || r.alert_dm !== 1 || r.banned_at) return;
+  const byEmail = r?.alert_dm === 1, byNtfy = r?.alert_ntfy_dm === 1 && !!r?.ntfy_topic;
+  if (!r || r.banned_at || (!byEmail && !byNtfy)) return;
   // "Quiet while active": they're on the site, so the message reaches them there (§13).
   if (r.alert_quiet_when_active === 1 && r.last_active_at && r.last_active_at > (await activeSince(env))) return;
   const claimed = await env.DB.prepare("UPDATE chat_members SET alerted = 1 WHERE channel_id = ? AND player_id = ? AND alerted = 0").bind(channelId, r.id).run();
@@ -439,8 +440,9 @@ async function alertDirect(env: ChatEnv, me: Player, channelId: number, body: st
 <p><a href="${link}" style="display:inline-block;background:#c8402e;color:#fff;padding:.6rem 1rem;border-radius:6px;text-decoration:none">Reply</a></p>
 <p style="color:#777;font-size:.9em">You won't get another alert for this chat until you've read it. Turn these alerts off on your <a href="${SITE_URL}/preferences.html">preferences page</a>.</p>
 </body></html>`;
-  const jobs: Promise<unknown>[] = [sendEmail(env, r.email, subject, text, html)];
-  if (r.ntfy_topic) {
+  const jobs: Promise<unknown>[] = [];
+  if (byEmail) jobs.push(sendEmail(env, r.email, subject, text, html));
+  if (byNtfy) {
     jobs.push(fetch(`${NTFY_SERVER}/${r.ntfy_topic}`, {
       method: "POST",
       headers: { Title: subject, Tags: "speech_balloon", Click: link },

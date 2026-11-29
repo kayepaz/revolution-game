@@ -127,6 +127,12 @@ export interface Player {
   alert_email_game_start: number;
   alert_email_game_end: number;
   alert_dm: number;
+  alert_ntfy_turn: number;
+  alert_ntfy_game_start: number;
+  alert_ntfy_game_end: number;
+  alert_ntfy_dm: number;
+  alert_email_inactivity: number;
+  alert_ntfy_inactivity: number;
   alert_quiet_when_active: number;
   inactivity_alert_minutes: number;
   ntfy_test_at: string | null;
@@ -135,7 +141,22 @@ export interface Player {
 const PLAYER_COLS =
   "p.id, p.name, p.email, p.ntfy_topic, p.is_admin, p.banned_at, p.ban_reason, " +
   "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.alert_dm, " +
+  "p.alert_ntfy_turn, p.alert_ntfy_game_start, p.alert_ntfy_game_end, p.alert_ntfy_dm, p.alert_email_inactivity, p.alert_ntfy_inactivity, " +
   "p.alert_quiet_when_active, p.inactivity_alert_minutes, p.ntfy_test_at";
+
+/**
+ * Which alert goes by which method (RULES.md §13): one on/off column per cell of the
+ * grid on the preferences page. alert_dm is the direct-message email switch.
+ */
+export const ALERT_GRID = {
+  turn: { email: "alert_email_turn", ntfy: "alert_ntfy_turn" },
+  gameStart: { email: "alert_email_game_start", ntfy: "alert_ntfy_game_start" },
+  gameEnd: { email: "alert_email_game_end", ntfy: "alert_ntfy_game_end" },
+  dm: { email: "alert_dm", ntfy: "alert_ntfy_dm" },
+  inactivity: { email: "alert_email_inactivity", ntfy: "alert_ntfy_inactivity" },
+} as const satisfies Record<string, Record<"email" | "ntfy", keyof Player>>;
+export type AlertType = keyof typeof ALERT_GRID;
+export const ALERT_METHODS = ["email", "ntfy"] as const;
 
 export const publicPlayer = (p: Player) => ({
   id: p.id,
@@ -150,6 +171,9 @@ export const publicPlayer = (p: Player) => ({
   },
   /** Email and ntfy alert for a new direct message (§13.1). */
   dmAlerts: p.alert_dm === 1,
+  /** The whole grid: alerts[type][method] (§13). */
+  alerts: Object.fromEntries(Object.entries(ALERT_GRID).map(([type, cols]) =>
+    [type, { email: p[cols.email] === 1, ntfy: p[cols.ntfy] === 1 }])) as Record<AlertType, { email: boolean; ntfy: boolean }>,
   /** No email/ntfy alerts while active on the site (§13). */
   quietWhenActive: p.alert_quiet_when_active === 1,
   /** In-game inactivity alert: minutes before a timeout in your turn, 0 = off (§13). */
@@ -446,21 +470,30 @@ async function savePreferences(request: Request, env: AuthEnv) {
     updated.alert_email_game_start = flag(a.gameStart, player.alert_email_game_start);
     updated.alert_email_game_end = flag(a.gameEnd, player.alert_email_game_end);
   }
-  if (typeof body.dmAlerts === "boolean") updated.alert_dm = body.dmAlerts ? 1 : 0;
+  if (typeof body.dmAlerts === "boolean") updated.alert_dm = updated.alert_ntfy_dm = body.dmAlerts ? 1 : 0;
+  // The alerts grid: { alerts: { turn: { email: true, ntfy: false }, ... } }. Missing cells stay as they are.
+  if (body.alerts && typeof body.alerts === "object") {
+    const grid = body.alerts as Record<string, Record<string, unknown>>;
+    for (const [type, cols] of Object.entries(ALERT_GRID)) {
+      for (const method of ALERT_METHODS) {
+        const v = grid[type]?.[method];
+        if (typeof v === "boolean") (updated as Record<string, unknown>)[cols[method]] = v ? 1 : 0;
+      }
+    }
+  }
   if (typeof body.quietWhenActive === "boolean") updated.alert_quiet_when_active = body.quietWhenActive ? 1 : 0;
   if ("inactivityAlertMinutes" in body) {
     const m = Number(body.inactivityAlertMinutes);
-    if (!Number.isInteger(m) || m < 0 || m > 60) throw new HttpError(400, "The inactivity alert is 0–60 minutes (0 turns it off).");
-    updated.inactivity_alert_minutes = m;
+    if (!Number.isInteger(m) || m < 0 || m > 60) throw new HttpError(400, "The inactivity alert is 1–60 minutes before.");
+    // 0 was the old way of turning it off.
+    if (m === 0) updated.alert_email_inactivity = updated.alert_ntfy_inactivity = 0;
+    else updated.inactivity_alert_minutes = m;
   }
 
-  await env.DB.prepare(
-    `UPDATE players SET ntfy_topic = ?, alert_email_turn = ?, alert_email_game_start = ?, alert_email_game_end = ?, alert_dm = ?,
-       alert_quiet_when_active = ?, inactivity_alert_minutes = ?
-     WHERE id = ?`,
-  )
-    .bind(updated.ntfy_topic, updated.alert_email_turn, updated.alert_email_game_start, updated.alert_email_game_end, updated.alert_dm,
-      updated.alert_quiet_when_active, updated.inactivity_alert_minutes, player.id)
+  const cols = ["ntfy_topic", "alert_quiet_when_active", "inactivity_alert_minutes",
+    ...Object.values(ALERT_GRID).flatMap((c) => [c.email, c.ntfy])] as (keyof Player)[];
+  await env.DB.prepare(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
+    .bind(...cols.map((c) => updated[c]), player.id)
     .run();
   return json({ ok: true, player: publicPlayer(updated) });
 }

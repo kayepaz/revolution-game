@@ -331,7 +331,7 @@ export class GameRoom extends DurableObject<Env> {
     const stale = ids.filter((id) => !this.alertPrefs.has(id) || Date.now() - this.alertPrefs.get(id)!.at > 10 * 60_000);
     if (stale.length) {
       try {
-        const { results } = await this.env.DB.prepare("SELECT id, inactivity_alert_minutes AS m FROM players WHERE id IN (SELECT value FROM json_each(?))")
+        const { results } = await this.env.DB.prepare("SELECT id, CASE WHEN alert_email_inactivity = 1 OR (alert_ntfy_inactivity = 1 AND ntfy_topic IS NOT NULL) THEN inactivity_alert_minutes ELSE 0 END AS m FROM players WHERE id IN (SELECT value FROM json_each(?))")
           .bind(JSON.stringify(stale)).all<{ id: number; m: number }>();
         for (const id of stale) this.alertPrefs.set(id, { minutes: results.find((r) => r.id === id)?.m ?? 0, at: Date.now() });
       } catch (err) {
