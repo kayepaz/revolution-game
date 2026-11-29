@@ -324,7 +324,7 @@ function renderTurnPanel() {
         const roll = r ? `<div style="margin-top:.6rem"><p class="muted small" style="margin:0">Last roll: ${esc(names[r.from])} → ${esc(names[r.to])}</p>${diceHtml(r)}
           <p class="small" style="margin:.2rem 0">${r.conquered ? "<strong>Conquered!</strong>" : `You lost ${r.attackerLost}, they lost ${r.defenderLost}.`}</p></div>` : "";
         html = `${body}${roll}<p class="muted small">${used}.${tt.conquered ? " You'll get a card at the end of this phase." : ""}</p>
-          <div class="row"><button class="btn" data-do="endAttack">Done attacking</button><button class="btn" data-do="endTurn">End turn</button></div>`;
+          <div class="row"><button class="btn${sel.dst === null ? " primary" : ""}" data-do="endAttack">Go to fortify</button></div>`;
       }
     } else if (tt.phase === "fortify") {
       const used = `${tt.fortificationsUsed} of ${board.limits.fortifications} moves used${board.limits.adjacentOnly ? ", neighbours only" : ""}`;
