@@ -16,7 +16,9 @@
   ],
 
   // Daily at 11:17 UTC: delete lobbies that never started within 30 days.
-  "triggers": { "crons": ["17 11 * * *"] },
+  // Hourly at :41: check Cloudflare usage and email the admins at 80% / 95% of a
+  // free-plan limit (src/usage.ts). The hourly one must match HOURLY_CRON in src/index.ts.
+  "triggers": { "crons": ["17 11 * * *", "41 * * * *"] },
 
   // Static files (the website itself). The Worker runs first only for /api/*.
   "assets": {

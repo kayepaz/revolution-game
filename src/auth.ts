@@ -2,8 +2,10 @@
 // and admin rename/ban. Rules: RULES.md §2.
 
 import { codeEmail, EmailError, sendEmail, type EmailEnv } from "./email";
+import { isLimitError, limitResponse } from "./limits";
+import { usageReport, type UsageEnv } from "./usage";
 
-export interface AuthEnv extends EmailEnv {
+export interface AuthEnv extends EmailEnv, UsageEnv {
   DB: D1Database;
   /** Beta gate (RULES.md §2.2). Secret; when unset, sign-up is closed. */
   BETA_PASSWORD?: string;
@@ -517,6 +519,13 @@ async function adminBan(request: Request, env: AuthEnv, id: number, ban: boolean
   return json({ ok: true, id, banned: ban });
 }
 
+/** Cloudflare free-plan usage for the admin page (src/usage.ts). */
+async function adminUsage(request: Request, env: AuthEnv) {
+  await requireAdmin(request, env);
+  const fresh = new URL(request.url).searchParams.get("fresh") === "1";
+  return json(await usageReport(env, { fresh }));
+}
+
 // ---------------------------------------------------------------- router
 
 /** Handles /api/auth/*, /api/me* and /api/admin/*. Returns null for other paths. */
@@ -544,6 +553,7 @@ export async function handleAuth(request: Request, env: AuthEnv): Promise<Respon
     if (method === "POST" && path === "/api/me/preferences") return await savePreferences(request, env);
     if (method === "POST" && path === "/api/me/ntfy/test") return await ntfyTest(request, env);
     if (method === "GET" && path === "/api/admin/players") return await adminFind(request, env);
+    if (method === "GET" && path === "/api/admin/usage") return await adminUsage(request, env);
 
     const m = path.match(/^\/api\/admin\/players\/(\d+)\/(rename|ban|unban)$/);
     if (method === "POST" && m) {
@@ -555,6 +565,7 @@ export async function handleAuth(request: Request, env: AuthEnv): Promise<Respon
     return json({ error: "not found" }, 404);
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);
+    if (isLimitError(err)) return limitResponse();
     console.error("auth error", err);
     return json({ error: "Something went wrong." }, 500);
   }

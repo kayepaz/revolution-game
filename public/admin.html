@@ -38,6 +38,19 @@
     .msg { min-height:1.3em; margin:.6rem 0; font-size:.9rem; }
     .msg.error { color:#ff8a78; } .msg.ok { color:var(--ok); }
     .empty { color:var(--muted); padding:1rem 0; }
+    .usage { display:grid; grid-template-columns:repeat(auto-fill, minmax(17rem, 1fr)); gap:.8rem 1.4rem; margin:.4rem 0 .6rem; }
+    .meter .label { display:flex; justify-content:space-between; gap:.6rem; font-size:.88rem; }
+    .meter .label span:last-child { color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .bar { height:.5rem; background:#2a2420; border-radius:99px; overflow:hidden; margin-top:.3rem; }
+    .bar > i { display:block; height:100%; width:0; background:var(--ok); border-radius:99px; }
+    .meter.warn .bar > i { background:#d9a441; } .meter.high .bar > i { background:#ff6b55; }
+    .meter.high .label span:last-child { color:#ff8a78; }
+    .meter .note { color:var(--muted); font-size:.78rem; margin-top:.2rem; }
+    .meter .note.error { color:#ff8a78; }
+    .usage-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:.4rem 1rem; color:var(--muted); font-size:.85rem; }
+    .usage-head button { padding:.25rem .6rem; font-size:.8rem; }
+    .setup { color:var(--muted); font-size:.9rem; border:1px dashed var(--line); border-radius:8px; padding:.7rem .9rem; }
+    .setup code { color:var(--fg); }
     [hidden] { display:none !important; }
     @media (max-width: 700px) { th.hide, td.hide { display:none; } }
   </style>
@@ -55,7 +68,20 @@
   <p class="msg error" id="denied" hidden></p>
 
   <div id="page" hidden>
-    <h2 style="font:700 1.2rem Georgia, serif;margin:0 0 .5rem">Announcement</h2>
+    <h2 style="font:700 1.2rem Georgia, serif;margin:0 0 .3rem">Cloudflare usage</h2>
+    <div class="usage-head">
+      <span id="usage-when"></span>
+      <button type="button" id="usage-refresh">Refresh</button>
+    </div>
+    <p class="setup" id="usage-setup" hidden>
+      Usage can't be read yet. Add two secrets to the <code>revolution-game</code> Worker:
+      <code>CF_API_TOKEN</code> (an API token with Account Analytics: Read) and <code>CF_ACCOUNT_ID</code>.
+      See INFRASTRUCTURE.md → Daily limits.
+    </p>
+    <div class="usage" id="usage"></div>
+    <p class="msg" id="usage-msg" role="status"></p>
+
+    <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Announcement</h2>
     <form class="search" id="announce">
       <input id="announce-text" type="text" maxlength="980" placeholder="Sent to every player's System messages" autocomplete="off">
       <button class="primary">Send to everyone</button>
@@ -84,7 +110,13 @@ async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let data = {};
+  try { data = JSON.parse(text); } catch { /* not JSON, e.g. Cloudflare's own error page */ }
+  if (!res.ok) {
+    const limits = await import("/js/limits.js");
+    if (limits.isDailyLimit(res.status, text, data)) throw limits.limitError(data.resetsAt);
+  }
   if (!res.ok) { const e = new Error(data.error || `Something went wrong (${res.status}).`); e.status = res.status; throw e; }
   return data;
 }
@@ -146,6 +178,42 @@ async function load() {
   $("empty").hidden = r.players.length > 0;
 }
 
+const GB = 1024 ** 3;
+function amount(unit, n) {
+  if (unit === "bytes") return n >= GB ? `${(n / GB).toFixed(2)} GB` : `${(n / 1024 ** 2).toFixed(1)} MB`;
+  return `${Math.round(n).toLocaleString()}${unit === "gb-s" ? " GB-s" : ""}`;
+}
+const clock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+function meter(m) {
+  const pct = m.used === null ? 0 : (m.used / m.limit) * 100;
+  const level = pct >= 95 ? " high" : pct >= 80 ? " warn" : "";
+  const fill = el("i"); fill.style.width = `${Math.min(100, pct)}%`;
+  const figure = m.used === null ? "—" : `${amount(m.unit, m.used)} of ${amount(m.unit, m.limit)} · ${pct < 1 && pct > 0 ? "<1" : Math.round(pct)}%`;
+  const box = el("div", { className: "meter" + level },
+    el("div", { className: "label" }, el("span", { textContent: m.label }), el("span", { textContent: figure })),
+    el("div", { className: "bar" }, fill));
+  if (m.error) box.append(el("div", { className: "note error", textContent: `Couldn't read this: ${m.error}` }));
+  else if (m.period === "total") box.append(el("div", { className: "note", textContent: "Total stored (doesn't reset daily)" }));
+  return box;
+}
+
+async function loadUsage(fresh = false) {
+  $("usage-refresh").disabled = true;
+  try {
+    const r = await api(`/api/admin/usage${fresh ? "?fresh=1" : ""}`);
+    const left = Math.max(0, Date.parse(r.resetsAt) - Date.now()), h = Math.floor(left / 3600000), min = Math.round((left % 3600000) / 60000);
+    $("usage-when").textContent = `Today (UTC ${r.day}) · daily limits reset at ${clock(r.resetsAt)} your time, in ${h} h ${min} min · checked ${clock(r.checkedAt)}`;
+    $("usage-setup").hidden = r.configured;
+    $("usage").replaceChildren(...(r.configured ? r.meters.map(meter) : []));
+    $("usage-msg").textContent = r.configured ? "Figures from Cloudflare's analytics run a few minutes behind." : "";
+    $("usage-msg").className = "msg";
+  } catch (err) {
+    $("usage-msg").textContent = err.message; $("usage-msg").className = "msg error";
+  } finally { $("usage-refresh").disabled = false; }
+}
+$("usage-refresh").onclick = () => loadUsage(true);
+
 $("search").onsubmit = (e) => { e.preventDefault(); say(""); load().catch((err) => say(err.message, "error")); };
 
 $("announce").onsubmit = async (e) => {
@@ -164,7 +232,7 @@ api("/api/me").then((r) => {
   me = r.player;
   import("/js/chat.js").then((m) => m.startChat(me));
   if (!me.isAdmin) { $("denied").textContent = "Admins only."; $("denied").hidden = false; return; }
-  $("page").hidden = false; return load();
+  $("page").hidden = false; loadUsage(); return load();
 }).catch((err) => {
   if (err.status === 401) location.href = "/login.html";
   else { $("page").hidden = false; say(err.message, "error"); }

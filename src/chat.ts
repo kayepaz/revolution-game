@@ -11,6 +11,7 @@
 // to the game's GameRoom (which sends board changes on the same socket).
 
 import { currentPlayer, HttpError, json, readBody, str, type AuthEnv, type Player } from "./auth";
+import { isLimitError, limitResponse } from "./limits";
 import { SITE_URL } from "./alerts";
 import type { GameConfig } from "./config";
 import { sendEmail } from "./email";
@@ -579,6 +580,7 @@ export async function handleChat(request: Request, env: ChatEnv): Promise<Respon
     return json({ error: "not found" }, 404);
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);
+    if (isLimitError(err)) return limitResponse();
     console.error("chat error", err);
     return json({ error: "Something went wrong." }, 500);
   }

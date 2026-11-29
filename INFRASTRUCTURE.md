@@ -13,7 +13,8 @@ Everything runs on one Cloudflare account. Code deploys automatically from this 
 | Live games | Durable Object class `GameRoom` (SQLite), bound as `GAME` | one object per started game, holding its state and game log; only reached through the Worker. Turn, round, idle and draft timers run on the object's **alarm**. It also holds the game page's WebSockets (live board and game chat) |
 | Chat | D1 tables `chat_*` (migration 0006), and Durable Object class `ChatHub` (SQLite), bound as `HUB` | messages are stored in D1. One ChatHub per player holds the WebSockets of their open tabs (hibernation API, so idle sockets cost nothing) and pushes new messages to them |
 | Dice stats | D1 tables `dice_faces` and `dice_rolls` (running totals) | each game adds its rolls after every attack phase; public at `/api/stats/dice` |
-| Daily clean-up | Cron Trigger, 11:17 UTC | deletes lobbies older than 30 days |
+| Daily clean-up | Cron Trigger, 11:17 UTC | deletes lobbies older than 30 days, and usage-alert records older than 7 days |
+| Usage check | Cron Trigger, hourly at :41 | reads Cloudflare usage and emails the admins at 80% and 95% of a free-plan limit (see [Daily limits](#daily-limits)) |
 | Login codes and alerts by email | Email Service (Email Sending), bound as `EMAIL` | sends from `noreply@revolutiongame.com` |
 | Map viewer (dev preview) | GitHub Pages | https://kayepaz.github.io/revolution-game/viewer/ |
 
@@ -27,6 +28,37 @@ Logins use codes sent by email, so email is needed from day one. On Free, Cloudf
 can only deliver to **verified destination addresses** in this Cloudflare account, which is fine for
 testing with a handful of known people. **Upgrade to Workers Paid (US$5/month, 3,000 emails/month
 included) before opening sign-up to the public.** No code changes are needed when upgrading.
+
+## Daily limits
+
+The Workers Free plan has daily limits that reset at **00:00 UTC** (4 or 5 pm in Vancouver):
+
+| What | Free limit | What happens when it runs out |
+|---|---|---|
+| Worker requests (`/api/*` only; pages and images are free) | 100,000 / day | Cloudflare answers with its own Error 1027 page |
+| D1 rows read / rows written | 5 million / 100,000 per day | D1 queries fail |
+| Durable Object requests / running time | 100,000 / 13,000 GB-s per day | requests to games and chat fail |
+| D1 storage, Durable Object storage | 5 GB each, in total | new data can't be written until old data is deleted |
+
+When a daily limit runs out, the Worker answers `503 { dailyLimit: true, resetsAt }` (`src/limits.ts`) and every page shows a
+banner saying the site will be back at the reset time, in the player's own time zone (`public/js/limits.js`). Cloudflare's
+Error 1027 page is recognised and gets the same banner. Nothing is lost: game state lives in the GameRoom objects, and
+dice stats and "whose turn" updates that couldn't reach D1 are retried later.
+
+**Usage on the admin page.** `revolutiongame.com/admin.html` shows today's usage against each limit, read from
+Cloudflare's GraphQL Analytics API (`src/usage.ts`). The figures run a few minutes behind and may be sampled. Every hour the
+cron emails all admins when a limit passes **80%**, and again at **95%** (once per level per day, recorded in `usage_alerts`).
+Cloudflare also emails the account owner when a D1 daily limit is reached.
+
+This needs two **secrets** on the `revolution-game` Worker (Workers & Pages → `revolution-game` → Settings → Variables and Secrets → Add → Type **Secret**):
+
+1. `CF_API_TOKEN`: My Profile → API Tokens → Create Token → **Create Custom Token**. Name it `revolution-game usage`,
+   permission **Account → Account Analytics → Read**, Account Resources → Include → this account. Create, copy the token.
+2. `CF_ACCOUNT_ID`: the Account ID shown on Workers & Pages → Overview (right-hand side), or in the dashboard URL.
+
+Deploy after adding them. Previews don't need them; without them the admin page says usage can't be read yet.
+
+Upgrading to Workers Paid (US$5/month) removes the daily limits; usage beyond the included amounts is then billed instead.
 
 ## Email setup
 

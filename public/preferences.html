@@ -130,7 +130,13 @@ async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let data = {};
+  try { data = JSON.parse(text); } catch { /* not JSON, e.g. Cloudflare's own error page */ }
+  if (!res.ok) {
+    const limits = await import("/js/limits.js");
+    if (limits.isDailyLimit(res.status, text, data)) throw limits.limitError(data.resetsAt);
+  }
   if (!res.ok) { const e = new Error(data.error || `Something went wrong (${res.status}).`); e.status = res.status; throw e; }
   return data;
 }

@@ -3,6 +3,7 @@
 // GameRoom Durable Object, which is only reached through this Worker.
 
 import { currentPlayer, HttpError, json, readBody, type AuthEnv, type Player } from "./auth";
+import { isLimitError, limitResponse } from "./limits";
 import { ConfigError, defaultConfig, validateConfig, type GameConfig } from "./config";
 import { createInitialState, type LobbyPlayer } from "./engine/setup";
 import { mapById, mapJsonBySlug, mapSummaries } from "./maps";
@@ -426,6 +427,7 @@ export async function handleLobby(request: Request, env: LobbyEnv): Promise<Resp
     return json({ error: "not found" }, 404);
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);
+    if (isLimitError(err)) return limitResponse();
     console.error("lobby error", err);
     return json({ error: "Something went wrong." }, 500);
   }

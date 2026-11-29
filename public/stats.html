@@ -220,6 +220,14 @@ function show() {
 
 try {
   const res = await fetch("/api/stats/dice");
+  if (!res.ok) {
+    const text = await res.text();
+    let body = {};
+    try { body = JSON.parse(text); } catch { /* Cloudflare's own error page */ }
+    const limits = await import("/js/limits.js");
+    if (limits.isDailyLimit(res.status, text, body)) { limits.limitError(body.resetsAt); throw new Error("daily limit"); }
+    throw new Error(`HTTP ${res.status}`);
+  }
   data = await res.json();
   tiles();
   // Start on the dice type that's been rolled most.

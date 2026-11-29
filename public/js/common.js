@@ -1,5 +1,7 @@
 // Shared helpers for the logged-in pages.
 
+import { isDailyLimit, limitError } from "/js/limits.js";
+
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -7,8 +9,11 @@ export async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  const data = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let data = {};
+  try { data = JSON.parse(text); } catch { /* not JSON, e.g. Cloudflare's own error page */ }
   if (res.status === 401) { location.href = "/login.html"; throw new Error("Log in first."); }
+  if (!res.ok && isDailyLimit(res.status, text, data)) throw limitError(data.resetsAt);
   if (!res.ok) { const e = new Error(data.error || `Something went wrong (${res.status}).`); e.status = res.status; throw e; }
   return data;
 }
