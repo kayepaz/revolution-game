@@ -1,0 +1,34 @@
+# Dependabot: opens pull requests when the tools this repo depends on have new versions.
+# Each pull request runs the type check and tests (test.yml) and gets its own Preview, so check
+# those before merging. Merging to main deploys to the live site, like any other pull request.
+version: 2
+updates:
+  # npm packages in package.json: TypeScript, Wrangler and the Workers types.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Vancouver"
+    open-pull-requests-limit: 5
+    groups:
+      # Minor and patch updates come as one pull request a week; major versions come on their own.
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "deps"
+
+  # GitHub Actions used in .github/workflows (checkout, setup-node).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Vancouver"
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"

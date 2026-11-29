@@ -101,6 +101,30 @@ called `BETA_PASSWORD`, so it isn't in this public repo. If it isn't set, sign-u
 If the site ever needs to be embedded in another site's frame, change `frame-ancestors` and remove `X-Frame-Options`.
 A full Content Security Policy (which scripts may run) isn't set yet, because most pages use inline scripts.
 
+## GitHub security
+
+Set up in the repo on GitHub (Settings → Advanced Security):
+
+| Feature | Status | What it does |
+|---|---|---|
+| Secret Protection (secret scanning) | On | Scans every push for known kinds of keys and tokens (for example Cloudflare API tokens) and raises an alert |
+| Push protection | On | Blocks a push that contains one of those tokens before it reaches GitHub |
+| Scanning for non-provider patterns | Recommended | Also looks for generic secrets such as private keys and connection strings |
+| Dependabot alerts | Recommended | Warns when a package we use has a known security problem |
+| Dependabot security updates | Recommended | Opens a pull request that fixes such a problem |
+
+Secret scanning only recognises real token formats. It won't catch a plain password like `BETA_PASSWORD`,
+so never paste secret values into code, commits or pull request descriptions.
+
+**Dependabot version updates** are configured in `.github/dependabot.yml`: every Monday it opens pull requests
+for new versions of the npm packages (minor and patch updates grouped into one) and of the GitHub Actions used
+in `.github/workflows/`. They run the tests and get a Preview like any other pull request. Merge them when the
+checks pass. A major version (for example Wrangler 5) comes as its own pull request and may need code changes.
+
+There's no `package-lock.json` yet, so Dependabot alerts only cover the packages listed in `package.json`,
+not the packages they pull in. Adding a lock file (run `npm install` once and commit `package-lock.json`)
+fixes that and makes every deploy install exactly the same versions.
+
 ## Admins
 
 Admins use **revolutiongame.com/admin.html** to find, rename, ban and unban players.
