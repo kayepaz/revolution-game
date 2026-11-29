@@ -3,6 +3,7 @@
 // instantly over WebSockets.
 
 import { api, esc } from "/js/common.js";
+import { play } from "/js/sound.js";
 
 // ---------------------------------------------------------------- store
 
@@ -11,6 +12,7 @@ const chans = new Map();     // channel id → { id, kind, label, gameId, canPos
 const mine = new Set();      // channels I'm part of (shown in the drawer)
 const listeners = new Set(); // re-render callbacks
 let me = null;
+let gameChannel = null;      // the game chat shown beside the board, on the game page
 
 if (!document.querySelector('link[href="/css/chat.css"]')) {
   document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="/css/chat.css">');
@@ -70,8 +72,35 @@ function onLive(data) {
   if (isNew && data.type === "message" && !data.message.author?.me && mine.has(data.message.channelId)) {
     const c = chans.get(data.message.channelId);
     if (drawer.isReading(c.id)) markRead(c.id); else { c.unread = (c.unread ?? 0) + 1; }
+    messageSound(data.message, c, data.notice);
   }
   changed();
+}
+
+// ---------------------------------------------------------------- sounds (§13.2)
+
+const pendingNotice = new Map(); // game id → sound, for notices that arrive together
+
+/**
+ * A new message: "turn" for your-turn notices, otherwise "message". Notices for one game
+ * that arrive together (game started + your turn) make one sound, the turn if there is one.
+ * No sound for a chat you're looking at right now.
+ */
+function messageSound(m, c, notice) {
+  if (m.author === null) {
+    const key = m.gameId ?? `m${m.id}`, sound = notice === "turn" ? "turn" : "message";
+    if (pendingNotice.has(key)) { if (sound === "turn") pendingNotice.set(key, sound); return; }
+    pendingNotice.set(key, sound);
+    setTimeout(() => {
+      const s = pendingNotice.get(key);
+      pendingNotice.delete(key);
+      // The game page plays the turn sound from the board too; `once` keeps it to one.
+      play(s, s === "turn" && m.gameId ? { once: `turn:${m.gameId}`, within: 10000 } : { once: `msg:${m.id}` });
+    }, 300);
+    return;
+  }
+  if (!document.hidden && (drawer.isReading(c.id) || gameChannel === c.id)) return;
+  play("message", { once: `msg:${m.id}` });
 }
 
 async function markRead(channel) {
@@ -319,7 +348,7 @@ export function mountGameChat(container, gameId, { onBoard, onLive } = {}) {
   async function load(older = false) {
     const shown = visible();
     const r = await api(`/api/chat/messages?game=${encodeURIComponent(gameId)}${older && shown.length ? `&before=${shown[0].id}` : ""}`);
-    channelId = r.channel.id; more = r.more;
+    channelId = gameChannel = r.channel.id; more = r.more;
     addChannels([r.channel]); addMessages(r.messages);
     render(!older); readIfSeen();
   }

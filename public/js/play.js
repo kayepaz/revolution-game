@@ -4,11 +4,13 @@
 import { $, api, esc, say, setValues } from "/js/common.js";
 import { boardSvg, colourFor, loadMap } from "/js/board.js";
 import { attachZoom } from "/js/zoom.js";
+import { play, rollSound } from "/js/sound.js";
 
 let gameId, game, map, board;
 let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888";
 let sel = { src: null, dst: null };
 let amount = 1, picked = new Set(), busy = false, phaseKey = "", zoom = null;
+let wasWaiting = null, handSize = null; // for the turn and card sounds
 
 const POLL_MS = 4000;
 // While the game page socket is open, board changes arrive instantly (chat.js), and
@@ -65,6 +67,7 @@ async function act(action) {
   try {
     const r = await api(`/api/games/${gameId}/action`, action);
     board = r.view;
+    if (action.type === "attack" && board.turn.lastRoll) play(rollSound(board.turn.lastRoll));
   } catch (err) {
     say("act-msg", err.message, "error");
   }
@@ -190,6 +193,7 @@ function render() {
   if (sel.src !== null && (!mine(sel.src) || troopsOf(sel.src) < 2)) sel = { src: null, dst: null };
   if (sel.dst !== null && attacking() && mine(sel.dst)) sel.dst = null;
 
+  sounds();
   renderBoard();
   renderTurnPanel();
   renderHand();
@@ -206,6 +210,24 @@ function render() {
   } else n.hidden = true;
   const m = me();
   $("resign-row").hidden = !m || m.status !== "active" || finished;
+}
+
+/** Is the game waiting for me: my turn or pick, or (non-sequential) a round I haven't played yet? */
+function waitingOnMe() {
+  const m = me();
+  if (!m || m.status !== "active" || board.stage === "finished") return false;
+  if (board.stage === "playing" && game.config.turnMode === "nonsequential") return !t().played.includes(m.id);
+  return t().player === m.id;
+}
+
+/** Turn and card sounds, when the board changes under us (not on the first load). */
+function sounds() {
+  const waiting = waitingOnMe(), cards = board.myHand?.length ?? null;
+  // The same turn also arrives as a system message (chat.js); `once` plays it only once.
+  if (wasWaiting === false && waiting) play("turn", { once: `turn:${gameId}`, within: 10000 });
+  // A little later, so it doesn't land on top of the roll that knocked someone out.
+  if (handSize !== null && cards !== null && cards > handSize) setTimeout(() => play("card"), 400);
+  wasWaiting = waiting; handSize = cards;
 }
 
 /** The badge at the top: whose turn it is. */

@@ -35,6 +35,7 @@ Every game is set up by its creator. Once a game is created its settings are loc
 
 - In-game chat and a full game log
 - Turn alerts by email or [ntfy](https://ntfy.sh)
+- Sound packs for dice rolls, your turn, messages and cards: Bells or War (or off)
 - Player stats and a leaderboard
 - Watch other games as a spectator
 - Team play (coming later)

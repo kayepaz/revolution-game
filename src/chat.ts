@@ -203,7 +203,7 @@ const hub = (env: ChatEnv, playerId: number) => env.HUB.get(env.HUB.idFromName(`
  * Sends new or changed messages to everyone in their channel: to each member's
  * open tabs (ChatHub), and for game chats to everyone on the game page (GameRoom).
  */
-async function deliver(env: ChatEnv, ids: number[], type: "message" | "update") {
+async function deliver(env: ChatEnv, ids: number[], type: "message" | "update", notices?: Map<number, string>) {
   const rows = await messagesById(env, ids);
   const jobs: Promise<unknown>[] = [];
   for (const m of rows) {
@@ -213,7 +213,8 @@ async function deliver(env: ChatEnv, ids: number[], type: "message" | "update") 
     ).bind(m.channel_id, m.author_id).all<{ player_id: number }>();
     for (const { player_id } of members) {
       const [c] = await channelRows(env, player_id, [m.channel_id]);
-      const body = JSON.stringify({ type, message: shape(m, player_id), channel: channelInfo(c) });
+      const notice = notices?.get(m.id);
+      const body = JSON.stringify({ type, message: shape(m, player_id), channel: channelInfo(c), ...(notice ? { notice } : {}) });
       jobs.push(hub(env, player_id).fetch("https://hub/push", { method: "POST", body }));
     }
     const chan = await env.DB.prepare("SELECT kind, game_id FROM chat_channels WHERE id = ?").bind(m.channel_id).first<{ kind: Kind; game_id: string }>();
@@ -235,10 +236,12 @@ async function deliver(env: ChatEnv, ids: number[], type: "message" | "update") 
 
 /**
  * Posts system notices (turns, game start and end, new rounds, announcements),
- * one message per player in their own system channel.
+ * one message per player in their own system channel. `notice` (e.g. "turn") goes
+ * with the live message only, so the page can pick a sound (§13.2); it isn't stored.
  */
-export async function postSystem(env: ChatEnv, notices: { players: number[]; text: string; gameId?: string | null }[]) {
+export async function postSystem(env: ChatEnv, notices: { players: number[]; text: string; gameId?: string | null; notice?: string }[]) {
   const ids: number[] = [];
+  const kinds = new Map<number, string>();
   const at = nowIso();
   for (const n of notices) {
     for (const pid of new Set(n.players)) {
@@ -247,10 +250,10 @@ export async function postSystem(env: ChatEnv, notices: { players: number[]; tex
         `INSERT INTO chat_messages (channel_id, author_id, body, game_id, created_at)
          SELECT id, NULL, ?2, ?3, ?4 FROM chat_channels WHERE kind = 'system' AND owner_id = ?1 RETURNING id`,
       ).bind(pid, n.text, n.gameId ?? null, at).first<{ id: number }>();
-      if (row) ids.push(row.id);
+      if (row) { ids.push(row.id); if (n.notice) kinds.set(row.id, n.notice); }
     }
   }
-  await deliver(env, ids, "message");
+  await deliver(env, ids, "message", kinds);
 }
 
 async function ensureSystemChannel(env: ChatEnv, playerId: number, at: string) {

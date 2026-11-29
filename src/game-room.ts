@@ -61,7 +61,7 @@ export class GameRoom extends DurableObject<Env> {
     const jobs: Promise<unknown>[] = [];
     if (ctx.alerts.length) {
       jobs.push(sendAlerts(this.env, state.gameId, ctx.alerts));
-      jobs.push(postSystem(this.env, ctx.alerts.map((a) => ({ players: a.players, text: a.text, gameId: state.gameId }))));
+      jobs.push(postSystem(this.env, ctx.alerts.map((a) => ({ players: a.players, text: a.text, gameId: state.gameId, notice: a.kind }))));
     }
     // Everyone on the game page fetches the new board straight away (§13.1).
     this.broadcast(JSON.stringify({ type: "board", seq: state.seq }));
