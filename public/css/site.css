@@ -86,3 +86,14 @@ fieldset { border:0; padding:0; margin:0; }
 dl.settings { display:grid; grid-template-columns:auto 1fr; gap:.35rem 1rem; margin:0; font-size:.9rem; }
 dl.settings dt { color:var(--muted); }
 dl.settings dd { margin:0; }
+
+/* Playing cards (art in /img/cards/, 5:4) */
+.cards { display:flex; flex-wrap:wrap; gap:.7rem; }
+.rgcard { width:8.5rem; background:linear-gradient(#241d18, #17120f); border:1px solid #3d332b; border-radius:10px;
+          padding:.4rem .4rem .55rem; box-shadow:0 2px 8px #0007, inset 0 1px 0 #ffffff0d; }
+.rgcard img { display:block; width:100%; height:auto; aspect-ratio:5/4; border-radius:6px; box-shadow:0 0 0 1px #0009; }
+.rgcard .type { font:700 .82rem/1.2 Georgia, serif; text-align:center; margin-top:.5rem; letter-spacing:.09em; text-transform:uppercase; }
+.rgcard .type::after { content:""; display:block; width:1.4rem; height:2px; background:var(--accent); margin:.35rem auto 0; border-radius:2px; }
+.rgcard .country { font-size:.74rem; color:var(--muted); text-align:center; margin-top:.3rem; }
+.rgcard.small { width:6rem; padding:.3rem .3rem .4rem; }
+.rgcard.small .type { font-size:.7rem; margin-top:.35rem; }

@@ -30,6 +30,7 @@
       </label>
       <label class="field"><span>Map</span><select name="map" id="map"></select></label>
       <p class="hint" id="map-hint"></p>
+      <div class="cards" id="map-cards" style="margin-top:.6rem"></div>
       <div class="grid2">
         <label class="field"><span>Min players</span><select name="minPlayers" id="minPlayers"></select></label>
         <label class="field"><span>Max players</span><select name="maxPlayers" id="maxPlayers"></select></label>
@@ -167,8 +168,10 @@ function cardDefaults() {
 function update() {
   const m = mapInfo();
   $("map-hint").textContent = m
-    ? `Cards: ${m.cardTypes.map((t) => t.name).join(", ")}. ${m.continents} continents.`
+    ? `${m.countries} countries in ${m.continents} continents. This map's cards:`
     : "Picks one of the maps that fits everyone, when the game starts.";
+  $("map-cards").innerHTML = m ? m.cardTypes.map((t) =>
+    `<div class="rgcard small"><img src="/img/cards/${t.image}" width="200" height="160" alt=""><div class="type">${t.name}</div></div>`).join("") : "";
   const seq = radio("turnMode") === "sequential";
   $("skip-field").hidden = !seq; $("turn-field").hidden = seq;
   $("mode-hint").textContent = seq

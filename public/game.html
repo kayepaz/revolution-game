@@ -28,8 +28,7 @@
     .players .stats { color:var(--muted); font-size:.8rem; text-align:right; }
     .players .now { box-shadow:inset 3px 0 0 var(--accent); padding-left:.4rem; }
     .players .out { opacity:.5; text-decoration:line-through; }
-    .hand { display:flex; flex-wrap:wrap; gap:.4rem; }
-    .hand .cardx { border:1px solid var(--line); border-radius:6px; padding:.35rem .55rem; font-size:.82rem; background:#221d19; }
+    #hand { gap:.5rem; } #hand .rgcard.small { width:5.3rem; }
     details summary { cursor:pointer; color:var(--muted); }
     .notice { border-left:3px solid var(--warn); padding:.6rem .9rem; background:#211b14; border-radius:0 8px 8px 0; font-size:.9rem; margin-bottom:1rem; }
   </style>
@@ -75,7 +74,7 @@
         </section>
         <section class="panel" id="hand-panel" hidden>
           <h3>Your cards</h3>
-          <div class="hand" id="hand"></div>
+          <div class="cards" id="hand"></div>
           <p class="muted small" id="set-info"></p>
         </section>
         <section class="panel"><details><summary>Game settings</summary><div style="margin-top:.8rem" id="game-settings"></div></details></section>
@@ -164,9 +163,10 @@ async function renderStarted(g) {
     $("hand-panel").hidden = false;
     const names = map.countries.reduce((o, c) => (o[c.id] = c.name, o), {});
     $("hand").innerHTML = board.myHand.length
-      ? board.myHand.map((c) => `<span class="cardx">${esc(board.cardTypes[c.type].name)} · ${esc(names[c.country])}</span>`).join("")
+      ? board.myHand.map((c) => { const t = board.cardTypes[c.type];
+          return `<div class="rgcard small"><img src="/img/cards/${esc(t.image)}" width="200" height="160" alt=""><div class="type">${esc(t.name)}</div><div class="country">${esc(names[c.country])}</div></div>`; }).join("")
       : `<span class="muted small">No cards yet. Take a country in a turn to earn one.</span>`;
-    $("set-info").textContent = `Card types: ${board.cardTypes.map((t) => t.name).join(", ")}. Next set is worth ${game.config.armiesPerSet + game.config.cardIncrement * Math.min(board.setsCashed, game.config.maxCardIncreases || Infinity)}. (${setValues(game.config)})`;
+    $("set-info").textContent = `Next set is worth ${game.config.armiesPerSet + game.config.cardIncrement * Math.min(board.setsCashed, game.config.maxCardIncreases || Infinity)}. (${setValues(game.config)})`;
   }
 
   const svg = $("board").querySelector("svg");
