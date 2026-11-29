@@ -23,7 +23,7 @@
     .hint { font:.85rem/1.45 system-ui, sans-serif; }
     .hint a { color:var(--fg); }
     label { display:block; font:500 .85rem/1.4 system-ui, sans-serif; color:var(--muted); margin:1rem 0 .3rem; }
-    input[type=text], input[type=email] { width:100%; padding:.65rem .8rem; background:#1d1916; border:1px solid var(--line);
+    input[type=text], input[type=email], input[type=number] { width:100%; padding:.65rem .8rem; background:#1d1916; border:1px solid var(--line);
             border-radius:6px; color:var(--fg); font:1rem system-ui, sans-serif; }
     input:focus { outline:2px solid var(--accent); outline-offset:1px; }
     input.code { font:700 1.5rem/1 ui-monospace, monospace; letter-spacing:.4em; text-align:center; max-width:12rem; }
@@ -81,7 +81,24 @@
       <span>A game I joined has started</span></label>
     <label class="check"><input type="checkbox" id="alert-end">
       <span>A game I'm in has ended</span></label>
+    <label class="check" style="margin-top:1.2rem"><input type="checkbox" id="alert-quiet">
+      <span>Don't email or ntfy me while I'm active on the site<small>You'll still see everything in Messages. Applies to these alerts and direct messages, not the inactivity alert below.</small></span></label>
     <p class="msg" id="msg-alerts" role="status"></p>
+  </section>
+
+  <section>
+    <h2>In-game inactivity alert</h2>
+    <p class="hint">When you're about to time out in your turn (the 15-minute idle limit in non-sequential games, or your
+      turn or pick timer running out), we'll alert you by email, ntfy and a browser notification. The game page also shows a
+      red countdown for the last 5 minutes.</p>
+    <label for="inactivity">Alert me this many minutes before (0 turns it off)</label>
+    <input id="inactivity" type="number" min="0" max="60" step="1" style="max-width:7rem">
+    <div class="row">
+      <button type="button" class="btn" id="save-inactivity">Save</button>
+      <button type="button" class="btn" id="allow-notify">Allow browser notifications</button>
+    </div>
+    <p class="hint" id="notify-state"></p>
+    <p class="msg" id="msg-inactivity" role="status"></p>
   </section>
 
   <section>
@@ -159,6 +176,8 @@ function show(p) {
   $("alert-end").checked = p.emailAlerts.gameEnd;
   $("topic").value = p.ntfyTopic || "";
   $("alert-dm").checked = p.dmAlerts;
+  $("alert-quiet").checked = p.quietWhenActive;
+  $("inactivity").value = p.inactivityAlertMinutes;
 }
 
 // Email change
@@ -185,6 +204,29 @@ for (const id of ["alert-turn", "alert-start", "alert-end"]) {
     show(r.player); say("msg-alerts", "Saved.", "ok");
   });
 }
+
+// Quiet while active
+$("alert-quiet").onchange = () => busy(null, "msg-alerts", async () => {
+  const r = await api("/api/me/preferences", { quietWhenActive: $("alert-quiet").checked });
+  show(r.player); say("msg-alerts", "Saved.", "ok");
+});
+
+// In-game inactivity alert
+$("save-inactivity").onclick = (e) => busy(e.target, "msg-inactivity", async () => {
+  const r = await api("/api/me/preferences", { inactivityAlertMinutes: Number($("inactivity").value) });
+  show(r.player);
+  say("msg-inactivity", r.player.inactivityAlertMinutes ? `Saved: ${r.player.inactivityAlertMinutes} minutes before.` : "Inactivity alerts are off.", "ok");
+});
+function notifyState() {
+  const supported = "Notification" in window;
+  const p = supported ? Notification.permission : "unsupported";
+  $("allow-notify").hidden = p !== "default";
+  $("notify-state").textContent = p === "granted" ? "Browser notifications are on in this browser."
+    : p === "denied" ? "This browser blocks notifications from Revolution Game. Allow them in the browser's site settings to get them."
+    : p === "unsupported" ? "This browser doesn't support notifications." : "Browser notifications are off in this browser.";
+}
+$("allow-notify").onclick = async () => { try { await Notification.requestPermission(); } catch {} notifyState(); };
+notifyState();
 
 // Direct message alerts and blocks
 $("alert-dm").onchange = () => busy(null, "msg-dm", async () => {

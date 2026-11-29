@@ -12,6 +12,7 @@ Everything runs on one Cloudflare account. Code deploys automatically from this 
 | Preview database | D1 database, bound as `DB` in Previews only | `revolution-game-preview` (`7b3cddba-6880-449d-9447-9de64fde6dda`), WNAM |
 | Live games | Durable Object class `GameRoom` (SQLite), bound as `GAME` | one object per started game, holding its state and game log; only reached through the Worker. Turn, round, idle and draft timers run on the object's **alarm**. It also holds the game page's WebSockets (live board and game chat) |
 | Chat | D1 tables `chat_*` (migration 0006), and Durable Object class `ChatHub` (SQLite), bound as `HUB` | messages are stored in D1. One ChatHub per player holds the WebSockets of their open tabs (hibernation API, so idle sockets cost nothing) and pushes new messages to them |
+| Activity and settings | `players.last_active_at`, D1 table `settings` (migration 0008) | players are active for `settings.active_minutes` (default 15, set on the admin page) after their last real action (`src/activity.ts`). The GameRoom alarm also fires for in-game inactivity alerts |
 | Dice stats | D1 tables `dice_faces` and `dice_rolls` (running totals) | each game adds its rolls after every attack phase; public at `/api/stats/dice` |
 | Daily clean-up | Cron Trigger, 11:17 UTC | deletes lobbies older than 30 days, and usage-alert records older than 7 days |
 | Usage check | Cron Trigger, hourly at :41 | reads Cloudflare usage and emails the admins at 80% and 95% of a free-plan limit (see [Daily limits](#daily-limits)) |

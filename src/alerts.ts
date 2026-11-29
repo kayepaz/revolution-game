@@ -1,5 +1,6 @@
 // Turn alerts by email and ntfy (RULES.md §13), following each player's preferences.
 
+import { activeSince } from "./activity";
 import { sendEmail, type EmailEnv } from "./email";
 import type { Alert } from "./engine/turns";
 
@@ -18,6 +19,8 @@ interface Recipient {
   alert_email_game_start: number;
   alert_email_game_end: number;
   banned_at: string | null;
+  alert_quiet_when_active: number;
+  last_active_at: string | null;
 }
 
 const PREF: Record<Exclude<Alert["kind"], "round">, keyof Recipient> = {
@@ -37,15 +40,19 @@ export async function sendAlerts(env: AlertEnv, gameId: string, all: Alert[]) {
   for (const a of alerts) for (const id of a.players) byPlayer.set(id, [...(byPlayer.get(id) ?? []), a]);
 
   const { results } = await env.DB.prepare(
-    `SELECT id, email, ntfy_topic, alert_email_turn, alert_email_game_start, alert_email_game_end, banned_at
+    `SELECT id, email, ntfy_topic, alert_email_turn, alert_email_game_start, alert_email_game_end, banned_at,
+            alert_quiet_when_active, last_active_at
      FROM players WHERE id IN (SELECT value FROM json_each(?))`,
   )
     .bind(JSON.stringify([...byPlayer.keys()]))
     .all<Recipient>();
 
   const link = `${SITE_URL}/game.html?id=${gameId}`;
+  // "Quiet while active": players on the site see these in their System messages instead (§13).
+  const since = await activeSince(env);
+  const quiet = (r: Recipient) => r.alert_quiet_when_active === 1 && !!r.last_active_at && r.last_active_at > since;
   await Promise.allSettled(
-    results.filter((r) => !r.banned_at).map(async (r) => {
+    results.filter((r) => !r.banned_at && !quiet(r)).map(async (r) => {
       const mine = byPlayer.get(r.id)!;
       // A turn alert says more than "the game started", so it leads when both come together.
       mine.sort((a, b) => (a.kind === "turn" ? -1 : b.kind === "turn" ? 1 : 0));
@@ -72,4 +79,33 @@ ${texts.map((t) => `<p>${escape(t)}</p>`).join("")}
       for (const o of out) if (o.status === "rejected") console.error("alert failed", r.id, String(o.reason));
     }),
   );
+}
+
+/**
+ * In-game inactivity alert (§13): the player is about to time out in their turn.
+ * Always sent (email and ntfy), even while they're active: being on the site isn't
+ * the same as playing the turn. The in-game countdown and browser notification are
+ * on the game page (public/js/play.js).
+ */
+export async function sendInactivityAlert(env: AlertEnv, gameId: string, playerId: number, text: string) {
+  const r = await env.DB.prepare("SELECT email, ntfy_topic, banned_at, inactivity_alert_minutes FROM players WHERE id = ?")
+    .bind(playerId).first<{ email: string; ntfy_topic: string | null; banned_at: string | null; inactivity_alert_minutes: number }>();
+  if (!r || r.banned_at || r.inactivity_alert_minutes <= 0) return;
+  const link = `${SITE_URL}/game.html?id=${gameId}`;
+  const html = `<!doctype html><html><body style="font-family:Georgia,serif;color:#222;max-width:32rem">
+<p><b>${escape(text)}</b></p>
+<p><a href="${link}" style="display:inline-block;background:#c8402e;color:#fff;padding:.6rem 1rem;border-radius:6px;text-decoration:none">Back to the game</a></p>
+<p style="color:#777;font-size:.9em">Change or turn off this alert on your <a href="${SITE_URL}/preferences.html">preferences page</a>.</p>
+</body></html>`;
+  const jobs: Promise<unknown>[] = [
+    sendEmail(env, r.email, text, `${text}\n\nBack to the game: ${link}\n\nChange or turn off this alert on your preferences page: ${SITE_URL}/preferences.html`, html),
+  ];
+  if (r.ntfy_topic) {
+    jobs.push(fetch(`${NTFY_SERVER}/${r.ntfy_topic}`, {
+      method: "POST",
+      headers: { Title: "Revolution Game", Tags: "hourglass", Priority: "high", Click: link },
+      body: text,
+    }));
+  }
+  for (const o of await Promise.allSettled(jobs)) if (o.status === "rejected") console.error("inactivity alert failed", playerId, String(o.reason));
 }

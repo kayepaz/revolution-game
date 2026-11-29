@@ -34,6 +34,7 @@ export function renderNav(player, current) {
   nav.innerHTML = player
     ? `<button type="button" id="chat-btn" class="chat-btn">Messages <span class="chat-count" hidden></span></button>
       ${link("/menu.html", "menu", "Games")}
+      ${link("/players.html", "players", "Players")}
       ${link("/stats.html", "stats", "Dice stats")}
       ${link("/preferences.html", "preferences", "Preferences")}
       ${player.isAdmin ? link("/admin.html", "admin", "Admin") : ""}
@@ -41,6 +42,8 @@ export function renderNav(player, current) {
     : `${link("/stats.html", "stats", "Dice stats")} <a href="/login.html">Log in</a>`;
   if (!player) return;
   $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
+  // Who's active (RULES.md §2.5).
+  import("/js/activity.js").then((m) => m.trackActivity()).catch(() => {});
   // The Messages drawer, on every logged-in page (RULES.md §13.1).
   import("/js/chat.js").then((m) => m.startChat(player)).catch((e) => console.error("chat", e));
 }

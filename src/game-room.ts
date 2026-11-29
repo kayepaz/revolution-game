@@ -6,7 +6,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
-import { sendAlerts } from "./alerts";
+import { sendAlerts, sendInactivityAlert } from "./alerts";
 import { postSystem, type ChatMessage } from "./chat";
 import { closeBack } from "./chat-hub";
 import { blankTurn } from "./engine/setup";
@@ -54,9 +54,7 @@ export class GameRoom extends DurableObject<Env> {
     for (const e of ctx.log) this.ctx.storage.sql.exec("INSERT INTO log (at, entry) VALUES (?, ?)", at, JSON.stringify(e));
     this.countDice(state, ctx.log);
 
-    const next = nextDeadline(state);
-    if (next === null) await this.ctx.storage.deleteAlarm();
-    else await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 1000));
+    await this.scheduleAlarm(state);
 
     const jobs: Promise<unknown>[] = [];
     if (ctx.alerts.length) {
@@ -312,10 +310,92 @@ export class GameRoom extends DurableObject<Env> {
   async alarm() {
     const state = this.load();
     if (!state) return;
-    const changed = await this.catchUp(state);
-    if (!changed) {
-      const next = nextDeadline(state);
-      if (next !== null) await this.ctx.storage.setAlarm(Math.max(next, Date.now() + 1000));
+    await this.catchUp(state); // runs any timer that ran out
+    await this.sendDueWarnings(state);
+    await this.scheduleAlarm(state);
+  }
+
+  // ---------------------------------------------------------------- inactivity alerts (RULES.md §13)
+
+  /** Next timer or inactivity alert, whichever comes first. */
+  private async scheduleAlarm(state: GameState) {
+    const times = [nextDeadline(state), ...(await this.warnings(state)).map((w) => w.at)].filter((t): t is number => t !== null);
+    if (times.length === 0) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(Math.max(Math.min(...times), Date.now() + 1000));
+  }
+
+  private alertPrefs = new Map<number, { minutes: number; at: number }>();
+
+  /** Each player's inactivity alert setting (minutes, 0 = off), cached for 10 minutes. */
+  private async alertMinutes(ids: number[]) {
+    const stale = ids.filter((id) => !this.alertPrefs.has(id) || Date.now() - this.alertPrefs.get(id)!.at > 10 * 60_000);
+    if (stale.length) {
+      try {
+        const { results } = await this.env.DB.prepare("SELECT id, inactivity_alert_minutes AS m FROM players WHERE id IN (SELECT value FROM json_each(?))")
+          .bind(JSON.stringify(stale)).all<{ id: number; m: number }>();
+        for (const id of stale) this.alertPrefs.set(id, { minutes: results.find((r) => r.id === id)?.m ?? 0, at: Date.now() });
+      } catch (err) {
+        console.error("inactivity prefs", err); // no alerts this time, rather than failing the move
+      }
     }
+    return new Map(ids.map((id) => [id, this.alertPrefs.get(id)?.minutes ?? 0]));
+  }
+
+  private sentWarnings(): Set<string> {
+    const row = this.ctx.storage.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'warned'").toArray()[0];
+    return new Set(row ? (JSON.parse(row.value) as string[]) : []);
+  }
+
+  /**
+   * Inactivity alerts still to send: for each player who can act now, before their turn
+   * (or draft pick) timer runs out, and for the lock holder in non-sequential games,
+   * before the 15-minute idle lock ends their turn (at most 14 minutes before).
+   */
+  private async warnings(state: GameState) {
+    if (state.stage === "finished") return [];
+    const t = state.turn;
+    const ids = new Set(waitingOn(state));
+    if (t.player !== null) ids.add(t.player);
+    if (ids.size === 0) return [];
+    const minutes = await this.alertMinutes([...ids]);
+    const sent = this.sentWarnings();
+    const out: { key: string; at: number; deadline: number; player: number; kind: "idle" | "turn" }[] = [];
+    for (const player of ids) {
+      const m = minutes.get(player) ?? 0;
+      if (m <= 0) continue;
+      if (t.lockExpires && t.player === player) {
+        const deadline = Date.parse(t.lockExpires);
+        out.push({ key: `${player}|idle|${t.lockExpires}`, at: deadline - Math.min(m, 14) * 60_000, deadline, player, kind: "idle" });
+      }
+      const deadline = Date.parse(t.deadline);
+      out.push({ key: `${player}|turn|${t.deadline}`, at: deadline - m * 60_000, deadline, player, kind: "turn" });
+    }
+    return out.filter((w) => !sent.has(w.key) && w.deadline > Date.now());
+  }
+
+  /** Sends inactivity alerts that are due: email, ntfy and a System message. */
+  private async sendDueWarnings(state: GameState) {
+    const due = (await this.warnings(state)).filter((w) => w.at <= Date.now());
+    if (due.length === 0) return;
+    const now = Date.now();
+    const keep = [...this.sentWarnings()].filter((k) => Date.parse(k.split("|")[2]) > now - 24 * 60 * 60_000);
+    this.ctx.storage.sql.exec(
+      "INSERT INTO meta (key, value) VALUES ('warned', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      JSON.stringify([...keep, ...due.map((w) => w.key)]),
+    );
+    const name = state.gameName ?? "your game";
+    const jobs = due.map((w) => {
+      const mins = Math.max(1, Math.round((w.deadline - now) / 60_000));
+      const left = `${mins} minute${mins === 1 ? "" : "s"}`;
+      const text = w.kind === "idle"
+        ? `You've been idle in your turn in ${name}. It ends in ${left} unless you make a move.`
+        : state.stage === "draft" ? `Your pick in ${name} is made at random in ${left}.`
+        : `Your turn in ${name} times out in ${left}.`;
+      return Promise.allSettled([
+        sendInactivityAlert(this.env, state.gameId, w.player, text),
+        postSystem(this.env, [{ players: [w.player], text, gameId: state.gameId }]),
+      ]);
+    });
+    this.ctx.waitUntil(Promise.all(jobs));
   }
 }

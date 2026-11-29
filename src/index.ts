@@ -1,6 +1,7 @@
 // Revolution Game — Worker entry point.
 // Static pages in ./public are served directly; this code only handles /api/*.
 
+import { handlePlayers } from "./activity";
 import { handleAuth, json, type AuthEnv } from "./auth";
 import { handleChat } from "./chat";
 import { deleteExpiredLobbies, handleLobby, removeBannedPlayer } from "./lobby";
@@ -82,6 +83,9 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   // Maps and games: /api/maps*, /api/games* (RULES.md §3, §4). Game state in
   // the GameRoom Durable Objects is only reached through here, after auth.
+  const playersResponse = await handlePlayers(request, env);
+  if (playersResponse) return playersResponse;
+
   const lobbyResponse = await handleLobby(request, env);
   if (lobbyResponse) return lobbyResponse;
 

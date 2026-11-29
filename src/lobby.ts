@@ -2,6 +2,7 @@
 // Lobby data lives in D1. When a game starts, its state moves into its
 // GameRoom Durable Object, which is only reached through this Worker.
 
+import { touch } from "./activity";
 import { currentPlayer, HttpError, json, readBody, type AuthEnv, type Player } from "./auth";
 import { isLimitError, limitResponse } from "./limits";
 import { ConfigError, defaultConfig, validateConfig, type GameConfig } from "./config";
@@ -332,6 +333,7 @@ async function board(request: Request, env: LobbyEnv, id: string) {
 /** POST /api/games/:id/action — a move in a started game (RULES.md §5–§11). */
 async function gameAction(request: Request, env: LobbyEnv, id: string) {
   const me = await requirePlayer(request, env);
+  await touch(env, me.id); // a move is a real action (§2.5)
   const g = await loadGame(env, id);
   if (g.status !== "active") throw new HttpError(409, g.status === "finished" ? "This game is over." : "This game hasn't started yet.");
   const seats = (await seatsFor(env, [id])).get(id)!;
