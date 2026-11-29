@@ -39,6 +39,17 @@
     .msg { font:.88rem/1.4 system-ui, sans-serif; min-height:1.3em; margin-top:.6rem; }
     .msg.error { color:#ff8a78; } .msg.ok { color:var(--ok); }
     [hidden] { display:none !important; }
+    table.grid { width:100%; border-collapse:collapse; margin:1.3rem 0 .4rem; font:.95rem/1.35 system-ui, sans-serif; }
+    table.grid caption { text-align:left; font:600 .85rem system-ui, sans-serif; color:var(--muted); padding-bottom:.4rem; }
+    table.grid th, table.grid td { padding:.6rem .4rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+    table.grid thead th { font:600 .72rem system-ui, sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+    table.grid th[scope=row] { font-weight:400; }
+    table.grid th[scope=row] small { display:block; color:var(--muted); font-size:.8rem; }
+    table.grid td, table.grid thead th + th { text-align:center; width:4.5rem; }
+    table.grid input { width:1.3rem; height:1.3rem; accent-color:var(--accent); margin:0; cursor:pointer; }
+    table.grid td label { display:inline-flex; margin:0; padding:.6rem; cursor:pointer; } /* bigger tap target */
+    fieldset { border:1px solid var(--line); border-radius:8px; padding:.2rem 1rem 1rem; margin:1.2rem 0 0; }
+    legend { font:600 .85rem system-ui, sans-serif; color:var(--muted); padding:0 .3rem; }
   </style>
   <script src="/js/preview-banner.js" defer></script>
 </head>
@@ -72,45 +83,57 @@
     <p class="msg" id="msg-email" role="status"></p>
   </section>
 
-  <section>
-    <h2>Email alerts</h2>
-    <p class="hint">Sent to your email address. Changes save as you click.</p>
-    <label class="check"><input type="checkbox" id="alert-turn">
-      <span>It's my turn<small>Or a new round has started, in non-sequential games</small></span></label>
-    <label class="check"><input type="checkbox" id="alert-start">
-      <span>A game I joined has started</span></label>
-    <label class="check"><input type="checkbox" id="alert-end">
-      <span>A game I'm in has ended</span></label>
-    <label class="check" style="margin-top:1.2rem"><input type="checkbox" id="alert-quiet">
-      <span>Don't email or ntfy me while I'm active on the site<small>You'll still see everything in Messages. Applies to these alerts and direct messages, not the inactivity alert below.</small></span></label>
-    <p class="msg" id="msg-alerts" role="status"></p>
+  <section aria-labelledby="alerts-h">
+    <h2 id="alerts-h">Alerts</h2>
+    <form id="alerts" aria-labelledby="alerts-h">
+      <p class="hint">Alerts go to your email, <strong id="alert-email"></strong> (change it under Account above),
+        and to ntfy if you add a topic.</p>
+
+      <label for="topic">ntfy topic (optional)</label>
+      <input id="topic" name="ntfyTopic" type="text" maxlength="64" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
+             aria-describedby="topic-help">
+      <p class="hint" id="topic-help">Get alerts as phone or desktop notifications with the free
+        <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy app</a>: pick a topic here, then subscribe to the same
+        topic in the app. <strong>Anyone who knows your topic can read your alerts</strong>, so use a hard-to-guess one.
+        Leave it empty for no ntfy alerts.</p>
+      <div class="row">
+        <button type="button" class="btn" id="random-topic">Make a random topic</button>
+        <button type="button" class="btn" id="test">Send a test</button>
+      </div>
+
+      <table class="grid">
+        <caption>Which alerts you get, and how</caption>
+        <thead><tr><th scope="col">Alert</th><th scope="col" id="m-email">Email</th><th scope="col" id="m-ntfy">ntfy</th></tr></thead>
+        <tbody id="grid"></tbody>
+      </table>
+      <p class="hint" id="ntfy-note" hidden>The ntfy column only works once you've saved an ntfy topic above.</p>
+
+      <fieldset>
+        <legend>For all alerts</legend>
+        <label class="check"><input type="checkbox" id="alert-quiet" name="quietWhenActive">
+          <span>Don't alert me while I'm active on the site<small>No email or ntfy while you've used the site in the last few minutes;
+            you'll still see everything in Messages. Doesn't apply to the inactivity alert.</small></span></label>
+        <label for="inactivity">Send the inactivity alert this many minutes before the timeout</label>
+        <input id="inactivity" name="inactivityAlertMinutes" type="number" inputmode="numeric" min="1" max="60" step="1" required
+               aria-describedby="inactivity-help" style="max-width:7rem">
+        <p class="hint" id="inactivity-help">1–60 minutes. The timeouts are your turn or draft-pick timer, and the 15-minute idle
+          limit in non-sequential games. The game page also shows a red countdown for the last 5 minutes.</p>
+        <p class="hint" style="margin-top:.9rem"><span id="notify-state"></span>
+          <button type="button" class="btn" id="allow-notify" style="margin-left:.4rem">Allow browser notifications</button></p>
+      </fieldset>
+
+      <div class="row"><button type="submit" class="btn primary">Save alerts</button></div>
+      <p class="msg" id="msg-alerts" role="status"></p>
+    </form>
   </section>
 
   <section>
-    <h2>In-game inactivity alert</h2>
-    <p class="hint">When you're about to time out in your turn (the 15-minute idle limit in non-sequential games, or your
-      turn or pick timer running out), we'll alert you by email, ntfy and a browser notification. The game page also shows a
-      red countdown for the last 5 minutes.</p>
-    <label for="inactivity">Alert me this many minutes before (0 turns it off)</label>
-    <input id="inactivity" type="number" min="0" max="60" step="1" style="max-width:7rem">
-    <div class="row">
-      <button type="button" class="btn" id="save-inactivity">Save</button>
-      <button type="button" class="btn" id="allow-notify">Allow browser notifications</button>
-    </div>
-    <p class="hint" id="notify-state"></p>
-    <p class="msg" id="msg-inactivity" role="status"></p>
-  </section>
-
-  <section>
-    <h2>Messages</h2>
-    <label class="check"><input type="checkbox" id="alert-dm">
-      <span>Someone sends me a direct message<small>By email, and by ntfy if you've set it up. One alert per chat until you've read it.</small></span></label>
-    <p class="msg" id="msg-dm" role="status"></p>
-    <h3 style="font-size:1rem;margin:1.2rem 0 .3rem">Blocked players</h3>
+    <h2>Blocked players</h2>
     <p class="hint">Blocked players can't message you, and you don't see their messages anywhere. Block someone from your direct chat with them.</p>
     <ul id="blocks" style="padding-left:1.1rem;margin:.6rem 0"></ul>
     <p class="msg" id="msg-blocks" role="status"></p>
   </section>
+
 
   <section>
     <h2>Sounds</h2>
@@ -122,24 +145,7 @@
     <p class="msg" id="msg-sound" role="status"></p>
   </section>
 
-  <section>
-    <h2>ntfy push alerts</h2>
-    <p class="hint">Get the same alerts as phone or desktop notifications with the free
-      <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy app</a>. Pick a topic here, then subscribe to the
-      same topic in the app. Leave it empty to turn ntfy alerts off.</p>
-    <p class="hint"><strong>Anyone who knows your topic can read your alerts</strong>, so use a hard-to-guess one.
-      The random button makes one for you.</p>
-    <form id="ntfy">
-      <label for="topic">ntfy topic (on ntfy.sh)</label>
-      <input id="topic" type="text" maxlength="64" autocomplete="off" spellcheck="false">
-      <div class="row">
-        <button class="btn primary">Save</button>
-        <button type="button" class="btn" id="random-topic">Make a random topic</button>
-        <button type="button" class="btn" id="test">Send a test</button>
-      </div>
-    </form>
-    <p class="msg" id="msg-ntfy" role="status"></p>
-  </section>
+
 </main>
 
 <script>
@@ -167,15 +173,30 @@ async function busy(btn, where, fn) {
   finally { if (btn) btn.disabled = false; }
 }
 
+const ALERTS = [
+  ["turn", "It's my turn", "Also a new round in non-sequential games, and my pick in a draft"],
+  ["gameStart", "A game I joined has started", ""],
+  ["gameEnd", "A game I'm in has ended", ""],
+  ["dm", "Someone sends me a direct message", "One alert per chat until you've read it"],
+  ["inactivity", "I'm about to time out in my turn", "Sent even while you're active"],
+];
+const METHODS = ["email", "ntfy"];
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// One row per alert type, one checkbox per method. Each checkbox is named by its row and column headers.
+$("grid").innerHTML = ALERTS.map(([type, label, help]) => `<tr>
+  <th scope="row" id="a-${type}">${escHtml(label)}${help ? `<small>${escHtml(help)}</small>` : ""}</th>
+  ${METHODS.map((m) => `<td><label><input type="checkbox" name="${type}.${m}" id="c-${type}-${m}" aria-labelledby="a-${type} m-${m}"></label></td>`).join("")}
+</tr>`).join("");
+
 function show(p) {
   me = p;
   $("name").textContent = p.name;
   $("current-email").textContent = `(now ${p.email})`;
-  $("alert-turn").checked = p.emailAlerts.turn;
-  $("alert-start").checked = p.emailAlerts.gameStart;
-  $("alert-end").checked = p.emailAlerts.gameEnd;
+  $("alert-email").textContent = p.email;
   $("topic").value = p.ntfyTopic || "";
-  $("alert-dm").checked = p.dmAlerts;
+  for (const [type] of ALERTS) for (const m of METHODS) $(`c-${type}-${m}`).checked = !!p.alerts?.[type]?.[m];
+  $("ntfy-note").hidden = !!p.ntfyTopic;
   $("alert-quiet").checked = p.quietWhenActive;
   $("inactivity").value = p.inactivityAlertMinutes;
 }
@@ -196,27 +217,17 @@ $("email-verify").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg
 }); };
 $("email-cancel").onclick = () => { $("email-verify").hidden = true; $("email-start").hidden = false; say("msg-email", ""); };
 
-// Email alerts: save on every change
-for (const id of ["alert-turn", "alert-start", "alert-end"]) {
-  $(id).onchange = () => busy(null, "msg-alerts", async () => {
-    const r = await api("/api/me/preferences", { emailAlerts: {
-      turn: $("alert-turn").checked, gameStart: $("alert-start").checked, gameEnd: $("alert-end").checked } });
-    show(r.player); say("msg-alerts", "Saved.", "ok");
+// Alerts: the topic, the grid and the settings below it, saved together.
+$("alerts").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-alerts", async () => {
+  const alerts = Object.fromEntries(ALERTS.map(([type]) => [type, Object.fromEntries(METHODS.map((m) => [m, $(`c-${type}-${m}`).checked]))]));
+  const r = await api("/api/me/preferences", {
+    ntfyTopic: $("topic").value, alerts,
+    quietWhenActive: $("alert-quiet").checked, inactivityAlertMinutes: Number($("inactivity").value),
   });
-}
-
-// Quiet while active
-$("alert-quiet").onchange = () => busy(null, "msg-alerts", async () => {
-  const r = await api("/api/me/preferences", { quietWhenActive: $("alert-quiet").checked });
-  show(r.player); say("msg-alerts", "Saved.", "ok");
-});
-
-// In-game inactivity alert
-$("save-inactivity").onclick = (e) => busy(e.target, "msg-inactivity", async () => {
-  const r = await api("/api/me/preferences", { inactivityAlertMinutes: Number($("inactivity").value) });
   show(r.player);
-  say("msg-inactivity", r.player.inactivityAlertMinutes ? `Saved: ${r.player.inactivityAlertMinutes} minutes before.` : "Inactivity alerts are off.", "ok");
-});
+  say("msg-alerts", r.player.ntfyTopic ? `Saved. For ntfy, subscribe to "${r.player.ntfyTopic}" in the ntfy app.` : "Saved.", "ok");
+}); };
+
 function notifyState() {
   const supported = "Notification" in window;
   const p = supported ? Notification.permission : "unsupported";
@@ -228,12 +239,7 @@ function notifyState() {
 $("allow-notify").onclick = async () => { try { await Notification.requestPermission(); } catch {} notifyState(); };
 notifyState();
 
-// Direct message alerts and blocks
-$("alert-dm").onchange = () => busy(null, "msg-dm", async () => {
-  const r = await api("/api/me/preferences", { dmAlerts: $("alert-dm").checked });
-  show(r.player); say("msg-dm", "Saved.", "ok");
-});
-const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// Blocked players
 async function loadBlocks() {
   const { blocks } = await api("/api/chat/blocks");
   $("blocks").innerHTML = blocks.length
@@ -246,20 +252,15 @@ $("blocks").onclick = (e) => {
 };
 
 // ntfy
-$("ntfy").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-ntfy", async () => {
-  const r = await api("/api/me/preferences", { ntfyTopic: $("topic").value });
-  show(r.player);
-  say("msg-ntfy", r.player.ntfyTopic ? `Saved. Subscribe to "${r.player.ntfyTopic}" in the ntfy app.` : "ntfy alerts are off.", "ok");
-}); };
 $("random-topic").onclick = () => {
   const chars = "abcdefghijkmnpqrstuvwxyz23456789", b = crypto.getRandomValues(new Uint8Array(16));
   $("topic").value = "revolution-" + [...b].map((x) => chars[x % chars.length]).join("");
-  say("msg-ntfy", "Random topic made. Press Save to keep it.");
+  say("msg-alerts", "Random topic made. Press Save alerts to keep it.");
 };
-$("test").onclick = (e) => busy(e.target, "msg-ntfy", async () => {
+$("test").onclick = (e) => busy(e.target, "msg-alerts", async () => {
   if (($("topic").value.trim() || null) !== (me.ntfyTopic || null)) throw new Error("Save the topic first, then send a test.");
   const r = await api("/api/me/ntfy/test", {});
-  say("msg-ntfy", r.message, "ok");
+  say("msg-alerts", r.message, "ok");
 });
 
 

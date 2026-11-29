@@ -24,7 +24,7 @@ Each player account has:
 | Name | Chosen at sign-up and shown to all players (unless the game is anonymous). **Players cannot change it** (§2.4) |
 | Email | Required and unique: one account per email. Used for login codes and turn alerts. Players can change it (§2.3) |
 | ntfy topic | Optional. Alerts are pushed to this ntfy topic (§13) |
-| Email alert settings | On/off for each alert type (§13). All on by default |
+| Alert settings | On/off for each alert type and method, email or ntfy (§13). All on by default |
 | Admin | Yes/no. Admins can rename and ban accounts (§2.4) |
 | Banned | Date and reason, if banned |
 | Last login date | Updated on each login |
@@ -322,16 +322,18 @@ Players can see how many cards each opponent holds, but **not the card types or 
   - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
   - Each email links to the game. Banned players get no alerts.
   - **Quiet while active** (preference, off by default): no email or ntfy for these alerts or for direct messages while the player is active on the site (§2.5). They still appear in Messages.
-- **In-game inactivity alert** (preference: minutes, 0–60, default 5, 0 = off): when you're about to time out in your turn, you get an email, an ntfy push and a System message, and a browser notification if the game page is open (and notifications are allowed; the preferences page has a button for that). It's sent once per timeout, even while you're active, and covers:
+- **In-game inactivity alert** (on/off per method in the alerts grid; how early is a setting, 1–60 minutes, default 5): when you're about to time out in your turn, you get an email and/or an ntfy push, a System message, and a browser notification if the game page is open (and notifications are allowed; the preferences page has a button for that). It's sent once per timeout, even while you're active, and covers:
   - the turn, round or draft-pick timer, for any player the game is waiting on;
   - in non-sequential games, the 15-minute idle lock for the player holding it (at most 14 minutes before, since every move restarts it).
 - **Countdown:** for the last **5 minutes** before your turn times out (either timer above), the game page shows a bold red countdown in the top bar, and the tab title flashes with the time left.
 - **Live updates:** the game page keeps a WebSocket open, so other players' moves and chat messages show up straight away. If the connection drops it reconnects by itself, and the board is also checked now and then as a safety net (every few seconds while there's no connection).
 - **Whose turn:** the games menu shows "Your turn" and a **Play turn** button on games waiting for you (others show whose turn it is and a **View** button). Games waiting on you are listed first. The game page shows the same at the top.
 - **Dice stats** (public page, `/stats.html`): every die rolled in every game is added to site-wide totals, by dice type. The page shows the exact per-roll odds of each matchup (attacker 1–3 dice vs defender 1–2, for 1D6, 1D12 and 1D100) next to the actual results, how often each face comes up, and how often dice in one roll match. Rolls are added once each attack phase ends; rolls from games played before the stats existed are counted once, the first time each game is opened.
-  - **Email:** each of the three types can be turned on or off on the preferences page. All on by default.
-  - **ntfy:** if the player has set an ntfy topic (on ntfy.sh), all three types are also pushed there. An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so the preferences page offers a random one and a "send a test" button (at most one test per 30 seconds).
-- **Preferences page:** name (read-only), change email (§2.3), email alert settings, direct message alerts, blocked players, sound pack (§13.2), ntfy topic.
+- **Alerts on the preferences page** (one **Alerts** section, saved with one button):
+  - Shows the email address alerts go to, and an optional **ntfy topic** (on ntfy.sh). An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so there's a "make a random topic" button and a "send a test" button (at most one test per 30 seconds).
+  - A **grid** of every alert type (my turn, game started, game ended, direct message, about to time out) against every method (email, ntfy), with a checkbox in each cell. All on by default. Each method only carries the alerts turned on for it.
+  - Below the grid, settings for all alerts: "don't alert me while I'm active", how many minutes before a timeout the inactivity alert comes, and a button to allow browser notifications.
+- **Preferences page:** name (read-only), change email (§2.3), alerts (above), blocked players, sound pack (§13.2).
 - **Player stats:** games played, wins, losses, plus a leaderboard *(leaderboard not built yet)*. The leaderboard ranks players by an **Elo-style rating**, so beating stronger players counts for more; how it works for games of 3–10 players is still to be designed.
 
 ### 13.1 Messages and chat
@@ -353,7 +355,7 @@ One message system for the whole site. Every message belongs to a **channel**:
 - **Anonymous games (§4.3):** players show as "Player N" in the game chat until the game ends. A direct chat started from an anonymous game (by clicking "Player 3") is a **separate** chat, shown as "Player 3 (Game name)" on both sides and in its alerts, so it never reveals who they are. When the game ends it shows the real name: "Mark (Game name)".
 - **Editing and deleting:** you can edit your own messages (they show "(edited)") and delete them ("Message deleted."). Admins can delete any message ("Message removed by an admin."). A deleted message's text is gone for good.
 - **Blocking:** from a direct chat, **Block** the other player. They can't send you direct messages, and you don't see their messages anywhere, including game chats. You can't message someone you've blocked until you unblock them. The preferences page lists who you've blocked (anonymous players by the "Player N (Game)" name you knew them by), with an Unblock button.
-- **Direct message alerts:** a new direct message sends an email (and an ntfy push, if you have a topic). There's **at most one alert per chat until you've read it**. On by default; can be turned off on the preferences page. Game chat and System messages don't send alerts (System notices have their own email alerts, above).
+- **Direct message alerts:** a new direct message sends an email and/or an ntfy push, as set in the alerts grid. There's **at most one alert per chat until you've read it**. Game chat and System messages don't send alerts (System notices have their own email alerts, above).
 - **Limits:** messages are 1–1000 characters; at most 20 messages a minute per player.
 - **Admin announcement:** on the admin page. Goes to every player's System channel, shown as "Announcement: …".
 

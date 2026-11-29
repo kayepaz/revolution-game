@@ -66,7 +66,7 @@ test("quiet while active, and preferences", async (t) => {
   let r = await call("Mark", "POST", "/api/me/preferences", { inactivityAlertMinutes: 61 });
   ok(r[0] === 400, "inactivity alert 0–60");
   r = await call("Mark", "POST", "/api/me/preferences", { quietWhenActive: true, inactivityAlertMinutes: 0 });
-  ok(r[1].player.quietWhenActive === true && r[1].player.inactivityAlertMinutes === 0, "saved");
+  ok(r[1].player.quietWhenActive === true && !r[1].player.alerts.inactivity.email && !r[1].player.alerts.inactivity.ntfy, "saved (0 turns the inactivity alert off)");
 
   const dm = (await call("Kaye", "POST", "/api/chat/direct", { player: mark }))[1].channel.id;
   await call("Mark", "POST", "/api/me/active", {});
@@ -123,4 +123,39 @@ test("in-game inactivity alerts", async (t) => {
   await w.fireAlarm(n);
   ok(emails.length === 1 && /idle in your turn in Busy war\. It ends in 5 minutes/.test(emails[0].subject), `idle email: ${emails.map((e) => e.subject)}`);
   void mark;
+});
+
+test("alerts grid: each alert on or off per method", async (t) => {
+  const w = await fakeWorld();
+  t.after(w.restore);
+  const { call, emails, pushes, settle, alarms } = w;
+  await w.player("Kaye", { ntfy_topic: "kaye-topic" });
+  const mark = await w.player("Mark", { ntfy_topic: "mark-topic" });
+
+  let r = await call("Kaye", "GET", "/api/me");
+  const all = r[1].player.alerts;
+  ok(Object.values(all).every((m) => m.email && m.ntfy), "everything on by default");
+
+  // Kaye: game start by ntfy only, turns by email only. Mark: DMs by ntfy only.
+  r = await call("Kaye", "POST", "/api/me/preferences", { alerts: { gameStart: { email: false }, turn: { ntfy: false }, inactivity: { email: false, ntfy: false } } });
+  ok(r[1].player.alerts.gameStart.email === false && r[1].player.alerts.gameStart.ntfy === true && r[1].player.alerts.gameEnd.email === true, "only the cells sent change");
+  await call("Mark", "POST", "/api/me/preferences", { alerts: { dm: { email: false, ntfy: true }, inactivity: { email: false, ntfy: false } } });
+
+  r = await call("Kaye", "POST", "/api/games", { name: "Grid war", map: 3, minPlayers: 2, maxPlayers: 2 });
+  const g = r[1].game.id;
+  await call("Mark", "POST", `/api/games/${g}/join`); await settle();
+  const b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
+  const kayeFirst = b.players.find((p) => p.name === "Kaye").id === b.turn.player;
+  const kayeMail = emails.filter((e) => e.to === "kaye@example.com");
+  const kayePush = pushes.filter((p) => p.url.endsWith("/kaye-topic"));
+  ok(!kayeMail.some((e) => /has started/.test(e.text) && !/turn/i.test(e.subject)), "no game-start email for Kaye");
+  ok(kayePush.some((p) => /has started/.test(p.body)), "game start by ntfy");
+  ok(!kayePush.some((p) => /your turn/i.test(p.body)), "turn alert not by ntfy");
+  ok(!kayeFirst || kayeMail.some((e) => /your turn/i.test(e.subject)), "turn alert by email");
+  ok(!alarms.has(g) || alarms.get(g) === Date.parse(b.turn.deadline), "both players' inactivity alerts off: the alarm is just the timer");
+
+  emails.splice(0); pushes.splice(0);
+  const dm = (await call("Kaye", "POST", "/api/chat/direct", { player: mark }))[1].channel.id;
+  await call("Kaye", "POST", "/api/chat/messages", { channel: dm, body: "Hi Mark" });
+  ok(emails.length === 0 && pushes.some((p) => p.url.endsWith("/mark-topic") && p.body === "Hi Mark"), "DM by ntfy only");
 });
