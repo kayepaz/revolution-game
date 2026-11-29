@@ -322,7 +322,7 @@ Players can see how many cards each opponent holds, but **not the card types or 
 - **Dice stats** (public page, `/stats.html`): every die rolled in every game is added to site-wide totals, by dice type. The page shows the exact per-roll odds of each matchup (attacker 1–3 dice vs defender 1–2, for 1D6, 1D12 and 1D100) next to the actual results, how often each face comes up, and how often dice in one roll match. Rolls are added once each attack phase ends; rolls from games played before the stats existed are counted once, the first time each game is opened.
   - **Email:** each of the three types can be turned on or off on the preferences page. All on by default.
   - **ntfy:** if the player has set an ntfy topic (on ntfy.sh), all three types are also pushed there. An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so the preferences page offers a random one and a "send a test" button (at most one test per 30 seconds).
-- **Preferences page:** name (read-only), change email (§2.3), email alert settings, direct message alerts, blocked players, ntfy topic.
+- **Preferences page:** name (read-only), change email (§2.3), email alert settings, direct message alerts, blocked players, sound pack (§13.2), ntfy topic.
 - **Player stats:** games played, wins, losses, plus a leaderboard *(leaderboard not built yet)*. The leaderboard ranks players by an **Elo-style rating**, so beating stronger players counts for more; how it works for games of 3–10 players is still to be designed.
 
 ### 13.1 Messages and chat
@@ -347,6 +347,16 @@ One message system for the whole site. Every message belongs to a **channel**:
 - **Direct message alerts:** a new direct message sends an email (and an ntfy push, if you have a topic). There's **at most one alert per chat until you've read it**. On by default; can be turned off on the preferences page. Game chat and System messages don't send alerts (System notices have their own email alerts, above).
 - **Limits:** messages are 1–1000 characters; at most 20 messages a minute per player.
 - **Admin announcement:** on the admin page. Goes to every player's System channel, shown as "Announcement: …".
+
+### 13.2 Sounds
+
+- The site plays short sounds for: **each attack roll** (one sound per result), **your turn** (or your draft pick, or a new non-sequential round), **a new message**, and **a new card**.
+- Roll results are named from the attacker's side as *troops the defender lost – troops you lost*: **2–0, 1–0, 1–1, 0–1, 0–2**. Better results sound more positive. Only the player who rolled hears it.
+- Players choose a **sound pack** on the preferences page, or **Off**. Packs: **Bells** (default; short, quiet chimes) and **War** (gunfire, shells, bugles). Every pack has the same eight sounds (`public/sounds/<pack>/`), built by `design/sounds/build_sounds.py`; all are synthesised, so there are no samples to license.
+- The choice is saved **in the browser**, not the account, so a player can have sound on one device and off on another.
+- Your-turn sounds come from the System notice (any logged-in page) and from the board (game page). Each event plays **once**, even with several tabs open. Notices that arrive together (game started + your turn) make one sound.
+- No message sound for a chat you're looking at (the open drawer chat, or the game chat beside the board), or for your own messages.
+- Browsers may block sound until the player has clicked somewhere on the page; until then sounds are skipped.
 
 ---
 

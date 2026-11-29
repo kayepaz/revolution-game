@@ -49,6 +49,8 @@ test("chat through the API", async (t) => {
   const sys = await feed("Mark");
   const sysMsgs = sys.messages.filter((m) => sys.channels.find((c) => c.id === m.channelId)?.kind === "system");
   ok(sysMsgs.some((m) => /Chatty war has started/.test(m.body) && m.gameId === g && m.author === null), "game start notice in Mark's system channel, linked to the game");
+  ok(hubPushes.some((p) => p.message.author === null && /It's your turn in Chatty war/.test(p.message.body) && p.notice === "turn"), "your-turn notice is tagged for the turn sound");
+  ok(hubPushes.some((p) => p.message.author === null && /Chatty war has started/.test(p.message.body) && p.notice === "gameStart"), "other notices carry their kind");
   const sysChan = (await channels("Mark")).channels.find((c) => c.kind === "system");
   ok(sysChan && sysChan.canPost === false && sysChan.label === "System", "system channel: read-only");
   r = await post("Mark", { channel: sysChan.id }, "hi");
