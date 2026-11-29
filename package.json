@@ -16,7 +16,7 @@
     "test:long": "BOT_GAMES=240 npm test"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260101.0",
+    "@cloudflare/workers-types": "^5.20261127.1",
     "typescript": "^5.9.0",
     "wrangler": "^4.40.0"
   },
