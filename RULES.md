@@ -138,6 +138,7 @@ Notes:
 - **Players pick (snake draft):** players pick unclaimed countries one at a time in snake order based on turn order (1, 2, 3 … N, N … 3, 2, 1, 1, 2 …), until every country is claimed.
   - Each pick has a timer equal to the game's skip timer (sequential) or turn timer (non-sequential).
   - If the timer expires, an unclaimed country is picked at random for that player.
+  - The game page explains the snake order (with the players' names), says when you pick twice in a row, and shows the next 8 picks.
 
 ### 4.3 Anonymous games
 - All player names are replaced with "Player 1", "Player 2", etc. The number is the order in which players **joined** the game, not turn order.
