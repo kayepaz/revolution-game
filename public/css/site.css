@@ -10,15 +10,6 @@ h2 { font-size:1.35rem; margin:0 0 .8rem; }
 h3 { font-size:1.05rem; margin:0 0 .5rem; }
 [hidden] { display:none !important; }
 
-/* Top bar */
-.top { display:flex; align-items:center; gap:1rem; padding:.7rem 1.2rem; border-bottom:1px solid var(--line); font-size:.95rem; flex-wrap:wrap; }
-.top img { width:32px; height:32px; }
-.top .home { color:var(--fg); text-decoration:none; font:700 1.1rem Georgia, serif; margin-right:auto; display:flex; align-items:center; gap:.6rem; }
-.top nav { display:flex; gap:1rem; align-items:center; }
-.top nav a, .top nav button { color:var(--muted); background:none; border:0; font:inherit; cursor:pointer; padding:0; text-decoration:underline; text-decoration-color:transparent; }
-.top nav a:hover, .top nav button:hover { color:var(--fg); }
-.top nav a[aria-current="page"] { color:var(--fg); text-decoration-color:var(--accent); }
-
 main { max-width:72rem; margin:0 auto; padding:2rem 1.2rem 4rem; }
 main.narrow { max-width:46rem; }
 

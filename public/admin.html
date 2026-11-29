@@ -6,16 +6,13 @@
   <title>Admin — Revolution Game</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
   <style>
     :root { color-scheme: dark; --bg:#14110f; --fg:#efe6d8; --muted:#a89f92; --accent:#c8402e; --line:#2e2924; --ok:#7fa86a; --panel:#1a1613; }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui, sans-serif; }
-    .top { display:flex; align-items:center; gap:.8rem; padding:.8rem 1.2rem; border-bottom:1px solid var(--line); font-size:.95rem; }
-    .top img { width:32px; height:32px; }
-    .top .home { color:var(--fg); text-decoration:none; font:700 1.1rem Georgia, serif; margin-right:auto; }
-    .top a { color:var(--muted); } .top a:hover { color:var(--fg); }
     main { max-width:64rem; margin:0 auto; padding:2rem 1.2rem 4rem; }
     h1 { font:700 2rem Georgia, serif; margin:0 0 1.2rem; }
     .search { display:flex; gap:.6rem; margin-bottom:1rem; }
@@ -44,10 +41,8 @@
 </head>
 <body>
 <header class="top">
-  <img src="/img/icon.svg" width="32" height="32" alt="">
-  <a class="home" href="/">Revolution Game</a>
-  <a href="/menu.html">Games</a>
-  <a href="/preferences.html">Preferences</a>
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
 </header>
 
 <main>
@@ -162,7 +157,7 @@ $("announce").onsubmit = async (e) => {
 
 api("/api/me").then((r) => {
   me = r.player;
-  import("/js/chat.js").then((m) => m.startChat(me));
+  import("/js/common.js").then((m) => m.renderNav(me, "admin"));
   if (!me.isAdmin) { $("denied").textContent = "Admins only."; $("denied").hidden = false; return; }
   $("page").hidden = false; return load();
 }).catch((err) => {

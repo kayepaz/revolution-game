@@ -1,11 +1,6 @@
 /* Chat: the Messages drawer (every page) and the game chat (game page). Loaded by js/chat.js. */
 
 .chat-btn { position:relative; }
-/* One more item in the top bar: let it wrap cleanly on phones rather than breaking words. */
-.top nav { flex-wrap:wrap; row-gap:.35rem; }
-.top nav > *, .top .chat-btn { white-space:nowrap; }
-.top .chat-btn { color:var(--muted, #a89f92); background:none; border:0; font:inherit; cursor:pointer; padding:0; }
-.top .chat-btn:hover { color:var(--fg, #efe6d8); }
 .chat-count { display:inline-block; min-width:1.25rem; padding:.12rem .35rem; margin-left:.2rem; border-radius:99px;
               background:var(--accent, #c8402e); color:#fff; font:700 .7rem/1 system-ui, sans-serif; text-align:center; vertical-align:.1em; }
 
