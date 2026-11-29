@@ -145,13 +145,10 @@ const drawer = {
 
   mount() {
     // Pages with the shared nav get the button first in it; the older pages beside their Log out button.
-    const top = document.querySelector(".top"), nav = top?.querySelector("nav"), logout = document.getElementById("logout");
-    if (!top) return;
-    const btn = document.createElement("button");
-    btn.type = "button"; btn.id = "chat-btn"; btn.className = "chat-btn";
-    btn.innerHTML = `Messages <span class="chat-count" hidden></span>`;
+    // The button is part of the shared top bar (renderNav in common.js).
+    const btn = document.getElementById("chat-btn");
+    if (!btn) return;
     btn.onclick = () => (this.isOpen() ? this.close() : this.open(this.filter));
-    if (nav) nav.prepend(btn); else if (logout) logout.before(btn); else top.append(btn);
 
     this.el = document.createElement("aside");
     this.el.className = "chat-drawer"; this.el.hidden = true;

@@ -23,21 +23,32 @@ export function say(el, text, kind = "") {
   el.textContent = text; el.className = "msg " + kind;
 }
 
+/**
+ * The top bar, the same on every page. `current` underlines the page you're on:
+ * "menu", "stats", "preferences" or "admin". Logged out (player null), it offers Log in.
+ */
+export function renderNav(player, current) {
+  const nav = document.querySelector(".top nav");
+  if (!nav) return;
+  const link = (href, key, text) => `<a href="${href}"${current === key ? ' aria-current="page"' : ""}>${text}</a>`;
+  nav.innerHTML = player
+    ? `<button type="button" id="chat-btn" class="chat-btn">Messages <span class="chat-count" hidden></span></button>
+      ${link("/menu.html", "menu", "Games")}
+      ${link("/stats.html", "stats", "Dice stats")}
+      ${link("/preferences.html", "preferences", "Preferences")}
+      ${player.isAdmin ? link("/admin.html", "admin", "Admin") : ""}
+      <button type="button" id="logout">Log out</button>`
+    : `${link("/stats.html", "stats", "Dice stats")} <a href="/login.html">Log in</a>`;
+  if (!player) return;
+  $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
+  // The Messages drawer, on every logged-in page (RULES.md §13.1).
+  import("/js/chat.js").then((m) => m.startChat(player)).catch((e) => console.error("chat", e));
+}
+
 /** Loads the logged-in player and fills in the top bar. Redirects to login if needed. */
 export async function initPage(current) {
   const { player } = await api("/api/me");
-  const nav = document.querySelector(".top nav");
-  if (nav) {
-    nav.innerHTML = `
-      <a href="/menu.html"${current === "menu" ? ' aria-current="page"' : ""}>Games</a>
-      <a href="/stats.html">Dice stats</a>
-      <a href="/preferences.html">Preferences</a>
-      ${player.isAdmin ? '<a href="/admin.html">Admin</a>' : ""}
-      <button type="button" id="logout">Log out</button>`;
-    $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
-    // The Messages drawer, on every logged-in page (RULES.md §13.1).
-    import("/js/chat.js").then((m) => m.startChat(player)).catch((e) => console.error("chat", e));
-  }
+  renderNav(player, current);
   return player;
 }
 

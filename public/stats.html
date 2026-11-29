@@ -6,6 +6,7 @@
   <title>Dice stats — Revolution Game</title>
   <meta name="description" content="Every die rolled in every Revolution Game, compared with the exact odds of each attack.">
   <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/site.css">
@@ -58,10 +59,7 @@
 <body>
 <header class="top">
   <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
-  <nav>
-    <a href="/menu.html">Games</a>
-    <a href="/stats.html" aria-current="page">Dice stats</a>
-  </nav>
+  <nav></nav>
 </header>
 
 <main>
@@ -106,10 +104,11 @@
 </main>
 
 <script type="module">
-import { $, esc } from "/js/common.js";
+import { $, esc, renderNav } from "/js/common.js";
 
-// Public page: the Messages drawer only for logged-in visitors.
-fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => d && import("/js/chat.js").then((m) => m.startChat(d.player))).catch(() => {});
+// Public page: the full top bar for logged-in visitors, "Log in" for everyone else.
+renderNav(null, "stats");
+fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => d && renderNav(d.player, "stats")).catch(() => {});
 
 const pct = (x, digits = 1) => `${(x * 100).toFixed(digits)}%`;
 const fmt = (n) => n.toLocaleString();

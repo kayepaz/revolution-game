@@ -1,0 +1,11 @@
+/* The top bar, identical on every page (rendered by renderNav in js/common.js). */
+.top { display:flex; align-items:center; gap:1rem; padding:.7rem 1.2rem; border-bottom:1px solid var(--line, #2e2924);
+       font:400 .95rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; flex-wrap:wrap; }
+.top img { width:32px; height:32px; }
+.top .home { color:var(--fg, #efe6d8); text-decoration:none; font:700 1.1rem Georgia, "Times New Roman", serif; margin-right:auto;
+             display:flex; align-items:center; gap:.6rem; }
+.top nav { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; row-gap:.35rem; }
+.top nav a, .top nav button { color:var(--muted, #a89f92); background:none; border:0; font:inherit; cursor:pointer; padding:0;
+                              text-decoration:underline; text-decoration-color:transparent; text-underline-offset:.2em; white-space:nowrap; }
+.top nav a:hover, .top nav button:hover { color:var(--fg, #efe6d8); }
+.top nav a[aria-current="page"] { color:var(--fg, #efe6d8); text-decoration-color:var(--accent, #c8402e); }

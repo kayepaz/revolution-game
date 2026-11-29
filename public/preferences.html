@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Preferences — Revolution Game</title>
   <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -13,12 +14,6 @@
     :root { color-scheme: dark; --bg:#14110f; --fg:#efe6d8; --muted:#a89f92; --accent:#c8402e; --line:#2e2924; --ok:#7fa86a; --panel:#1a1613; }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 Georgia, "Times New Roman", serif; }
-    .top { display:flex; align-items:center; gap:.8rem; padding:.8rem 1.2rem; border-bottom:1px solid var(--line);
-           font:500 .95rem/1 system-ui, sans-serif; }
-    .top img { width:32px; height:32px; }
-    .top .home { color:var(--fg); text-decoration:none; font:700 1.1rem Georgia, serif; margin-right:auto; }
-    .top a { color:var(--muted); } .top a:hover { color:var(--fg); }
-    .top button { background:none; border:0; color:var(--muted); font:inherit; cursor:pointer; text-decoration:underline; padding:0; }
     main { max-width:36rem; margin:0 auto; padding:2rem 1.2rem 4rem; }
     h1 { font-size:2rem; margin:0 0 1.5rem; }
     section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:1.2rem 1.3rem; margin-bottom:1.4rem; }
@@ -48,11 +43,8 @@
 </head>
 <body>
 <header class="top">
-  <img src="/img/icon.svg" width="32" height="32" alt="">
-  <a class="home" href="/">Revolution Game</a>
-  <a href="/menu.html">Games</a>
-  <a href="/admin.html" id="admin-link" hidden>Admin</a>
-  <button type="button" id="logout">Log out</button>
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
 </header>
 
 <main id="page" hidden>
@@ -156,7 +148,6 @@ function show(p) {
   $("alert-end").checked = p.emailAlerts.gameEnd;
   $("topic").value = p.ntfyTopic || "";
   $("alert-dm").checked = p.dmAlerts;
-  $("admin-link").hidden = !p.isAdmin;
 }
 
 // Email change
@@ -218,12 +209,11 @@ $("test").onclick = (e) => busy(e.target, "msg-ntfy", async () => {
   say("msg-ntfy", r.message, "ok");
 });
 
-$("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
 
 api("/api/me").then((r) => {
   show(r.player); $("page").hidden = false;
   loadBlocks().catch(() => {});
-  import("/js/chat.js").then((m) => m.startChat(r.player));
+  import("/js/common.js").then((m) => m.renderNav(r.player, "preferences"));
 })
   .catch(() => { location.href = "/login.html"; });
 </script>
