@@ -22,6 +22,9 @@
   <form id="form" novalidate>
     <section class="panel">
       <h2>Basics</h2>
+      <label class="field"><span>Game name</span>
+        <input type="text" name="name" id="name" minlength="3" maxlength="40" required autocomplete="off" placeholder="e.g. Friday night conquest"></label>
+      <p class="hint">3–40 characters. Everyone sees it in the games list, and it can't be changed later.</p>
       <label class="field"><span>Style</span>
         <div class="seg">
           <label><input type="radio" name="style" value="single" checked>Single</label>
@@ -202,7 +205,9 @@ form.addEventListener("change", (e) => {
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const body = { map: f("map").value === "random" ? "random" : Number(f("map").value) };
+  const name = f("name").value.replace(/\s+/g, " ").trim();
+  if (name.length < 3) { say("msg", "Give the game a name of 3–40 characters.", "error"); f("name").focus(); return; }
+  const body = { name, map: f("map").value === "random" ? "random" : Number(f("map").value) };
   for (const k of Object.keys(defaults)) {
     if (k === "map" || k === "style") continue;
     const el = f(k);

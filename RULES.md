@@ -63,6 +63,7 @@ Games are created with a fixed configuration. **Once created, a game cannot be e
 
 | Setting | Values | Default |
 |---|---|---|
+| Game name | Required. 3–40 characters; extra spaces are trimmed. Doesn't have to be unique | — |
 | Style | Single. Team is shown but greyed out (pending feature, §14) | Single |
 | Turn mode | Sequential / Non-sequential | Sequential |
 | Skip timer (sequential only) | Days, fractions allowed (0.5 = 12 h), min 1 hour, max 30 | 1 |
