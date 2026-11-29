@@ -41,7 +41,7 @@ Each player account has:
 - **Beta gate (temporary):** while the game is in limited beta, sign-up also asks for a shared beta password ("Currently in limited beta testing, please enter new user password:"). It is checked before anything else. The password is a Cloudflare secret (`BETA_PASSWORD`), not in the code; if it isn't set, sign-up is closed. Logging in to existing accounts never needs it.
 - **Sign-up:** the player enters a name and an email. A code is emailed to them. **The account is only created when they enter the code**, so nobody can claim a name with an email they don't control. If the name was taken by someone else in the meantime, sign-up fails at that point.
 - If the email already belongs to an account, sign-up sends a **login code** for that account instead. The screen shows the same "check your email" message either way, so sign-up can't be used to find out which emails are registered.
-- **Login:** the player enters their email and receives a code. Unknown emails get the same "check your email" response, with no email sent.
+- **Login:** the player enters their email and receives a code. Unknown emails get the same response, with no email sent. The page says so plainly ("If there's an account for *email*, we've sent it a code"), shows the address used, and offers Sign up for new players.
 - **Codes:** 6 digits, valid for **10 minutes**, single use. A code is cancelled after **5 wrong tries**. Requesting a new code cancels any earlier unused one. Code requests are rate-limited per email address and per IP address.
 - **Sessions:** after entering a code, the browser stays logged in for **30 days since the player's last visit**. Logging out ends that browser's session.
 

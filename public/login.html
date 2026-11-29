@@ -39,6 +39,7 @@
     .card p { margin:.2rem 0; } .muted { color:var(--muted); }
     [hidden] { display:none !important; }
   </style>
+  <script src="/js/preview-banner.js" defer></script>
 </head>
 <body>
 <main>
@@ -70,6 +71,7 @@
 
     <form id="verify" hidden>
       <p class="muted" id="sent-to"></p>
+      <p class="hint" id="new-here" hidden>New here? <button type="button" class="link" id="to-signup">Sign up</button> instead.</p>
       <label for="code">6-digit code</label>
       <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
       <button class="primary" id="verify-btn">Continue</button>
@@ -118,14 +120,19 @@ function setMode(m) {
 $("tab-login").onclick = () => setMode("login");
 $("tab-signup").onclick = () => setMode("signup");
 $("back").onclick = () => setMode(mode);
+$("to-signup").onclick = () => { setMode("signup"); $("name").focus(); };
 
 $("start").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
   const email = $("email").value.trim();
   const body = mode === "signup" ? { betaPassword: $("beta").value, name: $("name").value, email } : { email };
-  const r = await api(`/api/auth/${mode}`, body);
-  $("sent-to").textContent = `If ${email} can receive our email, a code is on its way. It expires in 10 minutes.`;
+  await api(`/api/auth/${mode}`, body);
+  // Log in: unknown emails get the same answer and no email (RULES.md §2.2), so say that plainly
+  // and show the address used, in case it has a typo or the player hasn't signed up yet.
+  $("sent-to").textContent = mode === "login"
+    ? `If there's an account for ${email}, we've sent it a code. It expires in 10 minutes.`
+    : `If ${email} can receive our email, a code is on its way. It expires in 10 minutes.`;
+  $("new-here").hidden = mode !== "login";
   $("start").hidden = true; $("verify").hidden = false; $("code").value = ""; $("code").focus();
-  say(r.message, "ok");
 }); };
 
 $("verify").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
