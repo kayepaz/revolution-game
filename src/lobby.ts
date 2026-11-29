@@ -343,6 +343,33 @@ async function gameAction(request: Request, env: LobbyEnv, id: string) {
   return json(out);
 }
 
+/**
+ * A player was banned (RULES.md §2.4): they go passive in started games, leave lobbies
+ * they joined, and lobbies they created are cancelled.
+ */
+export async function removeBannedPlayer(env: LobbyEnv, playerId: number) {
+  const { results } = await env.DB.prepare(
+    `SELECT g.id, g.status, g.creator_id, g.started_at FROM games g JOIN game_players gp ON gp.game_id = g.id
+     WHERE gp.player_id = ? AND g.status IN ('lobby', 'active')`,
+  )
+    .bind(playerId)
+    .all<{ id: string; status: string; creator_id: number; started_at: string | null }>();
+  for (const g of results) {
+    if (g.status === "active") {
+      await stub(env, g.id).fetch("https://game/ban", { method: "POST", body: JSON.stringify({ player: playerId }) });
+    } else if (g.creator_id === playerId) {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM game_players WHERE game_id = ? AND EXISTS (SELECT 1 FROM games WHERE id = ? AND status = 'lobby' AND started_at IS NULL)").bind(g.id, g.id),
+        env.DB.prepare("DELETE FROM games WHERE id = ? AND status = 'lobby' AND started_at IS NULL").bind(g.id),
+      ]);
+    } else {
+      await env.DB.prepare(
+        "DELETE FROM game_players WHERE game_id = ? AND player_id = ? AND EXISTS (SELECT 1 FROM games WHERE id = game_id AND status = 'lobby' AND started_at IS NULL)",
+      ).bind(g.id, playerId).run();
+    }
+  }
+}
+
 /** Daily clean-up: delete lobbies that never started within 30 days (§4.7). */
 export async function deleteExpiredLobbies(env: LobbyEnv) {
   const cutoff = lobbyCutoff();

@@ -53,7 +53,11 @@ Each player account has:
 - Admins are the project leads. The admin flag is set directly in the database; there is no UI to grant it.
 - Admins can **rename** an account (for offensive or impersonating names). The new name follows §2.1.
 - Admins can **ban** an account, with a reason. A banned player can't log in and all their sessions end. Admins can unban.
-- What happens to a banned player's ongoing games is not yet decided. Until it is, they are treated like a player who stopped playing (skipped, then removed per §11).
+- **In games a banned player is part of:**
+  - Started games: they become **passive at once** (§11.3), like resigning. Their countries stay, get troops automatically, and must still be conquered. If it was their turn (or pick), play moves on. It counts as a loss (result "removed").
+  - Lobbies they joined: they are taken out, and their seat reopens.
+  - Lobbies they created: cancelled.
+  - Unbanning doesn't undo any of this.
 
 ---
 
@@ -308,7 +312,7 @@ Players can see how many cards each opponent holds, but **not the card types or 
 
 ## 13. Communication, log, alerts and stats
 
-- **In-game chat**, per game. Shows anonymous names in anonymous games.
+- **In-game chat**, per game *(not built yet)*. Anyone who can open the game page can read and post: players and spectators (so in "no spectators until finished" games, only players while it's on). Anonymous games show "Player N" names. Admins can delete messages.
 - **Game log**, per game: dice results, conquests, eliminations, card cashes, reinforcements, fortifications, skips and resignations.
 - **Alerts** are sent when it's your turn (or a new round starts in non-sequential, or it's your pick in a draft), when a game you joined starts, and when a game you're in ends.
   - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
@@ -319,7 +323,7 @@ Players can see how many cards each opponent holds, but **not the card types or 
   - **Email:** each of the three types can be turned on or off on the preferences page. All on by default.
   - **ntfy:** if the player has set an ntfy topic (on ntfy.sh), all three types are also pushed there. An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so the preferences page offers a random one and a "send a test" button (at most one test per 30 seconds).
 - **Preferences page:** name (read-only), change email (§2.3), email alert settings, ntfy topic.
-- **Player stats:** games played, wins, losses, plus a leaderboard.
+- **Player stats:** games played, wins, losses, plus a leaderboard *(leaderboard not built yet)*. The leaderboard ranks players by an **Elo-style rating**, so beating stronger players counts for more; how it works for games of 3–10 players is still to be designed.
 
 ---
 

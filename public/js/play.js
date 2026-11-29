@@ -260,7 +260,7 @@ function renderTurnPanel() {
     title = "You're out";
     html = `<p class="muted">You've lost all your countries. You can keep watching until the end.</p>`;
   } else if (m.status === "passive") {
-    title = m.passiveReason === "resigned" ? "You resigned" : "You were removed";
+    title = m.passiveReason === "resigned" ? "You resigned" : m.passiveReason === "banned" ? "You were banned" : "You were removed";
     html = `<p class="muted">Your countries get troops automatically each turn, but you don't attack or fortify. Other players still have to conquer them.</p>`;
   } else if (board.stage === "draft") {
     title = myTurn() ? "Your pick" : "Draft";
@@ -376,7 +376,7 @@ function renderPlayers() {
   $("players").innerHTML = board.turnOrder.map((pid) => {
     const p = byId.get(pid);
     const now = pid === tt.player && board.stage !== "finished";
-    const tag = p.status === "eliminated" ? "knocked out" : p.status === "passive" ? (p.passiveReason === "resigned" ? "resigned" : "removed") :
+    const tag = p.status === "eliminated" ? "knocked out" : p.status === "passive" ? (p.passiveReason ?? "removed") :
       board.winner === pid ? "winner" : nonseq && board.stage === "playing" && tt.played.includes(pid) ? "played" : now ? (board.stage === "draft" ? "picking" : "playing") : "";
     return `<li class="${now ? "now" : ""} ${p.status !== "active" ? "out" : ""}"><span class="sw" style="background:${colour(pid)}"></span>
       <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${tag ? ` <span class="tag">· ${tag}</span>` : ""}</span>
@@ -408,6 +408,7 @@ function logText(e) {
     case "skipped": return `${P()} missed a turn (${e.count} in a row).`;
     case "removed": return `${P()} was removed for missing too many turns. Their countries now play automatically.`;
     case "resigned": return `${P()} resigned.`;
+    case "banned": return `${P()} was banned. Their countries now play automatically.`;
     case "won": return `<strong>${P()} won the game!</strong>`;
     case "abandoned": return "The game ended with no winner.";
     default: return esc(e.type);
