@@ -133,6 +133,11 @@ export interface Player {
   alert_ntfy_dm: number;
   alert_email_inactivity: number;
   alert_ntfy_inactivity: number;
+  alert_browser_turn: number;
+  alert_browser_game_start: number;
+  alert_browser_game_end: number;
+  alert_browser_dm: number;
+  alert_browser_inactivity: number;
   alert_quiet_when_active: number;
   inactivity_alert_minutes: number;
   ntfy_test_at: string | null;
@@ -142,6 +147,7 @@ const PLAYER_COLS =
   "p.id, p.name, p.email, p.ntfy_topic, p.is_admin, p.banned_at, p.ban_reason, " +
   "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.alert_dm, " +
   "p.alert_ntfy_turn, p.alert_ntfy_game_start, p.alert_ntfy_game_end, p.alert_ntfy_dm, p.alert_email_inactivity, p.alert_ntfy_inactivity, " +
+  "p.alert_browser_turn, p.alert_browser_game_start, p.alert_browser_game_end, p.alert_browser_dm, p.alert_browser_inactivity, " +
   "p.alert_quiet_when_active, p.inactivity_alert_minutes, p.ntfy_test_at";
 
 /**
@@ -149,14 +155,16 @@ const PLAYER_COLS =
  * grid on the preferences page. alert_dm is the direct-message email switch.
  */
 export const ALERT_GRID = {
-  turn: { email: "alert_email_turn", ntfy: "alert_ntfy_turn" },
-  gameStart: { email: "alert_email_game_start", ntfy: "alert_ntfy_game_start" },
-  gameEnd: { email: "alert_email_game_end", ntfy: "alert_ntfy_game_end" },
-  dm: { email: "alert_dm", ntfy: "alert_ntfy_dm" },
-  inactivity: { email: "alert_email_inactivity", ntfy: "alert_ntfy_inactivity" },
-} as const satisfies Record<string, Record<"email" | "ntfy", keyof Player>>;
+  turn: { email: "alert_email_turn", ntfy: "alert_ntfy_turn", browser: "alert_browser_turn" },
+  gameStart: { email: "alert_email_game_start", ntfy: "alert_ntfy_game_start", browser: "alert_browser_game_start" },
+  gameEnd: { email: "alert_email_game_end", ntfy: "alert_ntfy_game_end", browser: "alert_browser_game_end" },
+  dm: { email: "alert_dm", ntfy: "alert_ntfy_dm", browser: "alert_browser_dm" },
+  inactivity: { email: "alert_email_inactivity", ntfy: "alert_ntfy_inactivity", browser: "alert_browser_inactivity" },
+} as const satisfies Record<string, Record<AlertMethod, keyof Player>>;
 export type AlertType = keyof typeof ALERT_GRID;
-export const ALERT_METHODS = ["email", "ntfy"] as const;
+/** Browser notifications are shown by the site's own pages while one is open (public/js/notify.js). */
+export const ALERT_METHODS = ["email", "ntfy", "browser"] as const;
+type AlertMethod = (typeof ALERT_METHODS)[number];
 
 export const publicPlayer = (p: Player) => ({
   id: p.id,
@@ -173,7 +181,7 @@ export const publicPlayer = (p: Player) => ({
   dmAlerts: p.alert_dm === 1,
   /** The whole grid: alerts[type][method] (§13). */
   alerts: Object.fromEntries(Object.entries(ALERT_GRID).map(([type, cols]) =>
-    [type, { email: p[cols.email] === 1, ntfy: p[cols.ntfy] === 1 }])) as Record<AlertType, { email: boolean; ntfy: boolean }>,
+    [type, Object.fromEntries(ALERT_METHODS.map((m) => [m, p[cols[m]] === 1]))])) as Record<AlertType, Record<AlertMethod, boolean>>,
   /** No email/ntfy alerts while active on the site (§13). */
   quietWhenActive: p.alert_quiet_when_active === 1,
   /** In-game inactivity alert: minutes before a timeout in your turn, 0 = off (§13). */
@@ -491,7 +499,7 @@ async function savePreferences(request: Request, env: AuthEnv) {
   }
 
   const cols = ["ntfy_topic", "alert_quiet_when_active", "inactivity_alert_minutes",
-    ...Object.values(ALERT_GRID).flatMap((c) => [c.email, c.ntfy])] as (keyof Player)[];
+    ...Object.values(ALERT_GRID).flatMap((c) => ALERT_METHODS.map((m) => c[m]))] as (keyof Player)[];
   await env.DB.prepare(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
     .bind(...cols.map((c) => updated[c]), player.id)
     .run();

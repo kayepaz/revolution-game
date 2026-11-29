@@ -134,12 +134,14 @@ test("alerts grid: each alert on or off per method", async (t) => {
 
   let r = await call("Kaye", "GET", "/api/me");
   const all = r[1].player.alerts;
-  ok(Object.values(all).every((m) => m.email && m.ntfy), "everything on by default");
+  ok(Object.values(all).every((m) => m.email && m.ntfy && m.browser), "everything on by default, browser too");
+  r = await call("Kaye", "POST", "/api/me/preferences", { alerts: { dm: { browser: false } } });
+  ok(r[1].player.alerts.dm.browser === false && r[1].player.alerts.dm.email === true, "browser switch saved on its own");
 
   // Kaye: game start by ntfy only, turns by email only. Mark: DMs by ntfy only.
-  r = await call("Kaye", "POST", "/api/me/preferences", { alerts: { gameStart: { email: false }, turn: { ntfy: false }, inactivity: { email: false, ntfy: false } } });
+  r = await call("Kaye", "POST", "/api/me/preferences", { alerts: { gameStart: { email: false }, turn: { ntfy: false }, inactivity: { email: false, ntfy: false, browser: false } } });
   ok(r[1].player.alerts.gameStart.email === false && r[1].player.alerts.gameStart.ntfy === true && r[1].player.alerts.gameEnd.email === true, "only the cells sent change");
-  await call("Mark", "POST", "/api/me/preferences", { alerts: { dm: { email: false, ntfy: true }, inactivity: { email: false, ntfy: false } } });
+  await call("Mark", "POST", "/api/me/preferences", { alerts: { dm: { email: false, ntfy: true }, inactivity: { email: false, ntfy: false, browser: false } } });
 
   r = await call("Kaye", "POST", "/api/games", { name: "Grid war", map: 3, minPlayers: 2, maxPlayers: 2 });
   const g = r[1].game.id;
@@ -158,4 +160,18 @@ test("alerts grid: each alert on or off per method", async (t) => {
   const dm = (await call("Kaye", "POST", "/api/chat/direct", { player: mark }))[1].channel.id;
   await call("Kaye", "POST", "/api/chat/messages", { channel: dm, body: "Hi Mark" });
   ok(emails.length === 0 && pushes.some((p) => p.url.endsWith("/mark-topic") && p.body === "Hi Mark"), "DM by ntfy only");
+
+  // Browser-only inactivity alert: still scheduled (the System notice carries it to open pages), but no email or ntfy.
+  await call("Mark", "POST", "/api/me/preferences", { alerts: { inactivity: { email: false, ntfy: false, browser: true } } });
+  r = await call("Mark", "POST", "/api/games", { name: "Browser war", map: 3, minPlayers: 2, maxPlayers: 2 });
+  const bg = r[1].game.id;
+  await call("Kaye", "POST", `/api/games/${bg}/join`); await settle();
+  const bb = (await call("Mark", "GET", `/api/games/${bg}/board`))[1];
+  if (bb.turn.player === mark) {
+    ok(alarms.get(bg) === Date.parse(bb.turn.deadline) - 5 * 60_000, "browser-only: alert still scheduled");
+    emails.splice(0); pushes.splice(0); w.hubPushes.splice(0);
+    await w.fireAlarm(bg);
+    ok(emails.length === 0 && !pushes.some((p) => p.url.endsWith("/mark-topic")), "browser-only: no email or ntfy");
+    ok(w.hubPushes.some((p) => p.player === mark && p.notice === "inactivity"), "the System notice goes to Mark's open pages, marked inactivity");
+  }
 });
