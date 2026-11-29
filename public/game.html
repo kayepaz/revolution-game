@@ -36,6 +36,13 @@
     .board path.c.target { stroke:#ffd25e !important; stroke-width:5px !important; }
     .board.clickable path.c.can:not(.src):not(.target) { stroke:#ffffffb0; stroke-width:2.5px; }
     .board path.c.dim { filter:saturate(.35) brightness(.75); }
+    .zoom-ui { position:absolute; top:.6rem; right:.6rem; display:flex; flex-direction:column; gap:.3rem; z-index:3; }
+    .zoom-ui button { width:2.4rem; height:2.4rem; border-radius:8px; border:1px solid #0006; background:#1d1916e6; color:var(--fg);
+                      font:600 1.25rem/1 system-ui, sans-serif; cursor:pointer; box-shadow:0 1px 4px #0006; }
+    .zoom-ui button:hover { background:#2a231e; }
+    .board.zoomed svg { cursor:grab; }
+    .board.zoomed svg:active { cursor:grabbing; }
+    .board svg { user-select:none; -webkit-user-select:none; }
     .tip { position:absolute; pointer-events:none; background:#000c; color:#fff; padding:.35rem .55rem; border-radius:6px; font-size:.82rem; white-space:nowrap; transform:translate(-50%, -130%); z-index:2; }
 
     /* Turn panel */

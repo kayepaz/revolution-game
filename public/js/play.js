@@ -3,11 +3,12 @@
 
 import { $, api, esc, say, setValues } from "/js/common.js";
 import { boardSvg, colourFor, loadMap } from "/js/board.js";
+import { attachZoom } from "/js/zoom.js";
 
 let gameId, game, map, board;
 let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888";
 let sel = { src: null, dst: null };
-let amount = 1, picked = new Set(), busy = false, phaseKey = "";
+let amount = 1, picked = new Set(), busy = false, phaseKey = "", zoom = null;
 
 const POLL_MS = 4000;
 
@@ -19,6 +20,7 @@ export async function startPlay(id, g) {
   for (const c of map.countries) neighbours[c.id] = [];
   for (const [a, b] of map.adjacency) { neighbours[a].push(b); neighbours[b].push(a); }
 
+  zoom = attachZoom($("board"));
   $("board").addEventListener("click", onBoardClick);
   $("board").addEventListener("mousemove", onHover);
   $("board").addEventListener("mouseleave", () => ($("tip").hidden = true));
@@ -106,7 +108,7 @@ function clickable() {
 
 function onBoardClick(e) {
   const path = e.target.closest("path.c");
-  if (!path || busy) return;
+  if (!path || busy || zoom.justDragged()) return; // a drag or pinch isn't a tap
   const cid = Number(path.dataset.id);
   if (!clickable().has(cid)) return;
   say("act-msg", "");
@@ -212,6 +214,7 @@ function renderBoard() {
   const tip = $("tip");
   $("board").innerHTML = boardSvg(map, board);
   $("board").append(tip);
+  zoom.apply(); // keep the player's zoom across redraws
   const can = clickable();
   $("board").classList.toggle("clickable", can.size > 0);
   for (const p of $("board").querySelectorAll("path.c")) {
