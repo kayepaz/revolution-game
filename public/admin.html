@@ -237,7 +237,9 @@ async function loadSettings() { $("active-minutes").value = (await api("/api/adm
 $("announce").onsubmit = async (e) => {
   e.preventDefault();
   const body = $("announce-text").value.trim(), out = $("announce-msg");
-  if (!body || !confirm(`Send this to every player?\n\n${body}`)) return;
+  if (!body) return;
+  const { ask } = await import("/js/dialog.js");
+  if (!(await ask("Send this to every player?", body, { ok: "Send" }))) return;
   e.submitter.disabled = true;
   try {
     const r = await api("/api/chat/announce", { body });

@@ -1,0 +1,14 @@
+# Response headers for the website's pages and files (Cloudflare Workers static assets).
+# This file isn't served itself, and it doesn't apply to /api/*, which the Worker answers.
+# What each header does is explained in INFRASTRUCTURE.md ("Security headers").
+
+/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+
+# Previews are public test links: keep them out of search engines.
+https://:branch.preview.revolutiongame.com/*
+  X-Robots-Tag: noindex

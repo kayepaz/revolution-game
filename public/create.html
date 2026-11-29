@@ -127,7 +127,7 @@
 </main>
 
 <script type="module">
-import { $, api, initPage, say, setValues, duration } from "/js/common.js";
+import { $, api, esc, initPage, say, setValues, duration } from "/js/common.js";
 
 await initPage("create");
 const { maps, defaults } = await api("/api/maps");
@@ -136,7 +136,7 @@ const f = (name) => form.elements[name];
 const radio = (name) => form.querySelector(`input[name="${name}"]:checked`).value;
 
 $("map").innerHTML = `<option value="random">Random (picked when the game starts)</option>` +
-  maps.map((m) => `<option value="${m.id}">${m.name} (${m.countries} countries, up to ${m.maxPlayers} players)</option>`).join("");
+  maps.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${m.countries} countries, up to ${m.maxPlayers} players)</option>`).join("");
 
 function setRadio(name, value) { form.querySelector(`input[name="${name}"][value="${value}"]`).checked = true; }
 
@@ -176,7 +176,7 @@ function update() {
     ? `${m.countries} countries in ${m.continents} continents. This map's cards:`
     : "Picks one of the maps that fits everyone, when the game starts.";
   $("map-cards").innerHTML = m ? m.cardTypes.map((t) =>
-    `<div class="rgcard small"><img src="/img/cards/${t.image}" width="200" height="160" alt=""><div class="type">${t.name}</div></div>`).join("") : "";
+    `<div class="rgcard small"><img src="/img/cards/${esc(t.image)}" width="200" height="160" alt=""><div class="type">${esc(t.name)}</div></div>`).join("") : "";
   const seq = radio("turnMode") === "sequential";
   $("skip-field").hidden = !seq; $("turn-field").hidden = seq;
   $("mode-hint").textContent = seq
