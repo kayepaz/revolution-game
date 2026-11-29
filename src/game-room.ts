@@ -331,7 +331,7 @@ export class GameRoom extends DurableObject<Env> {
     const stale = ids.filter((id) => !this.alertPrefs.has(id) || Date.now() - this.alertPrefs.get(id)!.at > 10 * 60_000);
     if (stale.length) {
       try {
-        const { results } = await this.env.DB.prepare("SELECT id, CASE WHEN alert_email_inactivity = 1 OR (alert_ntfy_inactivity = 1 AND ntfy_topic IS NOT NULL) THEN inactivity_alert_minutes ELSE 0 END AS m FROM players WHERE id IN (SELECT value FROM json_each(?))")
+        const { results } = await this.env.DB.prepare("SELECT id, CASE WHEN alert_email_inactivity = 1 OR alert_browser_inactivity = 1 OR (alert_ntfy_inactivity = 1 AND ntfy_topic IS NOT NULL) THEN inactivity_alert_minutes ELSE 0 END AS m FROM players WHERE id IN (SELECT value FROM json_each(?))")
           .bind(JSON.stringify(stale)).all<{ id: number; m: number }>();
         for (const id of stale) this.alertPrefs.set(id, { minutes: results.find((r) => r.id === id)?.m ?? 0, at: Date.now() });
       } catch (err) {
@@ -393,7 +393,8 @@ export class GameRoom extends DurableObject<Env> {
         : `Your turn in ${name} times out in ${left}.`;
       return Promise.allSettled([
         sendInactivityAlert(this.env, state.gameId, w.player, text),
-        postSystem(this.env, [{ players: [w.player], text, gameId: state.gameId }]),
+        // The System message also carries the browser notification to any open page (notice "inactivity").
+        postSystem(this.env, [{ players: [w.player], text, gameId: state.gameId, notice: "inactivity" }]),
       ]);
     });
     this.ctx.waitUntil(Promise.all(jobs));

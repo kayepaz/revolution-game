@@ -24,7 +24,7 @@ Each player account has:
 | Name | Chosen at sign-up and shown to all players (unless the game is anonymous). **Players cannot change it** (§2.4) |
 | Email | Required and unique: one account per email. Used for login codes and turn alerts. Players can change it (§2.3) |
 | ntfy topic | Optional. Alerts are pushed to this ntfy topic (§13) |
-| Alert settings | On/off for each alert type and method, email or ntfy (§13). All on by default |
+| Alert settings | On/off for each alert type and method: email, ntfy or browser (§13). All on by default |
 | Admin | Yes/no. Admins can rename and ban accounts (§2.4) |
 | Banned | Date and reason, if banned |
 | Last login date | Updated on each login |
@@ -322,7 +322,7 @@ Players can see how many cards each opponent holds, but **not the card types or 
   - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
   - Each email links to the game. Banned players get no alerts.
   - **Quiet while active** (preference, off by default): no email or ntfy for these alerts or for direct messages while the player is active on the site (§2.5). They still appear in Messages.
-- **In-game inactivity alert** (on/off per method in the alerts grid; how early is a setting, 1–60 minutes, default 5): when you're about to time out in your turn, you get an email and/or an ntfy push, a System message, and a browser notification if the game page is open (and notifications are allowed; the preferences page has a button for that). It's sent once per timeout, even while you're active, and covers:
+- **In-game inactivity alert** (on/off per method in the alerts grid; how early is a setting, 1–60 minutes, default 5): when you're about to time out in your turn, you get an email, an ntfy push and/or a browser notification (whichever are on), and a System message. It's sent once per timeout, even while you're active, and covers:
   - the turn, round or draft-pick timer, for any player the game is waiting on;
   - in non-sequential games, the 15-minute idle lock for the player holding it (at most 14 minutes before, since every move restarts it).
 - **Countdown:** for the last **5 minutes** before your turn times out (either timer above), the game page shows a bold red countdown in the top bar, and the tab title flashes with the time left.
@@ -331,8 +331,9 @@ Players can see how many cards each opponent holds, but **not the card types or 
 - **Dice stats** (public page, `/stats.html`): every die rolled in every game is added to site-wide totals, by dice type. The page shows the exact per-roll odds of each matchup (attacker 1–3 dice vs defender 1–2, for 1D6, 1D12 and 1D100) next to the actual results, how often each face comes up, and how often dice in one roll match. Rolls are added once each attack phase ends; rolls from games played before the stats existed are counted once, the first time each game is opened.
 - **Alerts on the preferences page** (one **Alerts** section, saved with one button):
   - Shows the email address alerts go to, and an optional **ntfy topic** (on ntfy.sh). An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so there's a "make a random topic" button and a "send a test" button (at most one test per 30 seconds).
-  - A **grid** of every alert type (my turn, game started, game ended, direct message, about to time out) against every method (email, ntfy), with a checkbox in each cell. All on by default. Each method only carries the alerts turned on for it.
-  - Below the grid, settings for all alerts: "don't alert me while I'm active", how many minutes before a timeout the inactivity alert comes, and a button to allow browser notifications.
+  - A **grid** of every alert type (my turn, game started, game ended, direct message, about to time out) against every method (email, ntfy, browser), with a checkbox in each cell. All on by default. Each method only carries the alerts turned on for it.
+  - **Browser** alerts are notifications shown by the site itself, so they pop up while any Revolution Game page is open in a tab (even in the background), but not when the site is closed. Each browser has to allow them once (a button under the grid). With several tabs open, each alert shows once; nothing pops up in the tab you're looking at. They're not affected by "don't alert me while I'm active".
+  - Below the grid, settings for all alerts: "don't alert me while I'm active" (email and ntfy only) and how many minutes before a timeout the inactivity alert comes.
 - **Preferences page:** name (read-only), change email (§2.3), alerts (above), blocked players, sound pack (§13.2).
 - **Player stats:** games played, wins, losses, plus a leaderboard *(leaderboard not built yet)*. The leaderboard ranks players by an **Elo-style rating**, so beating stronger players counts for more; how it works for games of 3–10 players is still to be designed.
 

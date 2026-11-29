@@ -4,6 +4,7 @@
 
 import { api, esc } from "/js/common.js";
 import { play } from "/js/sound.js";
+import { notify } from "/js/notify.js";
 
 // ---------------------------------------------------------------- store
 
@@ -73,6 +74,7 @@ function onLive(data) {
     const c = chans.get(data.message.channelId);
     if (drawer.isReading(c.id)) markRead(c.id); else { c.unread = (c.unread ?? 0) + 1; }
     messageSound(data.message, c, data.notice);
+    browserAlert(data.message, c, data.notice);
   }
   changed();
 }
@@ -101,6 +103,33 @@ function messageSound(m, c, notice) {
   }
   if (!document.hidden && (drawer.isReading(c.id) || gameChannel === c.id)) return;
   play("message", { once: `msg:${m.id}` });
+}
+
+// ---------------------------------------------------------------- browser notifications (§13)
+
+/** The alerts-grid row a System notice belongs to. */
+const NOTICE_ROW = { turn: "turn", round: "turn", gameStart: "gameStart", gameEnd: "gameEnd", inactivity: "inactivity" };
+
+/** A new message: a browser notification if the player turned that alert on for "Browser". */
+function browserAlert(m, c, notice) {
+  const on = (row) => !!me?.alerts?.[row]?.browser;
+  if (m.author === null) {
+    const row = NOTICE_ROW[notice];
+    if (!row || !on(row)) return;
+    const href = m.gameId ? `/game.html?id=${encodeURIComponent(m.gameId)}` : undefined;
+    if (row === "inactivity") {
+      // Same key and tag as the game page's own countdown alert (play.js), so it shows once.
+      return notify({ key: `timeout:${m.gameId}`, tag: `rg-timeout-${m.gameId}`, body: m.body, href, within: 10 * 60_000 });
+    }
+    // One per game at a time: "your turn" replaces "game started" when they come together.
+    return notify({ key: `msg:${m.id}`, tag: m.gameId ? `rg-game-${m.gameId}` : `rg-msg-${m.id}`, body: m.body, href });
+  }
+  if (c.kind !== "direct" || !on("dm")) return;
+  notify({
+    key: `msg:${m.id}`, tag: `rg-chat-${c.id}`, title: `Message from ${c.label}`,
+    body: m.body.length > 200 ? `${m.body.slice(0, 200)}…` : m.body,
+    onClick: () => drawer.open(c.id),
+  });
 }
 
 async function markRead(channel) {

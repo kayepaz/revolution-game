@@ -45,7 +45,8 @@
     table.grid thead th { font:600 .72rem system-ui, sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
     table.grid th[scope=row] { font-weight:400; }
     table.grid th[scope=row] small { display:block; color:var(--muted); font-size:.8rem; }
-    table.grid td, table.grid thead th + th { text-align:center; width:4.5rem; }
+    table.grid td, table.grid thead th + th { text-align:center; width:4.2rem; }
+    @media (max-width:480px) { table.grid td, table.grid thead th + th { width:auto; } table.grid th, table.grid td { padding-inline:.2rem; } }
     table.grid input { width:1.3rem; height:1.3rem; accent-color:var(--accent); margin:0; cursor:pointer; }
     table.grid td label { display:inline-flex; margin:0; padding:.6rem; cursor:pointer; } /* bigger tap target */
     fieldset { border:1px solid var(--line); border-radius:8px; padding:.2rem 1rem 1rem; margin:1.2rem 0 0; }
@@ -87,7 +88,7 @@
     <h2 id="alerts-h">Alerts</h2>
     <form id="alerts" aria-labelledby="alerts-h">
       <p class="hint">Alerts go to your email, <strong id="alert-email"></strong> (change it under Account above),
-        and to ntfy if you add a topic.</p>
+        to ntfy if you add a topic, and to your browser while the site is open.</p>
 
       <label for="topic">ntfy topic (optional)</label>
       <input id="topic" name="ntfyTopic" type="text" maxlength="64" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"
@@ -103,23 +104,24 @@
 
       <table class="grid">
         <caption>Which alerts you get, and how</caption>
-        <thead><tr><th scope="col">Alert</th><th scope="col" id="m-email">Email</th><th scope="col" id="m-ntfy">ntfy</th></tr></thead>
+        <thead><tr><th scope="col">Alert</th><th scope="col" id="m-email">Email</th><th scope="col" id="m-ntfy">ntfy</th><th scope="col" id="m-browser">Browser</th></tr></thead>
         <tbody id="grid"></tbody>
       </table>
       <p class="hint" id="ntfy-note" hidden>The ntfy column only works once you've saved an ntfy topic above.</p>
+      <p class="hint" id="browser-help">Browser alerts pop up while any Revolution Game page is open in a tab, even in the background.
+        Each browser has to allow them once. <span id="notify-state"></span>
+        <button type="button" class="btn" id="allow-notify" style="margin-left:.3rem">Allow browser notifications</button></p>
 
       <fieldset>
         <legend>For all alerts</legend>
         <label class="check"><input type="checkbox" id="alert-quiet" name="quietWhenActive">
-          <span>Don't alert me while I'm active on the site<small>No email or ntfy while you've used the site in the last few minutes;
+          <span>Don't alert me while I'm active on the site<small>No email or ntfy while you've used the site in the last few minutes (browser alerts still show);
             you'll still see everything in Messages. Doesn't apply to the inactivity alert.</small></span></label>
         <label for="inactivity">Send the inactivity alert this many minutes before the timeout</label>
         <input id="inactivity" name="inactivityAlertMinutes" type="number" inputmode="numeric" min="1" max="60" step="1" required
                aria-describedby="inactivity-help" style="max-width:7rem">
         <p class="hint" id="inactivity-help">1–60 minutes. The timeouts are your turn or draft-pick timer, and the 15-minute idle
           limit in non-sequential games. The game page also shows a red countdown for the last 5 minutes.</p>
-        <p class="hint" style="margin-top:.9rem"><span id="notify-state"></span>
-          <button type="button" class="btn" id="allow-notify" style="margin-left:.4rem">Allow browser notifications</button></p>
       </fieldset>
 
       <div class="row"><button type="submit" class="btn primary">Save alerts</button></div>
@@ -180,7 +182,7 @@ const ALERTS = [
   ["dm", "Someone sends me a direct message", "One alert per chat until you've read it"],
   ["inactivity", "I'm about to time out in my turn", "Sent even while you're active"],
 ];
-const METHODS = ["email", "ntfy"];
+const METHODS = ["email", "ntfy", "browser"];
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // One row per alert type, one checkbox per method. Each checkbox is named by its row and column headers.
@@ -236,7 +238,13 @@ function notifyState() {
     : p === "denied" ? "This browser blocks notifications from Revolution Game. Allow them in the browser's site settings to get them."
     : p === "unsupported" ? "This browser doesn't support notifications." : "Browser notifications are off in this browser.";
 }
-$("allow-notify").onclick = async () => { try { await Notification.requestPermission(); } catch {} notifyState(); };
+$("allow-notify").onclick = async () => {
+  let p = "default";
+  try { p = await Notification.requestPermission(); } catch {}
+  notifyState();
+  // A sample, so the player sees what they look like.
+  if (p === "granted") try { new Notification("Revolution Game", { body: "Browser alerts are on in this browser.", icon: "/img/icon.svg" }); } catch {}
+};
 notifyState();
 
 // Blocked players
