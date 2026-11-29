@@ -23,7 +23,9 @@
     main { max-width:68rem; margin:0 auto; padding:2.5rem 1.25rem 3rem; text-align:center; }
     .intro { max-width:36rem; margin:0 auto; }
     p { color:var(--muted); margin:0 0 1rem; }
-    .soon { color:var(--fg); font-style:italic; }
+    .play { display:inline-block; margin-top:1.2rem; padding:1rem 2.8rem; border-radius:10px; background:var(--accent); color:#fff;
+            font:700 1.45rem/1 system-ui, sans-serif; letter-spacing:.02em; text-decoration:none; box-shadow:0 4px 18px #c8402e55; }
+    .play:hover { color:#fff; filter:brightness(1.1); }
     .tag { display:none; color:var(--fg); font-style:italic; font-size:1.15rem; }
     @media (max-width:640px) { .tag { display:block; } }
     figure { margin:2.5rem 0 0; }
@@ -47,10 +49,9 @@
     <div class="intro">
       <p class="tag">Conquer the map. Outlast your rivals. Take your time.</p>
       <p>The classic turn-based strategy game is being rebuilt from the ground up for its 25th anniversary. Same maps, same rules, a modern home.</p>
-      <p class="soon">Coming soon.</p>
+      <a href="/login.html" class="play" id="play">Play Now</a>
     </div>
     <nav>
-      <a href="/login.html" id="play">Log in or sign up</a>
       <a href="/stats.html">Dice stats</a>
       <a href="https://kayepaz.github.io/revolution-game/viewer/">Preview the maps</a>
       <a href="https://github.com/kayepaz/revolution-game">Follow on GitHub</a>
@@ -62,8 +63,8 @@
     </figure>
   </main>
   <script>
-    // Logged in? Go straight to the games menu.
-    fetch("/api/me").then((r) => { if (r.ok) { const a = document.getElementById("play"); a.href = "/menu.html"; a.textContent = "Play"; } }).catch(() => {});
+    // Logged in? Play Now goes straight to the games menu; otherwise to log in or sign up.
+    fetch("/api/me").then((r) => { if (r.ok) document.getElementById("play").href = "/menu.html"; }).catch(() => {});
   </script>
 </body>
 </html>
