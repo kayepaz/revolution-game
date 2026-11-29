@@ -612,6 +612,16 @@ export function applyAction(s: GameState, id: number, action: Action, ctx: Ctx) 
   t.acted = true;
 }
 
+// ---------------------------------------------------------------- whose turn
+
+/** Players who can act right now (menu "Play turn" / "Your turn"). */
+export function waitingOn(s: GameState): number[] {
+  if (s.stage === "finished") return [];
+  if (s.stage === "draft" || sequential(s)) return s.turn.player === null ? [] : [s.turn.player];
+  if (s.turn.player !== null) return [s.turn.player];
+  return activeAlive(s).filter((p) => !s.turn.played.includes(p.id)).map((p) => p.id);
+}
+
 // ---------------------------------------------------------------- timers
 
 /** When the next timer runs out, or null. */

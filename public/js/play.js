@@ -185,7 +185,7 @@ function render() {
   tick();
 
   const finished = board.stage === "finished";
-  $("status").innerHTML = finished ? `<span class="badge">Finished</span>` : `<span class="badge active">Playing</span>`;
+  $("status").innerHTML = statusBadge();
   const n = $("notice");
   if (finished) {
     n.hidden = false; n.className = "notice win";
@@ -193,6 +193,19 @@ function render() {
   } else n.hidden = true;
   const m = me();
   $("resign-row").hidden = !m || m.status !== "active" || finished;
+}
+
+/** The badge at the top: whose turn it is. */
+function statusBadge() {
+  if (board.stage === "finished") return `<span class="badge">Finished</span>`;
+  const tt = t(), m = me();
+  const yours = (text) => `<span class="badge yours">${esc(text)}</span>`, theirs = (text) => `<span class="badge active">${esc(text)}</span>`;
+  if (board.stage === "draft") return myTurn() ? yours("Your pick") : theirs(`${nameOf(tt.player)} is picking`);
+  if (game.config.turnMode === "sequential") return myTurn() ? yours("Your turn") : theirs(`${nameOf(tt.player)}'s turn`);
+  if (tt.player !== null) return myTurn() ? yours("Your turn") : theirs(`${nameOf(tt.player)} is playing`);
+  const left = board.players.filter((p) => p.status === "active" && !tt.played.includes(p.id));
+  if (m && left.some((p) => p.id === m.id)) return yours("Your turn");
+  return theirs(left.length === 1 ? `Waiting for ${left[0].name}` : `Round ${tt.round}: ${left.length} to play`);
 }
 
 function renderBoard() {

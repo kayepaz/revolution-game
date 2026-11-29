@@ -152,7 +152,7 @@ let timer = null, playing = false;
 
 function badge(g) {
   if (g.status === "lobby" || g.status === "starting") return `<span class="badge lobby">Waiting for players</span>`;
-  if (g.status === "active") return `<span class="badge active">Playing</span>`;
+  if (g.status === "active") return g.you.myTurn ? `<span class="badge yours">Your turn</span>` : `<span class="badge active">${esc(g.turn?.label ?? "Playing")}</span>`;
   return `<span class="badge">Finished</span>`;
 }
 

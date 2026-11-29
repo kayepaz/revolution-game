@@ -25,6 +25,7 @@ export async function initPage(current) {
   if (nav) {
     nav.innerHTML = `
       <a href="/menu.html"${current === "menu" ? ' aria-current="page"' : ""}>Games</a>
+      <a href="/stats.html">Dice stats</a>
       <a href="/preferences.html">Preferences</a>
       ${player.isAdmin ? '<a href="/admin.html">Admin</a>' : ""}
       <button type="button" id="logout">Log out</button>`;

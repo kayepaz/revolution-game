@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dice stats — Revolution Game</title>
+  <meta name="description" content="Every die rolled in every Revolution Game, compared with the exact odds of each attack.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/site.css">
+  <style>
+    :root { --att:#d9553f; --def:#3f73d0; --mid:#6f675f; --surface:#1a1613; }
+    main { max-width:60rem; }
+    .lead { color:var(--muted); max-width:42rem; margin-top:-.4rem; }
+    .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(12rem, 1fr)); gap:1rem; margin:1.4rem 0; }
+    .tile { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:1rem 1.1rem; }
+    .tile .k { color:var(--muted); font-size:.82rem; }
+    .tile .v { font:700 2rem/1.15 Georgia, serif; margin-top:.2rem; }
+    .tile .s { color:var(--muted); font-size:.8rem; margin-top:.2rem; }
+    .filters { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin:1.6rem 0 1rem; }
+    .filters .seg { min-width:18rem; }
+    section.panel h2 { margin-bottom:.3rem; }
+    section.panel > p.muted { margin-top:0; font-size:.9rem; }
+
+    /* Legend */
+    .legend { display:flex; gap:1.2rem; flex-wrap:wrap; font-size:.82rem; color:var(--muted); margin:.6rem 0 1rem; }
+    .legend span { display:inline-flex; align-items:center; gap:.4rem; }
+    .legend i { width:.8rem; height:.8rem; border-radius:3px; display:inline-block; }
+
+    /* Matchup rows: tall segmented bar of the exact odds, actual results beneath */
+    .matchup { display:grid; grid-template-columns:8.5rem 1fr; gap:.4rem 1rem; align-items:center; padding:.7rem 0; border-top:1px solid var(--line); }
+    .matchup:first-of-type { border-top:0; }
+    .matchup .name { font-weight:600; font-size:.92rem; }
+    .matchup .name small { display:block; color:var(--muted); font-weight:400; font-size:.75rem; }
+    .segbar { display:flex; gap:2px; height:28px; }
+    .segbar div { border-radius:4px; display:flex; align-items:center; justify-content:center; font:600 .78rem system-ui; color:#fff; min-width:0; overflow:hidden; white-space:nowrap; }
+    .segbar .a { background:var(--att); } .segbar .s { background:var(--mid); } .segbar .d { background:var(--def); }
+    .actual { grid-column:2; font-size:.8rem; color:var(--muted); }
+    .actual b { color:var(--fg); font-weight:600; }
+    @media (max-width:600px) { .matchup { grid-template-columns:1fr; } .actual { grid-column:1; } }
+
+    /* Face chart */
+    .chart { position:relative; }
+    .chart svg { width:100%; height:auto; display:block; overflow:visible; }
+    .chart .bar { fill:var(--att); }
+    .chart .hit { fill:transparent; cursor:default; }
+    .chart .hit:hover + .bar, .chart .bar.on { fill:#ee7a65; }
+    .tip { position:absolute; pointer-events:none; background:#000d; color:#fff; padding:.4rem .6rem; border-radius:6px; font-size:.8rem; white-space:nowrap; transform:translate(-50%, calc(-100% - 8px)); }
+    table.data { width:100%; border-collapse:collapse; font-size:.88rem; }
+    table.data th, table.data td { text-align:left; padding:.45rem .4rem; border-bottom:1px solid var(--line); }
+    table.data th { color:var(--muted); font-weight:500; font-size:.8rem; }
+    table.data td.num, table.data th.num { text-align:right; font-variant-numeric:tabular-nums; }
+    details summary { cursor:pointer; color:var(--muted); font-size:.85rem; margin-top:.8rem; }
+    .empty { margin:.5rem 0; }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav>
+    <a href="/menu.html">Games</a>
+    <a href="/stats.html" aria-current="page">Dice stats</a>
+  </nav>
+</header>
+
+<main>
+  <h1>Dice stats</h1>
+  <p class="lead">Every die rolled in every game, added up, next to the exact odds. Dice are rolled on the server with a cryptographic random number generator, so with enough rolls the real results should land very close to the odds.</p>
+  <p class="msg" id="msg" role="status"></p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="filters">
+    <div class="seg" id="dice-pick" role="radiogroup" aria-label="Dice type">
+      <label><input type="radio" name="sides" value="6" checked>1D6</label>
+      <label><input type="radio" name="sides" value="12">1D12</label>
+      <label><input type="radio" name="sides" value="100">1D100</label>
+    </div>
+    <span class="muted small" id="dice-count"></span>
+  </div>
+
+  <section class="panel">
+    <h2>Odds of each attack</h2>
+    <p class="muted">What happens in one roll, for each number of attacking and defending dice. The bars are the exact odds; the line under each shows what's actually been rolled. Dice are compared highest to highest, and the defender wins ties.</p>
+    <div class="legend">
+      <span><i style="background:var(--att)"></i>Attacker wins (defender loses troops)</span>
+      <span><i style="background:var(--mid)"></i>Split: each loses 1</span>
+      <span><i style="background:var(--def)"></i>Defender wins (attacker loses troops)</span>
+    </div>
+    <div id="matchups"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Every face</h2>
+    <p class="muted" id="faces-intro"></p>
+    <div class="chart" id="faces"><div class="tip" id="tip" hidden></div></div>
+    <details><summary>Show as a table</summary><table class="data" id="faces-table"></table></details>
+  </section>
+
+  <section class="panel">
+    <h2>Matching dice</h2>
+    <p class="muted">How often dice in one roll come up the same.</p>
+    <table class="data" id="patterns"></table>
+  </section>
+</main>
+
+<script type="module">
+import { $, esc } from "/js/common.js";
+
+const pct = (x, digits = 1) => `${(x * 100).toFixed(digits)}%`;
+const fmt = (n) => n.toLocaleString();
+const ratio = (p) => (p >= 0.1 ? pct(p) : `${pct(p, 2)} (1 in ${Math.round(1 / p).toLocaleString()})`);
+let data = null;
+
+const NAMES = { "3v2": "3 dice vs 2", "3v1": "3 dice vs 1", "2v2": "2 dice vs 2", "2v1": "2 dice vs 1", "1v2": "1 die vs 2", "1v1": "1 die vs 1" };
+
+function tiles() {
+  const triples = ["6", "12", "100"].reduce((n, s) => n + data.bySides[s].patterns.attacker3.allSame, 0);
+  const threeDice = ["6", "12", "100"].reduce((n, s) => n + data.bySides[s].patterns.attacker3.rolls, 0);
+  $("tiles").innerHTML = [
+    ["Dice rolled", fmt(data.totalDice), "in every game, all dice types"],
+    ["Attack rolls", fmt(data.totalRolls), "each click of Roll"],
+    ["Three of a kind", fmt(triples), threeDice ? `${pct(triples / threeDice, 2)} of 3-dice attacks` : "no 3-dice attacks yet"],
+  ].map(([k, v, s]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+}
+
+function segbar(parts) {
+  return `<div class="segbar">${parts.filter((p) => p.v > 0).map((p) =>
+    `<div class="${p.cls}" style="flex:${p.v}" title="${esc(p.label)}: ${pct(p.v)}">${p.v >= 0.12 ? pct(p.v) : ""}</div>`).join("")}</div>`;
+}
+
+function matchups(sides) {
+  const m = data.bySides[sides].matchups;
+  $("matchups").innerHTML = Object.entries(NAMES).map(([key, name]) => {
+    const { expected: e, actual: a, rolls } = m[key];
+    const two = e.comparisons === 2;
+    const parts = two
+      ? [{ cls: "a", v: e.attackerWinsBoth, label: "Attacker wins both" }, { cls: "s", v: e.split, label: "Split" }, { cls: "d", v: e.defenderWinsBoth, label: "Defender wins both" }]
+      : [{ cls: "a", v: e.attackerWins, label: "Attacker wins" }, { cls: "d", v: e.defenderWins, label: "Defender wins" }];
+    const actual = !rolls ? "No rolls yet." : two
+      ? `Actual from ${fmt(rolls)} rolls: attacker <b>${pct(a.attackerWinsBoth / rolls)}</b> · split <b>${pct(a.split / rolls)}</b> · defender <b>${pct(a.defenderWinsBoth / rolls)}</b>`
+      : `Actual from ${fmt(rolls)} rolls: attacker <b>${pct(a.attackerWins / rolls)}</b> · defender <b>${pct(a.defenderWins / rolls)}</b>`;
+    const sub = two ? "2 dice compared" : "1 die compared";
+    return `<div class="matchup"><div class="name">${name}<small>${sub}</small></div>${segbar(parts)}<div class="actual">${actual}</div></div>`;
+  }).join("");
+}
+
+function faces(sides) {
+  const f = data.bySides[sides].faces, total = f.reduce((x, y) => x + y, 0);
+  // 1D100: group into tens so the bars stay readable.
+  const groups = sides === 100
+    ? Array.from({ length: 10 }, (_, i) => ({ label: `${i * 10 + 1}–${i * 10 + 10}`, n: f.slice(i * 10, i * 10 + 10).reduce((x, y) => x + y, 0), share: 0.1 }))
+    : f.map((n, i) => ({ label: String(i + 1), n, share: 1 / sides }));
+  const expected = groups[0].share;
+  $("faces-intro").textContent = total
+    ? `${fmt(total)} dice. On fair dice each ${sides === 100 ? "group of ten" : "face"} comes up ${pct(expected)} of the time (the line).`
+    : "No dice of this type rolled yet.";
+  const W = 720, H = 260, L = 44, R = 12, T = 16, B = 30, pw = W - L - R, ph = H - T - B;
+  const vals = groups.map((g) => (total ? g.n / total : 0));
+  // Nice gridlines: the smallest step that gives at most 5 lines, and the top on a gridline.
+  const peak = Math.max(expected * 1.3, ...vals) * 1.05;
+  const step = [0.01, 0.02, 0.025, 0.05, 0.1, 0.2, 0.25].find((st) => peak / st <= 4) ?? 0.25;
+  const top = Math.ceil(peak / step) * step;
+  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  const y = (v) => T + ph - (v / top) * ph;
+  const band = pw / groups.length, bw = Math.min(18, band * 0.5); // about 24px or less on screen
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of each face for ${sides}-sided dice">`;
+  for (const v of ticks) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2a2420" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#8c8379">${pct(v, step < 0.05 && step !== 0.02 && step !== 0.01 ? 1 : 0)}</text>`;
+  groups.forEach((g, i) => {
+    const v = vals[i], cx = L + band * i + band / 2, x = cx - bw / 2, yt = y(v), h = T + ph - yt, r = Math.min(4, h);
+    const path = h > 0 ? `M${x},${T + ph} V${yt + r} Q${x},${yt} ${x + r},${yt} H${x + bw - r} Q${x + bw},${yt} ${x + bw},${yt + r} V${T + ph} Z` : "";
+    s += `<rect class="hit" x="${L + band * i}" y="${T}" width="${band}" height="${ph}" data-i="${i}"/>`;
+    if (path) s += `<path class="bar" d="${path}" pointer-events="none"/>`;
+    s += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#8c8379">${g.label}</text>`;
+  });
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(expected)}" y2="${y(expected)}" stroke="#efe6d8" stroke-width="1.5" opacity=".8"/>`;
+  s += `<text x="${W - R}" y="${y(expected) - 6}" text-anchor="end" font-size="11" fill="#efe6d8">fair: ${pct(expected)}</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" stroke="#3a322b" stroke-width="1"/></svg>`;
+  const tip = $("tip");
+  $("faces").innerHTML = s; $("faces").append(tip);
+  const svg = $("faces").querySelector("svg");
+  svg.addEventListener("mousemove", (e) => {
+    const hit = e.target.closest(".hit");
+    svg.querySelectorAll(".bar").forEach((b) => b.classList.remove("on"));
+    if (!hit) { tip.hidden = true; return; }
+    const i = Number(hit.dataset.i), g = groups[i];
+    svg.querySelectorAll(".bar")[i]?.classList.add("on");
+    tip.innerHTML = `<b>${sides === 100 ? "Faces " : "Face "}${g.label}</b><br>${fmt(g.n)} dice · ${total ? pct(g.n / total, 2) : "–"}`;
+    const r = $("faces").getBoundingClientRect(), b = hit.getBoundingClientRect();
+    tip.style.left = `${b.left - r.left + b.width / 2}px`; tip.style.top = `${y(vals[i]) / H * r.height}px`; tip.hidden = false;
+  });
+  svg.addEventListener("mouseleave", () => { tip.hidden = true; svg.querySelectorAll(".bar").forEach((b) => b.classList.remove("on")); });
+  $("faces-table").innerHTML = `<tr><th>${sides === 100 ? "Faces" : "Face"}</th><th class="num">Dice</th><th class="num">Share</th><th class="num">Fair dice</th></tr>` +
+    groups.map((g) => `<tr><td>${g.label}</td><td class="num">${fmt(g.n)}</td><td class="num">${total ? pct(g.n / total, 2) : "–"}</td><td class="num">${pct(g.share, 2)}</td></tr>`).join("");
+}
+
+function patterns(sides) {
+  const p = data.bySides[sides].patterns;
+  const row = (label, x, key) => {
+    const exp = x.expected[key];
+    return `<tr><td>${label}</td><td class="num">${ratio(exp)}</td><td class="num">${x.rolls ? `${pct(x[key] / x.rolls, 2)}` : "–"}</td><td class="num">${fmt(x[key])} of ${fmt(x.rolls)}</td></tr>`;
+  };
+  $("patterns").innerHTML = `<tr><th>In one roll</th><th class="num">Odds</th><th class="num">Actual</th><th class="num">Count</th></tr>` +
+    row("Attacker's 3 dice all the same", p.attacker3, "allSame") +
+    row("Attacker's 3 dice: at least two the same", p.attacker3, "atLeastTwoSame") +
+    row("Attacker's 2 dice the same", p.attacker2, "allSame") +
+    row("Defender's 2 dice the same", p.defender2, "allSame");
+}
+
+function show() {
+  const sides = Number(document.querySelector('input[name="sides"]:checked').value);
+  const d = data.bySides[sides];
+  $("dice-count").textContent = `${fmt(d.rolls)} attack rolls · ${fmt(d.dice)} dice`;
+  matchups(sides); faces(sides); patterns(sides);
+}
+
+try {
+  const res = await fetch("/api/stats/dice");
+  data = await res.json();
+  tiles();
+  // Start on the dice type that's been rolled most.
+  const most = ["6", "12", "100"].sort((a, b) => data.bySides[b].rolls - data.bySides[a].rolls)[0];
+  if (data.bySides[most].rolls > 0) document.querySelector(`input[name="sides"][value="${most}"]`).checked = true;
+  show();
+  $("dice-pick").addEventListener("change", show);
+} catch (err) {
+  $("msg").textContent = "Couldn't load the stats. Try again in a minute."; $("msg").className = "msg error";
+}
+</script>
+</body>
+</html>

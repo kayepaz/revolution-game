@@ -314,6 +314,8 @@ Players can see how many cards each opponent holds, but **not the card types or 
   - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
   - Each email links to the game. Banned players get no alerts.
 - **Live updates:** the game page refreshes the board every few seconds, so other players' moves show up without reloading.
+- **Whose turn:** the games menu shows "Your turn" and a **Play turn** button on games waiting for you (others show whose turn it is and a **View** button). Games waiting on you are listed first. The game page shows the same at the top.
+- **Dice stats** (public page, `/stats.html`): every die rolled in every game is added to site-wide totals, by dice type. The page shows the exact per-roll odds of each matchup (attacker 1–3 dice vs defender 1–2, for 1D6, 1D12 and 1D100) next to the actual results, how often each face comes up, and how often dice in one roll match. Rolls are added once each attack phase ends; rolls from games played before the stats existed are counted once, the first time each game is opened.
   - **Email:** each of the three types can be turned on or off on the preferences page. All on by default.
   - **ntfy:** if the player has set an ntfy topic (on ntfy.sh), all three types are also pushed there. An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so the preferences page offers a random one and a "send a test" button (at most one test per 30 seconds).
 - **Preferences page:** name (read-only), change email (§2.3), email alert settings, ntfy topic.
