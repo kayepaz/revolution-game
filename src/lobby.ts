@@ -19,7 +19,7 @@ const MAX_OPEN_LOBBIES_PER_CREATOR = 10;
 const nowIso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
 const lobbyCutoff = () => nowIso(-LOBBY_LIFETIME_MS);
 
-interface GameRow {
+export interface GameRow {
   id: string;
   name: string;
   creator_id: number;
@@ -36,7 +36,7 @@ interface GameRow {
   waiting_json: string | null;
 }
 
-interface SeatRow {
+export interface SeatRow {
   game_id: string;
   player_id: number;
   slot: number;
@@ -105,7 +105,7 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player) {
   };
 }
 
-async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, SeatRow[]>> {
+export async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, SeatRow[]>> {
   const out = new Map<string, SeatRow[]>(gameIds.map((id) => [id, []]));
   if (gameIds.length === 0) return out;
   const { results } = await env.DB.prepare(
@@ -118,7 +118,7 @@ async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, S
   return out;
 }
 
-async function loadGame(env: LobbyEnv, id: string): Promise<GameRow> {
+export async function loadGame(env: LobbyEnv, id: string): Promise<GameRow> {
   const g = await env.DB.prepare("SELECT * FROM games WHERE id = ?").bind(id).first<GameRow>();
   // Expired lobbies count as gone (§4.7), even before the daily clean-up deletes them.
   if (!g || g.status === "cancelled" || (g.status === "lobby" && !g.started_at && g.created_at <= lobbyCutoff())) {

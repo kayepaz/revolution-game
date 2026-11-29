@@ -312,18 +312,41 @@ Players can see how many cards each opponent holds, but **not the card types or 
 
 ## 13. Communication, log, alerts and stats
 
-- **In-game chat**, per game *(not built yet)*. Anyone who can open the game page can read and post: players and spectators (so in "no spectators until finished" games, only players while it's on). Anonymous games show "Player N" names. Admins can delete messages.
+- **Messages and chat** — one message system, split into **channels** (§13.1).
 - **Game log**, per game: dice results, conquests, eliminations, card cashes, reinforcements, fortifications, skips and resignations.
 - **Alerts** are sent when it's your turn (or a new round starts in non-sequential, or it's your pick in a draft), when a game you joined starts, and when a game you're in ends.
   - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
   - Each email links to the game. Banned players get no alerts.
-- **Live updates:** the game page refreshes the board every few seconds, so other players' moves show up without reloading.
+- **Live updates:** the game page keeps a WebSocket open, so other players' moves and chat messages show up straight away. If the connection drops it reconnects by itself, and the board is also checked now and then as a safety net (every few seconds while there's no connection).
 - **Whose turn:** the games menu shows "Your turn" and a **Play turn** button on games waiting for you (others show whose turn it is and a **View** button). Games waiting on you are listed first. The game page shows the same at the top.
 - **Dice stats** (public page, `/stats.html`): every die rolled in every game is added to site-wide totals, by dice type. The page shows the exact per-roll odds of each matchup (attacker 1–3 dice vs defender 1–2, for 1D6, 1D12 and 1D100) next to the actual results, how often each face comes up, and how often dice in one roll match. Rolls are added once each attack phase ends; rolls from games played before the stats existed are counted once, the first time each game is opened.
   - **Email:** each of the three types can be turned on or off on the preferences page. All on by default.
   - **ntfy:** if the player has set an ntfy topic (on ntfy.sh), all three types are also pushed there. An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so the preferences page offers a random one and a "send a test" button (at most one test per 30 seconds).
-- **Preferences page:** name (read-only), change email (§2.3), email alert settings, ntfy topic.
+- **Preferences page:** name (read-only), change email (§2.3), email alert settings, direct message alerts, blocked players, ntfy topic.
 - **Player stats:** games played, wins, losses, plus a leaderboard *(leaderboard not built yet)*. The leaderboard ranks players by an **Elo-style rating**, so beating stronger players counts for more; how it works for games of 3–10 players is still to be designed.
+
+### 13.1 Messages and chat
+
+One message system for the whole site. Every message belongs to a **channel**:
+
+| Channel | Who's in it | What's in it |
+|---|---|---|
+| **Game** (one per game) | Everyone seated in the game, plus anyone who has posted in it | Chat about the game. Anyone who can open the game page can read and post: players and spectators, and anyone looking at an open lobby. In "no spectators until finished" games, only players while it's on. |
+| **System** (one per player) | Just that player | Notices: your turn, your draft pick, game started, game over, a new round started, and **admin announcements** (sent to every player). Read-only. |
+| **Direct** (one per pair of players) | The two players | Made the first time either one messages the other. Anyone can message anyone. |
+
+- **Messages drawer**, on every logged-in page: a **Messages** button in the top bar with an unread count opens it.
+  - It shows **all messages from all your channels in one list**, oldest at the top, each with its **channel and time** in front of it. Clicking a message's channel shows only that chat.
+  - A **filter** drop-down lists all your channels (with unread counts) to focus on one. To reply, pick a chat in the filter; the System channel can't be replied to.
+  - **New chat** finds a player by name and opens your direct chat with them. Clicking someone's name on a message does the same.
+  - Opening a chat marks it read. Alert emails link straight to the chat (`/menu.html?chat=<id>`).
+- **Game chat beside the board:** the game page shows that game's chat next to the board (in a lobby, beside the settings). Game events are **not** posted in chat; they stay in the game log.
+- **Anonymous games (§4.3):** players show as "Player N" in the game chat until the game ends. A direct chat started from an anonymous game (by clicking "Player 3") is a **separate** chat, shown as "Player 3 (Game name)" on both sides and in its alerts, so it never reveals who they are. When the game ends it shows the real name: "Mark (Game name)".
+- **Editing and deleting:** you can edit your own messages (they show "(edited)") and delete them ("Message deleted."). Admins can delete any message ("Message removed by an admin."). A deleted message's text is gone for good.
+- **Blocking:** from a direct chat, **Block** the other player. They can't send you direct messages, and you don't see their messages anywhere, including game chats. You can't message someone you've blocked until you unblock them. The preferences page lists who you've blocked (anonymous players by the "Player N (Game)" name you knew them by), with an Unblock button.
+- **Direct message alerts:** a new direct message sends an email (and an ntfy push, if you have a topic). There's **at most one alert per chat until you've read it**. On by default; can be turned off on the preferences page. Game chat and System messages don't send alerts (System notices have their own email alerts, above).
+- **Limits:** messages are 1–1000 characters; at most 20 messages a minute per player.
+- **Admin announcement:** on the admin page. Goes to every player's System channel, shown as "Announcement: …".
 
 ---
 
@@ -363,6 +386,7 @@ Card names, pictures and default card values are in `src/maps.ts`. The pictures 
 - Recommended stack:
   - **TypeScript** on **Cloudflare Workers**.
   - **D1** (SQLite) for accounts, lobbies, stats and finished games.
-  - **Durable Objects** with SQLite storage, one per active game. These hold the authoritative game state, the non-sequential turn lock, and timers via alarms (skip, turn, idle and draft timers). They also serve WebSocket connections for live chat and board updates.
+  - **Durable Objects** with SQLite storage, one per active game. These hold the authoritative game state, the non-sequential turn lock, and timers via alarms (skip, turn, idle and draft timers). They also hold the game page's WebSocket connections, for live board updates and that game's chat.
+  - A **ChatHub** Durable Object per player holds the WebSockets of that player's open tabs, so their messages arrive instantly on every page. Messages themselves are stored in D1.
 - All game rules are enforced **server-side**. The client only sends intents, for example "attack X from Y with 3".
 - All randomness (dice, shuffles, random picks) happens **on the server** using a cryptographically secure RNG.

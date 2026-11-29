@@ -11,6 +11,16 @@ let sel = { src: null, dst: null };
 let amount = 1, picked = new Set(), busy = false, phaseKey = "", zoom = null;
 
 const POLL_MS = 4000;
+// While the game page socket is open, board changes arrive instantly (chat.js), and
+// polling only runs now and then as a safety net.
+const LIVE_POLL_MS = 60000;
+let live = false, lastPoll = 0;
+
+/** The game page socket is open (or closed again). */
+export function setLive(on) { live = on; }
+
+/** The server says the board changed. */
+export function boardChanged(seq) { if (board && seq !== board.seq) poll(true); }
 
 export async function startPlay(id, g) {
   gameId = id; game = g;
@@ -38,8 +48,9 @@ export async function startPlay(id, g) {
 
 // ---------------------------------------------------------------- server
 
-async function poll() {
-  if (document.hidden || busy) return;
+async function poll(now = false) {
+  if (busy || (!now && (document.hidden || (live && Date.now() - lastPoll < LIVE_POLL_MS)))) return;
+  lastPoll = Date.now();
   try {
     const r = await api(`/api/games/${gameId}/board?since=${board.seq}`);
     if (r.unchanged) return;

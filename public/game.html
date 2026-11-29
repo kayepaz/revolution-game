@@ -18,7 +18,7 @@
       #started > div { display:contents; }
       #started > div > * { width:100%; }
       #notice { order:0; } #board { order:1; margin-bottom:1.2rem; } #turn-panel { order:2; } #hand-panel { order:3; }
-      #players-panel { order:4; } #log-panel { order:5; margin-top:0 !important; } #settings-panel { order:6; }
+      #players-panel { order:4; } #chat-panel { order:5; } #log-panel { order:6; margin-top:0 !important; } #settings-panel { order:7; }
     }
     .seats { list-style:none; padding:0; margin:0; }
     .seats li { display:flex; align-items:center; gap:.7rem; padding:.55rem 0; border-bottom:1px solid var(--line); }
@@ -110,7 +110,9 @@
         <div class="row" id="lobby-actions"></div>
         <p class="muted small" id="lobby-note"></p>
       </div>
-      <section class="panel"><h2>Settings</h2><div id="lobby-settings"></div></section>
+      <div id="lobby-side">
+        <section class="panel"><h2>Settings</h2><div id="lobby-settings"></div></section>
+      </div>
     </div>
 
     <!-- Started -->
@@ -141,6 +143,7 @@
           <p class="muted small" id="turn-info" style="margin-top:-.2rem"></p>
           <ul class="players" id="players"></ul>
         </section>
+        <section class="panel" id="chat-panel"></section>
         <section class="panel" id="settings-panel">
           <details><summary>Game settings</summary><div style="margin-top:.8rem" id="game-settings"></div></details>
           <div class="row" style="margin-top:1rem" id="resign-row" hidden><button class="btn danger" id="resign">Resign from this game</button></div>
@@ -152,10 +155,25 @@
 
 <script type="module">
 import { $, api, esc, initPage, say, settingsList } from "/js/common.js";
-import { startPlay } from "/js/play.js";
+import { boardChanged, setLive, startPlay } from "/js/play.js";
+import { mountGameChat } from "/js/chat.js";
 
 const id = new URLSearchParams(location.search).get("id");
-let timer = null, playing = false;
+let timer = null, playing = false, chatting = false;
+
+// The game chat (RULES.md §13.1). It sits in the lobby's side column until the game starts.
+function placeChat(lobby) {
+  const panel = $("chat-panel");
+  if (lobby) $("lobby-side").append(panel);
+  else $("players-panel").after(panel);
+  if (!chatting) {
+    chatting = true;
+    mountGameChat(panel, id, {
+      onBoard: (seq) => (playing ? boardChanged(seq) : load().catch(() => {})),
+      onLive: (on) => setLive(on),
+    });
+  }
+}
 
 function badge(g) {
   if (g.status === "lobby" || g.status === "starting") return `<span class="badge lobby">Waiting for players</span>`;
@@ -194,6 +212,7 @@ async function load() {
   $("page").hidden = false;
   if (g.status === "lobby" || g.status === "starting") {
     renderLobby(g);
+    placeChat(true);
     clearTimeout(timer);
     timer = setTimeout(() => load().catch(() => {}), 10000); // pick up new joins and the start
     return;
@@ -202,11 +221,13 @@ async function load() {
   $("lobby").hidden = true; $("started").hidden = false;
   $("game-settings").innerHTML = settingsList(g.config, g.map.name);
   if (!g.you.canView) {
+    $("chat-panel").hidden = true;
     $("notice").hidden = false;
     $("notice").textContent = "This game doesn't allow spectators until it's finished.";
     $("board").hidden = true;
     return;
   }
+  placeChat(false);
   if (!playing) { playing = true; await startPlay(id, g); }
 }
 

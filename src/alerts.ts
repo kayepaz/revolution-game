@@ -20,7 +20,7 @@ interface Recipient {
   banned_at: string | null;
 }
 
-const PREF: Record<Alert["kind"], keyof Recipient> = {
+const PREF: Record<Exclude<Alert["kind"], "round">, keyof Recipient> = {
   turn: "alert_email_turn",
   gameStart: "alert_email_game_start",
   gameEnd: "alert_email_game_end",
@@ -29,9 +29,11 @@ const PREF: Record<Alert["kind"], keyof Recipient> = {
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Sends one message per player, merging alerts that arrive together (e.g. game start + first turn). */
-export async function sendAlerts(env: AlertEnv, gameId: string, alerts: Alert[]) {
+export async function sendAlerts(env: AlertEnv, gameId: string, all: Alert[]) {
+  // New-round notices only go to the in-game system messages (chat.ts).
+  const alerts = all.filter((a): a is Alert & { kind: keyof typeof PREF } => a.kind !== "round");
   if (alerts.length === 0) return;
-  const byPlayer = new Map<number, Alert[]>();
+  const byPlayer = new Map<number, typeof alerts>();
   for (const a of alerts) for (const id of a.players) byPlayer.set(id, [...(byPlayer.get(id) ?? []), a]);
 
   const { results } = await env.DB.prepare(

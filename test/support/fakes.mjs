@@ -32,7 +32,7 @@ export function fakeD1() {
 }
 
 /** Durable Object storage (SQL + alarms) for one object. */
-function fakeState(name, alarms, pending) {
+function fakeState(name, alarms, pending, live = new Map()) {
   const db = new DatabaseSync(":memory:");
   return {
     storage: {
@@ -48,6 +48,10 @@ function fakeState(name, alarms, pending) {
       deleteAlarm: async () => { alarms.delete(name); },
     },
     blockConcurrencyWhile: (f) => f(),
+    // No real sockets in tests: game page pushes are recorded instead (see fakeWorld's live).
+    getWebSockets: () => live.get(name) ?? [],
+    acceptWebSocket: () => {},
+    setWebSocketAutoResponse: () => {},
     waitUntil: (p) => pending.push(p),
   };
 }
@@ -61,15 +65,34 @@ export async function fakeWorld({ betaPassword = "beta" } = {}) {
   const { GameRoom } = await build("game-room.js");
   const { DB, sql } = fakeD1();
   const emails = [], pushes = [], alarms = new Map(), pending = [], rooms = new Map();
+  // live.get(gameId): fake sockets on a game page; hubPushes: what each player's open tabs were sent.
+  const live = new Map(), hubPushes = [];
   const env = { DB, EMAIL: { send: async (m) => { emails.push(m); return { messageId: "x" }; } }, BETA_PASSWORD: betaPassword };
   env.GAME = {
     idFromName: (n) => n,
     get: (n) => ({
       fetch: (u, init) => {
-        if (!rooms.has(n)) rooms.set(n, new GameRoom(fakeState(n, alarms, pending), env));
+        if (!rooms.has(n)) rooms.set(n, new GameRoom(fakeState(n, alarms, pending, live), env));
         return rooms.get(n).fetch(new Request(u, init));
       },
     }),
+  };
+  env.HUB = {
+    idFromName: (n) => n,
+    get: (n) => ({
+      fetch: async (u, init) => {
+        if (!init?.body) return Response.json({ error: "no sockets in tests" }, { status: 501 });
+        hubPushes.push({ player: Number(n.slice(1)), ...JSON.parse(init.body) });
+        return Response.json({ sockets: 1 });
+      },
+    }),
+  };
+  /** A fake socket on a game page, as `player` (0 = logged out). Returns the messages it was sent. */
+  const watch = (gameId, player) => {
+    const got = [];
+    const ws = { send: (m) => got.push(JSON.parse(m)), deserializeAttachment: () => ({ player }) };
+    live.set(gameId, [...(live.get(gameId) ?? []), ws]);
+    return got;
   };
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (u, o) => { pushes.push({ url: String(u), body: o?.body, headers: o?.headers }); return new Response("{}"); };
@@ -110,7 +133,7 @@ export async function fakeWorld({ betaPassword = "beta" } = {}) {
   }
   const restore = () => { Date.now = realNow; globalThis.fetch = realFetch; };
   return {
-    worker, env, sql, emails, pushes, alarms, rooms, player, call, settle, fireAlarm, restore,
+    worker, env, sql, emails, pushes, alarms, rooms, hubPushes, watch, player, call, settle, fireAlarm, restore,
     get now() { return clock; }, set now(v) { clock = v; },
   };
 }

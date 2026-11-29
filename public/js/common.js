@@ -30,6 +30,8 @@ export async function initPage(current) {
       ${player.isAdmin ? '<a href="/admin.html">Admin</a>' : ""}
       <button type="button" id="logout">Log out</button>`;
     $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
+    // The Messages drawer, on every logged-in page (RULES.md §13.1).
+    import("/js/chat.js").then((m) => m.startChat(player)).catch((e) => console.error("chat", e));
   }
   return player;
 }
