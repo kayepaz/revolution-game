@@ -108,6 +108,8 @@ Cloudflare **Workers Builds** is connected to this repo:
   or can be added by hand: Workers & Pages → `revolution-game` → Domains → + Add Domain →
   `preview.revolutiongame.com`, Enable for **Preview**. Cloudflare creates the `*.preview` DNS record and
   certificate itself; the certificate can take a while after the first Preview.
+- Every page on a Preview shows a blue "Preview, test accounts only" strip at the top (`public/js/preview-banner.js`),
+  since live accounts don't exist in the preview database.
 - Preview links work for anyone who has them. Previews have their own database and login cookies,
   so they can't see or affect real accounts.
 - `revolutiongame.com` and `www.revolutiongame.com` are listed as Custom Domains in `routes` in `wrangler.jsonc`.
