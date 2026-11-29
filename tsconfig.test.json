@@ -1,0 +1,10 @@
+{
+  // Compiles src/ to plain JavaScript for the tests in test/ (npm test).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "build/test-dist",
+    "rootDir": "."
+  },
+  "include": ["src"]
+}

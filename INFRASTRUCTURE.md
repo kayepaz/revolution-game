@@ -84,6 +84,13 @@ Cloudflare **Workers Builds** is connected to this repo:
 
 Check after a deploy: https://revolutiongame.com/api/health should return `"status": "ok"`.
 
+## Tests
+
+`npm test` runs the whole suite (about 30 seconds; see `test/README.md`). GitHub Actions runs the
+type check and the tests on every pull request and on `main` (`.github/workflows/test.yml`).
+To stop merges when they fail: GitHub → Settings → Branches → add a rule for `main` →
+"Require status checks to pass" → pick **test**.
+
 ## Database migrations
 
 Migrations live in `migrations/` as numbered `.sql` files. Wrangler records each applied migration in a `d1_migrations` table.
