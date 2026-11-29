@@ -9,7 +9,7 @@ import type { Env } from "./index";
 import { sendAlerts } from "./alerts";
 import { blankTurn } from "./engine/setup";
 import type { GameState } from "./engine/state";
-import { applyAction, beginGame, newCtx, nextDeadline, processTimeouts, RuleError, waitingOn, type Action, type Ctx, type LogEntry } from "./engine/turns";
+import { applyAction, beginGame, goPassive, newCtx, nextDeadline, processTimeouts, RuleError, waitingOn, type Action, type Ctx, type LogEntry } from "./engine/turns";
 import { viewFor, visibleCountries } from "./engine/view";
 
 const LOG_IN_VIEW = 60;
@@ -153,7 +153,7 @@ export class GameRoom extends DurableObject<Env> {
     const result = (id: number) => {
       if (s.winner === id) return "won";
       const p = s.players.find((x) => x.id === id)!;
-      if (p.status === "passive") return p.passiveReason === "resigned" ? "resigned" : "removed";
+      if (p.status === "passive") return p.passiveReason === "resigned" ? "resigned" : "removed"; // banned counts as removed
       return "lost";
     };
     await db.batch([
@@ -249,6 +249,16 @@ export class GameRoom extends DurableObject<Env> {
       }
       await this.commit(state, ctx, wasFinished);
       return Response.json({ ok: true, view: this.view(state, player) });
+    }
+
+    // POST /ban {player} — an admin banned this player: they go passive at once (RULES.md §2.4).
+    if (url.pathname === "/ban" && request.method === "POST") {
+      const { player } = (await request.json()) as { player: number };
+      const wasFinished = state.stage === "finished";
+      const ctx = newCtx();
+      if (!goPassive(state, player, "banned", ctx)) return Response.json({ ok: true, changed: false });
+      await this.commit(state, ctx, wasFinished);
+      return Response.json({ ok: true, changed: true });
     }
 
     return Response.json({ error: "not found" }, { status: 404 });

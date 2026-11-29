@@ -2,7 +2,7 @@
 // Static pages in ./public are served directly; this code only handles /api/*.
 
 import { handleAuth, json, type AuthEnv } from "./auth";
-import { deleteExpiredLobbies, handleLobby } from "./lobby";
+import { deleteExpiredLobbies, handleLobby, removeBannedPlayer } from "./lobby";
 import { diceStats } from "./stats";
 
 export { GameRoom } from "./game-room";
@@ -46,7 +46,7 @@ export default {
     if (url.pathname === "/api/stats/dice" && request.method === "GET") return diceStats(env);
 
     // Accounts: /api/auth/*, /api/me, /api/admin/* (RULES.md §2).
-    const authResponse = await handleAuth(request, env);
+    const authResponse = await handleAuth(request, { ...env, onBanned: (id) => removeBannedPlayer(env, id) });
     if (authResponse) return authResponse;
 
     // Maps and games: /api/maps*, /api/games* (RULES.md §3, §4). Game state in

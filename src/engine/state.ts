@@ -13,7 +13,7 @@ export interface StatePlayer {
   name: string;
   status: PlayerStatus;
   /** Why a player became passive (§11.3). */
-  passiveReason?: "resigned" | "removed";
+  passiveReason?: "resigned" | "removed" | "banned";
   consecutiveSkips: number;
   /** Indexes into GameState.deck. */
   hand: number[];

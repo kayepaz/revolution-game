@@ -7,6 +7,8 @@ export interface AuthEnv extends EmailEnv {
   DB: D1Database;
   /** Beta gate (RULES.md §2.2). Secret; when unset, sign-up is closed. */
   BETA_PASSWORD?: string;
+  /** Set by the Worker: takes a newly banned player out of their games and lobbies (§2.4). */
+  onBanned?: (playerId: number) => Promise<void>;
 }
 
 // ---------------------------------------------------------------- settings
@@ -504,7 +506,10 @@ async function adminBan(request: Request, env: AuthEnv, id: number, ban: boolean
     .bind(ban ? nowIso() : null, reason, id)
     .run();
   if (res.meta.changes !== 1) throw new HttpError(404, "No such player.");
-  if (ban) await env.DB.prepare("DELETE FROM sessions WHERE player_id = ?").bind(id).run();
+  if (ban) {
+    await env.DB.prepare("DELETE FROM sessions WHERE player_id = ?").bind(id).run();
+    await env.onBanned?.(id);
+  }
   return json({ ok: true, id, banned: ban });
 }
 
