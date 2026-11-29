@@ -121,9 +121,10 @@ for new versions of the npm packages (minor and patch updates grouped into one) 
 in `.github/workflows/`. They run the tests and get a Preview like any other pull request. Merge them when the
 checks pass. A major version (for example Wrangler 5) comes as its own pull request and may need code changes.
 
-There's no `package-lock.json` yet, so Dependabot alerts only cover the packages listed in `package.json`,
-not the packages they pull in. Adding a lock file (run `npm install` once and commit `package-lock.json`)
-fixes that and makes every deploy install exactly the same versions.
+`package-lock.json` records the exact version of every package, including the ones our packages pull in.
+Deploys, Previews and the tests all install exactly those versions, and Dependabot alerts cover all of them.
+Dependabot's pull requests update the lock file for us. If you change `package.json` by hand, run `npm install`
+and commit the updated `package-lock.json` with it.
 
 ## Admins
 
@@ -138,7 +139,7 @@ UPDATE players SET is_admin = 1 WHERE name = 'Kaye';
 
 Cloudflare **Workers Builds** is connected to this repo:
 
-- Every push to `main` runs `npm install` and `npx wrangler deploy`.
+- Every push to `main` runs `npm install` (which installs the versions in `package-lock.json`) and `npx wrangler deploy`.
 - Pushes to other branches run `npx wrangler preview`, which creates a Preview deployment and doesn't touch the live site.
   Previews use the `previews` block in `wrangler.jsonc`: their own database (`revolution-game-preview`),
   their own GameRoom storage per Preview, and the same email sending.
