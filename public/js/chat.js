@@ -117,7 +117,7 @@ async function refreshChannels() {
   changed();
 }
 
-async function openDirect(target) {
+export async function openDirect(target) {
   const r = await api("/api/chat/direct", target);
   addChannels([r.channel]); mine.add(r.channel.id);
   drawer.open(r.channel.id);

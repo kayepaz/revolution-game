@@ -12,6 +12,7 @@
 
 import { currentPlayer, HttpError, json, readBody, str, type AuthEnv, type Player } from "./auth";
 import { isLimitError, limitResponse } from "./limits";
+import { activeSince, touch } from "./activity";
 import { SITE_URL } from "./alerts";
 import type { GameConfig } from "./config";
 import { sendEmail } from "./email";
@@ -368,6 +369,7 @@ export function checkBody(raw: unknown): string {
 /** POST /api/chat/messages {channel | game, body} */
 async function postMessage(env: ChatEnv, me: Player, request: Request) {
   const input = await readBody(request);
+  await touch(env, me.id); // sending a message is a real action (§2.5)
   const body = checkBody(input.body);
   const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE author_id = ? AND created_at > ?")
     .bind(me.id, new Date(Date.now() - 60_000).toISOString()).first<{ n: number }>();
@@ -412,12 +414,17 @@ async function checkCanMessage(env: ChatEnv, me: Player, channelId: number) {
 /** §13.1: one email/ntfy alert per direct chat until the recipient reads it. */
 async function alertDirect(env: ChatEnv, me: Player, channelId: number, body: string) {
   const r = await env.DB.prepare(
-    `SELECT p.id, p.email, p.ntfy_topic, p.alert_dm, p.banned_at FROM chat_members cm
+    `SELECT p.id, p.email, p.ntfy_topic, p.alert_dm, p.banned_at, p.alert_quiet_when_active, p.last_active_at FROM chat_members cm
      JOIN chat_channels c ON c.id = cm.channel_id AND c.kind = 'direct'
      JOIN players p ON p.id = cm.player_id
      WHERE cm.channel_id = ? AND cm.player_id != ? AND cm.alerted = 0`,
-  ).bind(channelId, me.id).first<{ id: number; email: string; ntfy_topic: string | null; alert_dm: number; banned_at: string | null }>();
+  ).bind(channelId, me.id).first<{
+    id: number; email: string; ntfy_topic: string | null; alert_dm: number; banned_at: string | null;
+    alert_quiet_when_active: number; last_active_at: string | null;
+  }>();
   if (!r || r.alert_dm !== 1 || r.banned_at) return;
+  // "Quiet while active": they're on the site, so the message reaches them there (§13).
+  if (r.alert_quiet_when_active === 1 && r.last_active_at && r.last_active_at > (await activeSince(env))) return;
   const claimed = await env.DB.prepare("UPDATE chat_members SET alerted = 1 WHERE channel_id = ? AND player_id = ? AND alerted = 0").bind(channelId, r.id).run();
   if (claimed.meta.changes !== 1) return;
   const [c] = await channelRows(env, r.id, [channelId]);

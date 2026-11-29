@@ -84,6 +84,15 @@
     </form>
     <p class="msg" id="announce-msg" role="status"></p>
 
+    <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Active players</h2>
+    <form class="search" id="settings">
+      <label for="active-minutes" style="align-self:center;white-space:nowrap">A player is active for</label>
+      <input id="active-minutes" type="number" min="1" max="1440" step="1" style="max-width:6rem">
+      <span style="align-self:center">minutes after they last did something.</span>
+      <button class="primary">Save</button>
+    </form>
+    <p class="msg" id="settings-msg" role="status"></p>
+
     <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Players</h2>
     <form class="search" id="search">
       <input id="q" type="search" placeholder="Search by name or email (empty shows everyone)" autocomplete="off">
@@ -212,6 +221,19 @@ $("usage-refresh").onclick = () => loadUsage(true);
 
 $("search").onsubmit = (e) => { e.preventDefault(); say(""); load().catch((err) => say(err.message, "error")); };
 
+$("settings").onsubmit = async (e) => {
+  e.preventDefault();
+  const out = $("settings-msg");
+  e.submitter.disabled = true;
+  try {
+    const r = await api("/api/admin/settings", { activeMinutes: Number($("active-minutes").value) });
+    $("active-minutes").value = r.activeMinutes;
+    out.textContent = `Saved: active for ${r.activeMinutes} minutes.`; out.className = "msg ok";
+  } catch (err) { out.textContent = err.message; out.className = "msg error"; }
+  e.submitter.disabled = false;
+};
+async function loadSettings() { $("active-minutes").value = (await api("/api/admin/settings")).activeMinutes; }
+
 $("announce").onsubmit = async (e) => {
   e.preventDefault();
   const body = $("announce-text").value.trim(), out = $("announce-msg");
@@ -228,7 +250,7 @@ api("/api/me").then((r) => {
   me = r.player;
   import("/js/common.js").then((m) => m.renderNav(me, "admin"));
   if (!me.isAdmin) { $("denied").textContent = "Admins only."; $("denied").hidden = false; return; }
-  $("page").hidden = false; loadUsage(); return load();
+  $("page").hidden = false; loadUsage(); loadSettings().catch(() => {}); return load();
 }).catch((err) => {
   if (err.status === 401) location.href = "/login.html";
   else { $("page").hidden = false; say(err.message, "error"); }

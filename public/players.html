@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Players — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/preview-banner.js" defer></script>
+  <style>
+    main { max-width:56rem; }
+    table { width:100%; border-collapse:collapse; font-size:.95rem; }
+    th, td { padding:.65rem .6rem; border-bottom:1px solid var(--line); text-align:left; }
+    th { font:600 .75rem system-ui, sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); white-space:nowrap; }
+    th button { all:unset; cursor:pointer; }
+    th button:hover, th button[aria-sort] { color:var(--fg); }
+    th button[aria-sort="ascending"]::after { content:" ▲"; } th button[aria-sort="descending"]::after { content:" ▼"; }
+    td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+    .who { display:flex; align-items:center; gap:.5rem; }
+    .who .link { background:none; border:0; padding:0; color:var(--fg); font:inherit; cursor:pointer; text-align:left; }
+    .who .link:hover { text-decoration:underline; text-decoration-color:var(--accent); }
+    .you { color:var(--muted); font-size:.8rem; }
+    .seen { color:var(--muted); font-size:.88rem; white-space:nowrap; }
+    @media (max-width:640px) { .hide-sm { display:none; } th, td { padding:.55rem .35rem; } }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <h1>Players</h1>
+  <p class="muted small" id="intro" style="margin-top:-.4rem"></p>
+  <p class="msg" id="msg" role="status"></p>
+  <section class="panel" style="padding:.4rem .9rem">
+    <table>
+      <thead><tr>
+        <th><button data-sort="name">Player</button></th>
+        <th><button data-sort="seen">Last active</button></th>
+        <th class="num"><button data-sort="played">Played</button></th>
+        <th class="num"><button data-sort="won">Won</button></th>
+        <th class="num hide-sm"><button data-sort="lost">Lost</button></th>
+        <th class="num"><button data-sort="pct">Win %</button></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<script type="module">
+import { $, api, ago, esc, initPage, say } from "/js/common.js";
+
+let players = [], sort = { key: "seen", dir: -1 };
+const pct = (p) => (p.played ? p.won / p.played : -1);
+const sorters = {
+  name: (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  // Active first, then most recently active.
+  seen: (a, b) => (a.active - b.active) || (Date.parse(a.lastActiveAt ?? 0) - Date.parse(b.lastActiveAt ?? 0)),
+  played: (a, b) => a.played - b.played,
+  won: (a, b) => a.won - b.won,
+  lost: (a, b) => a.lost - b.lost,
+  pct: (a, b) => pct(a) - pct(b) || a.played - b.played,
+};
+
+function render() {
+  const list = [...players].sort((a, b) => sort.dir * sorters[sort.key](a, b) || sorters.name(a, b));
+  $("rows").innerHTML = list.map((p) => `<tr>
+    <td><span class="who">
+      ${p.me ? `<span>${esc(p.name)}</span> <span class="you">(you)</span>` : `<button class="link" data-dm="${p.id}" title="Message ${esc(p.name)}">${esc(p.name)}</button>`}
+    </span></td>
+    <td>${p.active ? `<span class="badge active">Active</span>` : `<span class="seen">${p.lastActiveAt ? ago(p.lastActiveAt) : "Not yet"}</span>`}</td>
+    <td class="num">${p.played}</td>
+    <td class="num">${p.won}</td>
+    <td class="num hide-sm">${p.lost}</td>
+    <td class="num">${p.played ? `${Math.round(100 * p.won / p.played)}%` : "–"}</td>
+  </tr>`).join("") || `<tr><td colspan="6" class="muted">No players yet.</td></tr>`;
+  for (const b of document.querySelectorAll("th button")) {
+    if (b.dataset.sort === sort.key) b.setAttribute("aria-sort", sort.dir > 0 ? "ascending" : "descending");
+    else b.removeAttribute("aria-sort");
+  }
+}
+
+async function load() {
+  const r = await api("/api/players");
+  players = r.players;
+  const n = players.filter((p) => p.active).length;
+  $("intro").textContent = `${players.length} player${players.length === 1 ? "" : "s"}, ${n} active now (did something in the last ${r.activeMinutes} minutes). Click a name to send a message.`;
+  render();
+}
+
+document.querySelector("thead").addEventListener("click", (e) => {
+  const key = e.target.closest("[data-sort]")?.dataset.sort;
+  if (!key) return;
+  sort = { key, dir: sort.key === key ? -sort.dir : key === "name" ? 1 : -1 };
+  render();
+});
+$("rows").addEventListener("click", async (e) => {
+  const id = e.target.closest("[data-dm]")?.dataset.dm;
+  if (!id) return;
+  const { openDirect } = await import("/js/chat.js");
+  openDirect({ player: Number(id) }).catch((err) => say("msg", err.message, "error"));
+});
+
+await initPage("players");
+await load().catch((err) => say("msg", err.message, "error"));
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 60_000);
+</script>
+</body>
+</html>

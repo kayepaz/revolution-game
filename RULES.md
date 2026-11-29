@@ -59,6 +59,10 @@ Each player account has:
   - Lobbies they created: cancelled.
   - Unbanning doesn't undo any of this.
 
+### 2.5 Active players and the players page
+- A player is **active** if they did something on the site in the last **15 minutes**: loaded a page, clicked, typed, tapped or scrolled, made a move or sent a message. A tab left open on its own doesn't count (background board checks and the chat connection aren't actions). Admins can change the 15 minutes on the admin page (1–1440). This is separate from the game's 15-minute idle lock (§11.2), which stays 15 minutes.
+- **Players page** (`/players.html`, "Players" in the top bar): every player except banned ones, with a green **Active** badge, or when they were last active; games played, won, lost and win %. Active players are listed first; any column can be sorted. Clicking a name starts a direct chat (§13.1). You always show as active on this page, since opening it is an action.
+
 ---
 
 ## 3. Game configuration
@@ -317,6 +321,11 @@ Players can see how many cards each opponent holds, but **not the card types or 
 - **Alerts** are sent when it's your turn (or a new round starts in non-sequential, or it's your pick in a draft), when a game you joined starts, and when a game you're in ends.
   - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
   - Each email links to the game. Banned players get no alerts.
+  - **Quiet while active** (preference, off by default): no email or ntfy for these alerts or for direct messages while the player is active on the site (§2.5). They still appear in Messages.
+- **In-game inactivity alert** (preference: minutes, 0–60, default 5, 0 = off): when you're about to time out in your turn, you get an email, an ntfy push and a System message, and a browser notification if the game page is open (and notifications are allowed; the preferences page has a button for that). It's sent once per timeout, even while you're active, and covers:
+  - the turn, round or draft-pick timer, for any player the game is waiting on;
+  - in non-sequential games, the 15-minute idle lock for the player holding it (at most 14 minutes before, since every move restarts it).
+- **Countdown:** for the last **5 minutes** before your turn times out (either timer above), the game page shows a bold red countdown in the top bar, and the tab title flashes with the time left.
 - **Live updates:** the game page keeps a WebSocket open, so other players' moves and chat messages show up straight away. If the connection drops it reconnects by itself, and the board is also checked now and then as a safety net (every few seconds while there's no connection).
 - **Whose turn:** the games menu shows "Your turn" and a **Play turn** button on games waiting for you (others show whose turn it is and a **View** button). Games waiting on you are listed first. The game page shows the same at the top.
 - **Dice stats** (public page, `/stats.html`): every die rolled in every game is added to site-wide totals, by dice type. The page shows the exact per-roll odds of each matchup (attacker 1–3 dice vs defender 1–2, for 1D6, 1D12 and 1D100) next to the actual results, how often each face comes up, and how often dice in one roll match. Rolls are added once each attack phase ends; rolls from games played before the stats existed are counted once, the first time each game is opened.

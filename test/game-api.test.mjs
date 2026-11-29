@@ -13,9 +13,10 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   const { sql, emails, pushes, alarms, rooms, settle, call } = w;
   const ok = (c, msg) => assert.ok(c, msg);
   const names = ["Kaye", "Mark", "Ann"];
-  await w.player("Kaye", { ntfy_topic: "kaye-topic", alert_email_game_start: 1 });
-  await w.player("Mark", { alert_email_game_start: 0 });
-  await w.player("Ann");
+  // Inactivity alerts off here, so each alarm is a timer running out (test/activity.test.mjs covers them).
+  await w.player("Kaye", { ntfy_topic: "kaye-topic", alert_email_game_start: 1, inactivity_alert_minutes: 0 });
+  await w.player("Mark", { alert_email_game_start: 0, inactivity_alert_minutes: 0 });
+  await w.player("Ann", { inactivity_alert_minutes: 0 });
   const idOf = (n) => names.indexOf(n) + 1;
   const doAct = (who, g, a) => call(who, "POST", `/api/games/${g}/action`, a);
 

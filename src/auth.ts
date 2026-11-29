@@ -1,6 +1,7 @@
 // Passwordless accounts: sign-up, login by emailed code, sessions, email change,
 // and admin rename/ban. Rules: RULES.md §2.
 
+import { activeMinutes, forgetSettingsCache, touch } from "./activity";
 import { codeEmail, EmailError, sendEmail, type EmailEnv } from "./email";
 import { isLimitError, limitResponse } from "./limits";
 import { usageReport, type UsageEnv } from "./usage";
@@ -126,12 +127,15 @@ export interface Player {
   alert_email_game_start: number;
   alert_email_game_end: number;
   alert_dm: number;
+  alert_quiet_when_active: number;
+  inactivity_alert_minutes: number;
   ntfy_test_at: string | null;
 }
 
 const PLAYER_COLS =
   "p.id, p.name, p.email, p.ntfy_topic, p.is_admin, p.banned_at, p.ban_reason, " +
-  "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.alert_dm, p.ntfy_test_at";
+  "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.alert_dm, " +
+  "p.alert_quiet_when_active, p.inactivity_alert_minutes, p.ntfy_test_at";
 
 export const publicPlayer = (p: Player) => ({
   id: p.id,
@@ -146,6 +150,10 @@ export const publicPlayer = (p: Player) => ({
   },
   /** Email and ntfy alert for a new direct message (§13.1). */
   dmAlerts: p.alert_dm === 1,
+  /** No email/ntfy alerts while active on the site (§13). */
+  quietWhenActive: p.alert_quiet_when_active === 1,
+  /** In-game inactivity alert: minutes before a timeout in your turn, 0 = off (§13). */
+  inactivityAlertMinutes: p.inactivity_alert_minutes,
 });
 
 function getCookie(request: Request, name: string) {
@@ -439,14 +447,29 @@ async function savePreferences(request: Request, env: AuthEnv) {
     updated.alert_email_game_end = flag(a.gameEnd, player.alert_email_game_end);
   }
   if (typeof body.dmAlerts === "boolean") updated.alert_dm = body.dmAlerts ? 1 : 0;
+  if (typeof body.quietWhenActive === "boolean") updated.alert_quiet_when_active = body.quietWhenActive ? 1 : 0;
+  if ("inactivityAlertMinutes" in body) {
+    const m = Number(body.inactivityAlertMinutes);
+    if (!Number.isInteger(m) || m < 0 || m > 60) throw new HttpError(400, "The inactivity alert is 0–60 minutes (0 turns it off).");
+    updated.inactivity_alert_minutes = m;
+  }
 
   await env.DB.prepare(
-    `UPDATE players SET ntfy_topic = ?, alert_email_turn = ?, alert_email_game_start = ?, alert_email_game_end = ?, alert_dm = ?
+    `UPDATE players SET ntfy_topic = ?, alert_email_turn = ?, alert_email_game_start = ?, alert_email_game_end = ?, alert_dm = ?,
+       alert_quiet_when_active = ?, inactivity_alert_minutes = ?
      WHERE id = ?`,
   )
-    .bind(updated.ntfy_topic, updated.alert_email_turn, updated.alert_email_game_start, updated.alert_email_game_end, updated.alert_dm, player.id)
+    .bind(updated.ntfy_topic, updated.alert_email_turn, updated.alert_email_game_start, updated.alert_email_game_end, updated.alert_dm,
+      updated.alert_quiet_when_active, updated.inactivity_alert_minutes, player.id)
     .run();
   return json({ ok: true, player: publicPlayer(updated) });
+}
+
+/** POST /api/me/active — the page saw a real action (load, click, key press). */
+async function markActive(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  await touch(env, player.id);
+  return json({ ok: true });
 }
 
 async function ntfyTest(request: Request, env: AuthEnv) {
@@ -526,6 +549,20 @@ async function adminUsage(request: Request, env: AuthEnv) {
   return json(await usageReport(env, { fresh }));
 }
 
+/** GET/POST /api/admin/settings — site settings (§2.5: the active window). */
+async function adminSettings(request: Request, env: AuthEnv) {
+  await requireAdmin(request, env);
+  if (request.method === "POST") {
+    const body = await readBody(request);
+    const m = Number(body.activeMinutes);
+    if (!Number.isInteger(m) || m < 1 || m > 1440) throw new HttpError(400, "The active window is 1–1440 minutes.");
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('active_minutes', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(String(m)).run();
+    forgetSettingsCache(env);
+  }
+  return json({ activeMinutes: await activeMinutes(env) });
+}
+
 // ---------------------------------------------------------------- router
 
 /** Handles /api/auth/*, /api/me* and /api/admin/*. Returns null for other paths. */
@@ -552,6 +589,8 @@ export async function handleAuth(request: Request, env: AuthEnv): Promise<Respon
     if (method === "POST" && path === "/api/me/email/verify") return await changeEmailVerify(request, env);
     if (method === "POST" && path === "/api/me/preferences") return await savePreferences(request, env);
     if (method === "POST" && path === "/api/me/ntfy/test") return await ntfyTest(request, env);
+    if (method === "POST" && path === "/api/me/active") return await markActive(request, env);
+    if (path === "/api/admin/settings" && (method === "GET" || method === "POST")) return await adminSettings(request, env);
     if (method === "GET" && path === "/api/admin/players") return await adminFind(request, env);
     if (method === "GET" && path === "/api/admin/usage") return await adminUsage(request, env);
 

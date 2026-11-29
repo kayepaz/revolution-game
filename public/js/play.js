@@ -468,7 +468,65 @@ function left(iso) {
   return `${m}m ${Math.floor(ms / 1000) % 60}s`;
 }
 
+// ---------------------------------------------------------------- inactivity countdown (RULES.md §13)
+
+const COUNTDOWN_MS = 5 * 60 * 1000;
+const baseTitle = document.title;
+let alertMinutes = null, notified = new Set(), flashOn = false;
+api("/api/me").then((r) => { alertMinutes = r.player.inactivityAlertMinutes; }).catch(() => {});
+
+/** The timeout that ends my turn soonest: the idle lock (non-sequential) or the turn / pick timer. */
+function myTimeout() {
+  if (!board || board.stage === "finished") return null;
+  const m = me(), tt = t();
+  if (!m || m.status !== "active") return null;
+  const mine = board.stage === "draft" || game.config.turnMode === "sequential"
+    ? tt.player === m.id
+    : !tt.played.includes(m.id) && (tt.player === null || tt.player === m.id);
+  if (!mine) return null;
+  const options = [{ at: Date.parse(tt.deadline), idle: false }];
+  if (tt.lockExpires && tt.player === m.id) options.push({ at: Date.parse(tt.lockExpires), idle: true });
+  return options.sort((a, b) => a.at - b.at)[0];
+}
+
+function countdown() {
+  let el = document.getElementById("turn-countdown");
+  if (!el) {
+    el = document.createElement("span");
+    el.id = "turn-countdown"; el.className = "countdown"; el.hidden = true;
+    el.setAttribute("role", "timer");
+    document.querySelector(".top nav")?.before(el);
+  }
+  const to = myTimeout(), ms = to ? to.at - Date.now() : -1;
+  if (!to || ms <= 0 || ms > Math.max(COUNTDOWN_MS, (alertMinutes ?? 0) * 60_000)) {
+    el.hidden = true; document.title = baseTitle; return;
+  }
+  const clock = `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+  // The browser notification, at the player's chosen number of minutes before.
+  const key = `${to.idle ? "idle" : "turn"}|${to.at}`;
+  if (alertMinutes > 0 && ms <= alertMinutes * 60_000 && !notified.has(key)) {
+    notified.add(key);
+    notify(to.idle ? `You've been idle in your turn in ${game.name}. Make a move within ${Math.ceil(ms / 60000)} min or your turn ends.`
+      : `Your turn in ${game.name} times out in ${Math.ceil(ms / 60000)} min.`);
+  }
+  if (ms > COUNTDOWN_MS) { el.hidden = true; document.title = baseTitle; return; }
+  // Bold red countdown in the top bar for the last 5 minutes, and a flashing tab title.
+  el.hidden = false;
+  el.textContent = `${to.idle ? "Idle timeout" : "Turn ends"} in ${clock}`;
+  flashOn = !flashOn;
+  document.title = flashOn ? `⏰ ${clock} left!` : baseTitle;
+}
+
+function notify(text) {
+  try {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const n = new Notification("Revolution Game", { body: text, icon: "/img/icon.svg", tag: `rg-timeout-${gameId}`, requireInteraction: true });
+    n.onclick = () => { window.focus(); n.close(); };
+  } catch { /* some browsers only allow notifications from a service worker */ }
+}
+
 function tick() {
+  countdown();
   if (!board || board.stage === "finished") { $("timer").textContent = ""; return; }
   const tt = t(), parts = [];
   if (board.stage === "draft") parts.push(`Pick timer: ${left(tt.deadline)}`);
