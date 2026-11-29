@@ -3,7 +3,15 @@
 import type { GameConfig } from "../config";
 import { MAPS, mapById, type MapRules } from "../maps";
 import { pick, shuffle } from "../rng";
-import type { Card, CountryState, DiceSides, GameState, StatePlayer } from "./state";
+import type { Card, CountryState, DiceSides, GameState, StatePlayer, TurnState } from "./state";
+
+export function blankTurn(startedAt: string, deadline: string, round = 1): TurnState {
+  return {
+    round, player: null, phase: null, played: [], startedAt, deadline, lockExpires: null, acted: false,
+    cardArmies: 0, pool: 0, placePool: 0, attacksUsed: 0, fortificationsUsed: 0,
+    currentAttack: null, pendingMove: null, conquered: false, lastRoll: null,
+  };
+}
 
 export interface LobbyPlayer {
   id: number;
@@ -40,7 +48,7 @@ export function timerDays(config: GameConfig) {
   return config.turnMode === "sequential" ? config.skipTimerDays : config.turnTimerDays;
 }
 
-export function createInitialState(gameId: string, config: GameConfig, lobby: LobbyPlayer[], now = new Date()): GameState {
+export function createInitialState(gameId: string, config: GameConfig, lobby: LobbyPlayer[], now = new Date(), gameName?: string): GameState {
   if (lobby.length < 2) throw new Error("A game needs at least 2 players.");
   const map = resolveMap(config, lobby.length);
   const diceSides = resolveDice(config);
@@ -79,7 +87,6 @@ export function createInitialState(gameId: string, config: GameConfig, lobby: Lo
 
   const startedAt = now.toISOString();
   const deadline = new Date(now.getTime() + timerDays(config) * DAY_MS).toISOString();
-  const sequential = config.turnMode === "sequential";
 
   return {
     version: 1,
@@ -97,16 +104,11 @@ export function createInitialState(gameId: string, config: GameConfig, lobby: Lo
     setsCashed: 0,
     stage: draft ? "draft" : "playing",
     draft: draft ? { order: snakeOrder(turnOrder, map.countryIds.length), next: 0 } : null,
-    turn: {
-      round: 1,
-      // §4.1.6: the first player in turn order begins (sequential). Non-sequential: nobody holds the lock yet.
-      player: draft ? null : sequential ? turnOrder[0] : null,
-      phase: draft ? null : sequential ? "cards" : null,
-      played: [],
-      startedAt,
-      deadline,
-    },
+    // The first turn (or draft pick) is set up by beginGame() in turns.ts.
+    turn: blankTurn(startedAt, deadline),
     winner: null,
     startedAt,
+    gameName,
+    seq: 0,
   };
 }

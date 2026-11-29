@@ -9,28 +9,74 @@
   <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/site.css">
   <style>
-    .layout { display:grid; grid-template-columns:minmax(0, 1fr) 20rem; gap:1.4rem; align-items:start; }
-    @media (max-width: 900px) { .layout { grid-template-columns:1fr; } }
+    main { max-width:80rem; }
+    .layout { display:grid; grid-template-columns:minmax(0, 1fr) 21rem; gap:1.4rem; align-items:start; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns:1fr; }
+      /* One column: put the turn controls right under the board, the log further down. */
+      #started { display:flex; flex-direction:column; gap:0; }
+      #started > div { display:contents; }
+      #started > div > * { width:100%; }
+      #notice { order:0; } #board { order:1; margin-bottom:1.2rem; } #turn-panel { order:2; } #hand-panel { order:3; }
+      #players-panel { order:4; } #log-panel { order:5; margin-top:0 !important; } #settings-panel { order:6; }
+    }
     .seats { list-style:none; padding:0; margin:0; }
     .seats li { display:flex; align-items:center; gap:.7rem; padding:.55rem 0; border-bottom:1px solid var(--line); }
     .seats li:last-child { border-bottom:0; }
     .seat-no { width:1.8rem; height:1.8rem; border-radius:50%; display:grid; place-items:center; background:#2a231e; font:700 .8rem system-ui; color:var(--muted); }
     .seats .open { color:var(--muted); font-style:italic; }
+
+    /* Board */
     .board { position:relative; background:#0f0d0b; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
     .board svg { display:block; width:100%; height:auto; }
-    .board path.c { cursor:pointer; transition:filter .12s; }
-    .board path.c:hover { filter:brightness(1.12); }
-    .tip { position:absolute; pointer-events:none; background:#000c; color:#fff; padding:.35rem .55rem; border-radius:6px; font-size:.82rem; white-space:nowrap; transform:translate(-50%, -130%); }
+    .board path.c { transition:filter .12s; }
+    .board.clickable path.c.can { cursor:pointer; }
+    .board.clickable path.c.can:hover { filter:brightness(1.18); }
+    .board path.c.src { stroke:#fff !important; stroke-width:5px !important; filter:brightness(1.15); }
+    .board path.c.target { stroke:#ffd25e !important; stroke-width:5px !important; }
+    .board.clickable path.c.can:not(.src):not(.target) { stroke:#ffffffb0; stroke-width:2.5px; }
+    .board path.c.dim { filter:saturate(.35) brightness(.75); }
+    .tip { position:absolute; pointer-events:none; background:#000c; color:#fff; padding:.35rem .55rem; border-radius:6px; font-size:.82rem; white-space:nowrap; transform:translate(-50%, -130%); z-index:2; }
+
+    /* Turn panel */
+    .turnpanel.mine { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
+    .phases { display:flex; gap:.25rem; margin:.1rem 0 .9rem; }
+    .phases span { flex:1; text-align:center; font:600 .66rem/1 system-ui; text-transform:uppercase; letter-spacing:.05em; padding:.45rem 0; border-radius:5px; background:#221c18; color:#7d7368; }
+    .phases span.on { background:var(--accent); color:#fff; }
+    .phases span.done { color:var(--fg); }
+    .big-num { font:700 2rem/1 Georgia, serif; }
+    .controls p { margin:.4rem 0; }
+    .controls .row { margin-top:.6rem; }
+    .amounts .btn { min-width:2.7rem; padding:.45rem .6rem; }
+    .amounts .btn.on { background:#3a2f27; border-color:var(--accent); }
+    .dice { display:flex; gap:.3rem; flex-wrap:wrap; align-items:center; margin:.35rem 0; }
+    .die { width:2rem; height:2rem; border-radius:6px; display:grid; place-items:center; font:800 .9rem system-ui; color:#fff; }
+    .die.a { background:#b3362a; } .die.d { background:#2f5fb8; } .die.lost { opacity:.38; }
+    .vs { color:var(--muted); font-size:.8rem; margin:0 .2rem; }
+    .timer { font-size:.82rem; color:var(--muted); margin:0 0 .4rem; }
+    input[type=range] { width:100%; accent-color:var(--accent); }
+    .cards .rgcard.pick { cursor:pointer; }
+    .cards .rgcard.pick.on { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+    #hand .rgcard.small { width:5.3rem; }
+    #hand { gap:.5rem; }
+
+    /* Players + log */
     .players { list-style:none; padding:0; margin:0; }
     .players li { display:grid; grid-template-columns:1rem 1fr auto; gap:.6rem; align-items:center; padding:.5rem 0; border-bottom:1px solid var(--line); font-size:.92rem; }
     .players li:last-child { border-bottom:0; }
     .players .sw { width:1rem; height:1rem; border-radius:4px; }
-    .players .stats { color:var(--muted); font-size:.8rem; text-align:right; }
+    .players .stats { color:var(--muted); font-size:.78rem; text-align:right; }
     .players .now { box-shadow:inset 3px 0 0 var(--accent); padding-left:.4rem; }
-    .players .out { opacity:.5; text-decoration:line-through; }
-    #hand { gap:.5rem; } #hand .rgcard.small { width:5.3rem; }
+    .players .out { opacity:.55; }
+    .players .tag { font-size:.72rem; color:var(--muted); }
+    .log { list-style:none; margin:0; padding:0; max-height:22rem; overflow:auto; font-size:.86rem; }
+    .log li { padding:.35rem 0; border-bottom:1px solid #241e1a; display:flex; gap:.6rem; align-items:baseline; }
+    .log time { color:#7d7368; font-size:.74rem; white-space:nowrap; min-width:3.4rem; }
+    .log .dice { display:inline-flex; margin:0 .2rem; vertical-align:middle; }
+    .log .die { width:1.3rem; height:1.3rem; font-size:.7rem; border-radius:4px; }
     details summary { cursor:pointer; color:var(--muted); }
     .notice { border-left:3px solid var(--warn); padding:.6rem .9rem; background:#211b14; border-radius:0 8px 8px 0; font-size:.9rem; margin-bottom:1rem; }
+    .notice.win { border-color:var(--ok); background:#18201a; font-size:1.05rem; }
   </style>
 </head>
 <body>
@@ -63,32 +109,46 @@
     <!-- Started -->
     <div id="started" class="layout" hidden>
       <div>
-        <div class="notice" id="notice"></div>
+        <div class="notice" id="notice" hidden></div>
         <div class="board" id="board"><div class="tip" id="tip" hidden></div></div>
+        <section class="panel" id="log-panel" style="margin-top:1.2rem">
+          <h3>Game log</h3>
+          <ul class="log" id="log"></ul>
+        </section>
       </div>
       <div>
-        <section class="panel">
-          <h2 id="turn-title">Players</h2>
-          <p class="muted small" id="turn-info" style="margin-top:-.4rem"></p>
-          <ul class="players" id="players"></ul>
+        <section class="panel turnpanel" id="turn-panel">
+          <div class="phases" id="phases" hidden><span>Cards</span><span>Reinforce</span><span>Attack</span><span>Fortify</span></div>
+          <h2 id="turn-title" style="margin-bottom:.3rem"></h2>
+          <p class="timer" id="timer"></p>
+          <div class="controls" id="controls"></div>
+          <p class="msg" id="act-msg" role="status"></p>
         </section>
         <section class="panel" id="hand-panel" hidden>
           <h3>Your cards</h3>
           <div class="cards" id="hand"></div>
           <p class="muted small" id="set-info"></p>
         </section>
-        <section class="panel"><details><summary>Game settings</summary><div style="margin-top:.8rem" id="game-settings"></div></details></section>
+        <section class="panel" id="players-panel">
+          <h3>Turn order</h3>
+          <p class="muted small" id="turn-info" style="margin-top:-.2rem"></p>
+          <ul class="players" id="players"></ul>
+        </section>
+        <section class="panel" id="settings-panel">
+          <details><summary>Game settings</summary><div style="margin-top:.8rem" id="game-settings"></div></details>
+          <div class="row" style="margin-top:1rem" id="resign-row" hidden><button class="btn danger" id="resign">Resign from this game</button></div>
+        </section>
       </div>
     </div>
   </div>
 </main>
 
 <script type="module">
-import { $, api, esc, initPage, say, settingsList, setValues } from "/js/common.js";
-import { boardSvg, colourFor, loadMap } from "/js/board.js";
+import { $, api, esc, initPage, say, settingsList } from "/js/common.js";
+import { startPlay } from "/js/play.js";
 
 const id = new URLSearchParams(location.search).get("id");
-let game = null, timer = null;
+let timer = null, playing = false;
 
 function badge(g) {
   if (g.status === "lobby" || g.status === "starting") return `<span class="badge lobby">Waiting for players</span>`;
@@ -118,83 +178,29 @@ function renderLobby(g) {
   $("lobby-settings").innerHTML = settingsList(g.config, g.map.name);
 }
 
-async function renderStarted(g) {
-  $("lobby").hidden = true; $("started").hidden = false;
-  $("game-settings").innerHTML = settingsList(g.config, g.map.name);
-  if (!g.you.canView) {
-    $("notice").textContent = "This game doesn't allow spectators until it's finished.";
-    $("board").hidden = true; return;
-  }
-  const board = await api(`/api/games/${id}/board`);
-  const map = await loadMap(board.mapSlug);
-  const colour = colourFor(board);
-  const tip = $("tip");
-  $("board").innerHTML = boardSvg(map, board);
-  $("board").append(tip);
-
-  // Per-player counts from what this viewer can see.
-  const owned = {}, troops = {};
-  for (const c of Object.values(board.countries)) {
-    if (c.owner === null) continue;
-    owned[c.owner] = (owned[c.owner] ?? 0) + 1;
-    if (c.troops !== null) troops[c.owner] = (troops[c.owner] ?? 0) + c.troops;
-  }
-  const byId = new Map(board.players.map((p) => [p.id, p]));
-  const current = board.turn.player;
-  $("players").innerHTML = board.turnOrder.map((pid) => {
-    const p = byId.get(pid);
-    const cls = [pid === current ? "now" : "", p.status !== "active" ? "out" : ""].join(" ");
-    return `<li class="${cls}"><span class="sw" style="background:${colour(pid)}"></span>
-      <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}</span>
-      <span class="stats">${owned[pid] ?? 0} countries${board.fog === "off" ? ` · ${troops[pid] ?? 0} troops` : ""} · ${p.cardCount} cards</span></li>`;
-  }).join("");
-  $("turn-title").textContent = "Turn order";
-  const dice = `1D${board.diceSides}`;
-  if (board.stage === "draft") {
-    const next = byId.get(board.draft.next);
-    $("turn-info").textContent = `Draft: ${board.draft.picksLeft} countries left to pick. Next pick: ${next ? next.name : "—"}. Dice: ${dice}.`;
-    $("notice").textContent = "Players pick their countries in snake order. Picking opens in the next update of the game.";
-  } else {
-    const who = current !== null ? byId.get(current)?.name : null;
-    $("turn-info").textContent = `Round ${board.turn.round}. ${who ? `It's ${who}'s turn.` : "Any player can take their turn."} Dice: ${dice}.`;
-    $("notice").textContent = "The game has started and the board is set. Taking turns (reinforce, attack, fortify) arrives in the next update.";
-  }
-  if (board.myHand) {
-    $("hand-panel").hidden = false;
-    const names = map.countries.reduce((o, c) => (o[c.id] = c.name, o), {});
-    $("hand").innerHTML = board.myHand.length
-      ? board.myHand.map((c) => { const t = board.cardTypes[c.type];
-          return `<div class="rgcard small"><img src="/img/cards/${esc(t.image)}" width="200" height="160" alt=""><div class="type">${esc(t.name)}</div><div class="country">${esc(names[c.country])}</div></div>`; }).join("")
-      : `<span class="muted small">No cards yet. Take a country in a turn to earn one.</span>`;
-    $("set-info").textContent = `Next set is worth ${game.config.armiesPerSet + game.config.cardIncrement * Math.min(board.setsCashed, game.config.maxCardIncreases || Infinity)}. (${setValues(game.config)})`;
-  }
-
-  const svg = $("board").querySelector("svg");
-  svg.addEventListener("mousemove", (e) => {
-    const path = e.target.closest("path.c");
-    if (!path) { tip.hidden = true; return; }
-    const cid = Number(path.dataset.id), st = board.countries[cid], c = map.countries.find((x) => x.id === cid);
-    const owner = st.owner === null ? (board.stage === "draft" ? "Unclaimed" : "Unknown") : byId.get(st.owner)?.name;
-    tip.textContent = `${c.name} · ${owner}${st.troops !== null && st.owner !== null ? ` · ${st.troops} troops` : ""}`;
-    const r = $("board").getBoundingClientRect();
-    tip.style.left = `${e.clientX - r.left}px`; tip.style.top = `${e.clientY - r.top}px`; tip.hidden = false;
-  });
-  svg.addEventListener("mouseleave", () => (tip.hidden = true));
-}
-
 async function load() {
   const { game: g } = await api(`/api/games/${id}`);
-  game = g;
   document.title = `${g.name} — Revolution Game`;
   $("title").textContent = g.name;
   $("subtitle").textContent = g.map.name;
   $("status").innerHTML = badge(g);
   $("page").hidden = false;
-  if (g.status === "lobby" || g.status === "starting") renderLobby(g);
-  else await renderStarted(g);
-  clearInterval(timer);
-  // Lobbies refresh so new joins show up; started games refresh slowly until turns are live.
-  timer = setInterval(() => { if (!document.hidden) load().catch(() => {}); }, g.status === "lobby" ? 10000 : 60000);
+  if (g.status === "lobby" || g.status === "starting") {
+    renderLobby(g);
+    clearTimeout(timer);
+    timer = setTimeout(() => load().catch(() => {}), 10000); // pick up new joins and the start
+    return;
+  }
+  clearTimeout(timer);
+  $("lobby").hidden = true; $("started").hidden = false;
+  $("game-settings").innerHTML = settingsList(g.config, g.map.name);
+  if (!g.you.canView) {
+    $("notice").hidden = false;
+    $("notice").textContent = "This game doesn't allow spectators until it's finished.";
+    $("board").hidden = true;
+    return;
+  }
+  if (!playing) { playing = true; await startPlay(id, g); }
 }
 
 $("lobby-actions").addEventListener("click", async (e) => {

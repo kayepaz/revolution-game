@@ -137,7 +137,7 @@ export async function startGame(env: LobbyEnv, gameId: string) {
     const g = (await env.DB.prepare("SELECT * FROM games WHERE id = ?").bind(gameId).first<GameRow>())!;
     const seats = (await seatsFor(env, [gameId])).get(gameId)!;
     const lobby: LobbyPlayer[] = seats.map((s) => ({ id: s.player_id, slot: s.slot, name: s.name }));
-    const state = createInitialState(gameId, JSON.parse(g.config_json), lobby);
+    const state = createInitialState(gameId, JSON.parse(g.config_json), lobby, new Date(), g.name);
 
     const res = await stub(env, gameId).fetch("https://game/init", { method: "POST", body: JSON.stringify(state) });
     const out = (await res.json()) as { mapId: number };
@@ -309,9 +309,25 @@ async function board(request: Request, env: LobbyEnv, id: string) {
   if (!isPlayer && config.noSpectatorsUntilFinished && g.status !== "finished") {
     throw new HttpError(403, "This game doesn't allow spectators until it's finished.");
   }
-  const res = await stub(env, id).fetch(`https://game/view?player=${isPlayer ? me.id : 0}`);
+  const since = new URL(request.url).searchParams.get("since");
+  const res = await stub(env, id).fetch(`https://game/view?player=${isPlayer ? me.id : 0}${since !== null ? `&since=${Number(since)}` : ""}`);
   if (!res.ok) throw new HttpError(502, "Couldn't load the board.");
   return json(await res.json());
+}
+
+/** POST /api/games/:id/action — a move in a started game (RULES.md §5–§11). */
+async function gameAction(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  if (g.status !== "active") throw new HttpError(409, g.status === "finished" ? "This game is over." : "This game hasn't started yet.");
+  const seats = (await seatsFor(env, [id])).get(id)!;
+  if (!seats.some((s) => s.player_id === me.id)) throw new HttpError(403, "You're not playing in this game.");
+  const action = await readBody(request);
+  const res = await stub(env, id).fetch("https://game/action", { method: "POST", body: JSON.stringify({ player: me.id, action }) });
+  const out = (await res.json()) as { error?: string };
+  if (res.status === 400) throw new HttpError(400, out.error ?? "That move isn't allowed.");
+  if (!res.ok) throw new HttpError(502, "Couldn't reach the game. Try again.");
+  return json(out);
 }
 
 /** Daily clean-up: delete lobbies that never started within 30 days (§4.7). */
@@ -356,7 +372,7 @@ export async function handleLobby(request: Request, env: LobbyEnv): Promise<Resp
       if (method === "POST") return await createGame(request, env);
     }
 
-    const m = path.match(/^\/api\/games\/([a-z0-9]{6,16})(?:\/(join|leave|start|cancel|board))?$/);
+    const m = path.match(/^\/api\/games\/([a-z0-9]{6,16})(?:\/(join|leave|start|cancel|board|action))?$/);
     if (m) {
       const [, id, action] = m;
       if (!action && method === "GET") return await getGame(request, env, id);
@@ -365,6 +381,7 @@ export async function handleLobby(request: Request, env: LobbyEnv): Promise<Resp
       if (method === "POST" && action === "leave") return await leaveGame(request, env, id);
       if (method === "POST" && action === "start") return await startEarly(request, env, id);
       if (method === "POST" && action === "cancel") return await cancelGame(request, env, id);
+      if (method === "POST" && action === "action") return await gameAction(request, env, id);
     }
     return json({ error: "not found" }, 404);
   } catch (err) {
