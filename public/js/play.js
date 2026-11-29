@@ -2,6 +2,7 @@
 // The server enforces every rule; this only offers what's allowed and sends intents.
 
 import { $, api, esc, say, setValues } from "/js/common.js";
+import { ask } from "/js/dialog.js";
 import { boardSvg, colourFor, loadMap } from "/js/board.js";
 import { attachZoom } from "/js/zoom.js";
 import { notify } from "/js/notify.js";
@@ -41,7 +42,7 @@ export async function startPlay(id, g) {
   $("controls").addEventListener("input", onControlInput);
   $("hand").addEventListener("click", onHandClick);
   $("resign").addEventListener("click", async () => {
-    if (!confirm("Resign? Your countries stay on the board and get troops automatically each turn, but you can't play again in this game, and it counts as a loss.")) return;
+    if (!(await ask("Resign from this game?", "Your countries stay on the board and get troops automatically each turn, but you can't play again in this game, and it counts as a loss.", { ok: "Resign", cancel: "Keep playing", danger: true }))) return;
     await act({ type: "resign" });
   });
   render();

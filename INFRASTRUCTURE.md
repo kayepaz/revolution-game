@@ -86,6 +86,21 @@ called `BETA_PASSWORD`, so it isn't in this public repo. If it isn't set, sign-u
 - **Opening sign-up to everyone** later is a small code change (remove the check), not just deleting the secret,
   because an unset secret closes sign-up.
 
+## Security headers
+
+`public/_headers` adds these headers to every page and file of the website (not to `/api/*`, which the Worker answers):
+
+| Header | What it does |
+|---|---|
+| `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` | No other site can show our pages inside a frame, so it can't trick players into clicking buttons they can't see |
+| `X-Content-Type-Options: nosniff` | Browsers use the file type we send instead of guessing |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Links to other sites only reveal `revolutiongame.com`, not the page or game id |
+| `Permissions-Policy` | Turns off camera, microphone, location, payments and USB, which the site never uses |
+| `X-Robots-Tag: noindex` (Previews only) | Keeps `*.preview.revolutiongame.com` out of search engines |
+
+If the site ever needs to be embedded in another site's frame, change `frame-ancestors` and remove `X-Frame-Options`.
+A full Content Security Policy (which scripts may run) isn't set yet, because most pages use inline scripts.
+
 ## Admins
 
 Admins use **revolutiongame.com/admin.html** to find, rename, ban and unban players.

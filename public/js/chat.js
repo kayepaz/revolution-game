@@ -3,6 +3,7 @@
 // instantly over WebSockets.
 
 import { api, esc } from "/js/common.js";
+import { ask, askText, tell } from "/js/dialog.js";
 import { play } from "/js/sound.js";
 import { notify } from "/js/notify.js";
 
@@ -154,15 +155,15 @@ export async function openDirect(target) {
 
 async function editMessage(id) {
   const m = msgs.get(id);
-  const body = prompt("Edit your message:", m.body);
-  if (body === null || body.trim() === m.body) return;
-  try { addMessages([(await api(`/api/chat/messages/${id}/edit`, { body })).message]); changed(); } catch (e) { alert(e.message); }
+  const body = await askText("Edit your message", { label: "Message", value: m.body, maxLength: 1000 });
+  if (body === null || !body.trim() || body.trim() === m.body) return;
+  try { addMessages([(await api(`/api/chat/messages/${id}/edit`, { body })).message]); changed(); } catch (e) { tell("Couldn't edit the message", e.message); }
 }
 
 async function deleteMessage(id) {
-  if (!confirm("Delete this message?")) return;
+  if (!(await ask("Delete this message?", "", { ok: "Delete", danger: true }))) return;
   try { await api(`/api/chat/messages/${id}/delete`, {}); msgs.set(id, { ...msgs.get(id), body: "", deleted: msgs.get(id).author?.me ? "author" : "admin" }); changed(); }
-  catch (e) { alert(e.message); }
+  catch (e) { tell("Couldn't delete the message", e.message); }
 }
 
 /** Clicks shared by the drawer and the game panel. Returns true if handled. */
@@ -171,14 +172,23 @@ function commonClick(e) {
   if (!t) return false;
   if (t.dataset.edit) editMessage(Number(t.dataset.edit));
   else if (t.dataset.delete) deleteMessage(Number(t.dataset.delete));
-  else openDirect(JSON.parse(t.dataset.dm)).catch((err) => alert(err.message));
+  else openDirect(JSON.parse(t.dataset.dm)).catch((err) => tell("Couldn't open the chat", err.message));
   return true;
 }
 
-/** Enter sends, Shift+Enter is a new line. */
+/**
+ * Enter sends, Shift+Enter is a new line. While an input method (Japanese, Chinese, Korean…)
+ * is composing, Enter confirms the characters instead, so it must not send. Safari reports the
+ * confirming Enter with isComposing already false, but always with keyCode 229.
+ */
 function composer(form, send) {
   const box = form.querySelector("textarea"), msg = form.querySelector(".chat-err");
-  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+  box.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.shiftKey) return;
+    e.preventDefault();
+    if (e.isComposing || e.keyCode === 229) return;
+    form.requestSubmit();
+  });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const body = box.value.trim();
@@ -257,12 +267,13 @@ const drawer = {
       const b = e.target.closest("[data-block]");
       if (!b) return;
       const blocking = b.dataset.block === "1";
-      if (blocking && !confirm("Block this player? They won't be able to message you, and you won't see their messages anywhere.")) return;
+      if (blocking && !(await ask("Block this player?", "They won't be able to message you, and you won't see their messages anywhere.", { ok: "Block", danger: true }))) return;
       try { await api(blocking ? "/api/chat/block" : "/api/chat/unblock", { channel: this.filter }); chans.get(this.filter).blocked = blocking; changed(); }
-      catch (err) { alert(err.message); }
+      catch (err) { tell(blocking ? "Couldn't block" : "Couldn't unblock", err.message); }
     };
     composer($$(".chat-compose"), (body) => api("/api/chat/messages", { channel: this.filter, body }));
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && this.isOpen()) this.close(); });
+    // Esc closes the drawer, but not when it was pressed to close a dialog opened on top of it.
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && this.isOpen() && !e.target.closest?.("dialog")) this.close(); });
     document.addEventListener("visibilitychange", () => { if (this.isOpen() && !document.hidden) this.readVisible(); });
     listeners.add(() => this.render());
   },

@@ -12,7 +12,7 @@
   <style>
     :root { color-scheme: dark; --bg:#14110f; --fg:#efe6d8; --muted:#a89f92; --accent:#c8402e; --line:#2e2924; --ok:#7fa86a; }
     * { box-sizing: border-box; }
-    body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--fg);
+    body { margin:0; min-height:100vh; min-height:100dvh; display:grid; place-items:center; background:var(--bg); color:var(--fg);
            font:17px/1.6 Georgia, "Times New Roman", serif; padding:2rem; }
     main { width:100%; max-width:24rem; }
     h1 { font-size:2rem; margin:0 0 .3rem; text-align:center; }
@@ -48,11 +48,12 @@
 
   <!-- Logged out -->
   <section id="out" hidden>
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-login" aria-selected="true">Log in</button>
-      <button role="tab" id="tab-signup" aria-selected="false">Sign up</button>
+    <div class="tabs" role="tablist" aria-label="Log in or sign up">
+      <button type="button" role="tab" id="tab-login" aria-selected="true">Log in</button>
+      <button type="button" role="tab" id="tab-signup" aria-selected="false" tabindex="-1">Sign up</button>
     </div>
 
+    <div id="panel" role="tabpanel" aria-labelledby="tab-login">
     <form id="start">
       <div id="beta-field" hidden>
         <label for="beta">Currently in limited beta testing, please enter new user password:</label>
@@ -77,6 +78,7 @@
       <button class="primary" id="verify-btn">Continue</button>
       <button type="button" class="link" id="back">Use a different email</button>
     </form>
+    </div>
   </section>
 
 
@@ -109,8 +111,11 @@ async function busy(form, fn) {
 
 function setMode(m) {
   mode = m;
-  $("tab-login").setAttribute("aria-selected", m === "login");
-  $("tab-signup").setAttribute("aria-selected", m === "signup");
+  for (const [tab, key] of [[$("tab-login"), "login"], [$("tab-signup"), "signup"]]) {
+    tab.setAttribute("aria-selected", m === key);
+    tab.tabIndex = m === key ? 0 : -1; // one Tab stop for the pair; arrow keys move between them
+  }
+  $("panel").setAttribute("aria-labelledby", m === "login" ? "tab-login" : "tab-signup");
   $("name-field").hidden = m !== "signup";
   $("name").required = m === "signup";
   $("beta-field").hidden = m !== "signup";
@@ -119,6 +124,14 @@ function setMode(m) {
 }
 $("tab-login").onclick = () => setMode("login");
 $("tab-signup").onclick = () => setMode("signup");
+// Tabs keyboard pattern: arrows, Home and End move between the two tabs, and selection follows focus.
+document.querySelector("[role=tablist]").addEventListener("keydown", (e) => {
+  const next = { ArrowLeft: "login", ArrowRight: "signup", Home: "login", End: "signup" }[e.key];
+  if (!next) return;
+  e.preventDefault();
+  setMode(next);
+  $(`tab-${next}`).focus();
+});
 $("back").onclick = () => setMode(mode);
 $("to-signup").onclick = () => { setMode("signup"); $("name").focus(); };
 

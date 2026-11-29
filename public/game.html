@@ -159,6 +159,7 @@
 import { $, api, esc, initPage, say, settingsList } from "/js/common.js";
 import { boardChanged, setLive, startPlay } from "/js/play.js";
 import { mountGameChat } from "/js/chat.js";
+import { ask } from "/js/dialog.js";
 
 const id = new URLSearchParams(location.search).get("id");
 let timer = null, playing = false, chatting = false;
@@ -236,7 +237,7 @@ async function load() {
 $("lobby-actions").addEventListener("click", async (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (!act) return;
-  if (act === "cancel" && !confirm("Cancel this game? The lobby will be deleted.")) return;
+  if (act === "cancel" && !(await ask("Cancel this game?", "The lobby will be deleted.", { ok: "Cancel the game", cancel: "Keep it", danger: true }))) return;
   e.target.disabled = true; say("msg", "");
   try {
     await api(`/api/games/${id}/${act}`, {});
