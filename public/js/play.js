@@ -302,8 +302,8 @@ function renderTurnPanel() {
   } else if (board.stage === "draft") {
     title = myTurn() ? "Your pick" : "Draft";
     html = myTurn()
-      ? `<p>Click any unclaimed (grey) country to claim it. It starts with ${game.config.startingTroops} troops.</p><p class="muted small">${board.draft.picksLeft} countries left.</p>`
-      : `<p class="muted">Waiting for ${esc(nameOf(tt.player))} to pick. ${board.draft.picksLeft} countries left.</p>`;
+      ? `<p>Click any unclaimed (grey) country to claim it. It starts with ${game.config.startingTroops} troops.</p><p class="muted small">${board.draft.picksLeft} countries left.</p>${draftHelp(m.id)}`
+      : `<p class="muted">Waiting for ${esc(nameOf(tt.player))} to pick. ${board.draft.picksLeft} countries left.</p>${draftHelp(m.id)}`;
   } else if (!myTurn()) {
     if (game.config.turnMode === "nonsequential") {
       if (tt.played.includes(m.id)) { title = "Done for this round"; html = `<p class="muted">You've played round ${tt.round}. The next round starts when everyone has played, or when the timer runs out.</p>`; }
@@ -525,6 +525,20 @@ function countdown() {
   document.title = flashOn ? `⏰ ${clock} left!` : baseTitle;
 }
 
+
+/** §4.2: explains the snake order, and shows who picks next. */
+function draftHelp(meId) {
+  const order = board.turnOrder, n = order.length;
+  const up = board.draft.upcoming ?? [];
+  const who = (id) => (id === meId ? "<strong>You</strong>" : esc(nameOf(id)));
+  const twice = up.length >= 2 && up[0] === meId && up[1] === meId;
+  const pass = order.map(who).join(", "), back = [...order].reverse().map(who).join(", ");
+  const example = n >= 2 ? `${pass}, then back: ${back}, then ${pass}…` : "";
+  return `<p class="muted small">Picks go back and forth like a snake, in turn order: ${example}
+    Whoever ends one pass starts the next, so they pick <strong>twice in a row</strong>. It evens out who gets first choice.</p>
+    ${twice ? `<p class="small"><strong>You pick twice in a row:</strong> this pick and the next one.</p>` : ""}
+    ${up.length ? `<p class="muted small">Next picks: ${up.map(who).join(" → ")}${board.draft.picksLeft > up.length ? " …" : ""}</p>` : ""}`;
+}
 
 function tick() {
   countdown();

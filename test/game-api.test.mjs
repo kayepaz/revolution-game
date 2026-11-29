@@ -127,6 +127,8 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   await call('Mark', 'POST', `/api/games/${g3}/join`); await call('Ann', 'POST', `/api/games/${g3}/join`); await settle();
   b = (await call('Kaye', 'GET', `/api/games/${g3}/board`))[1];
   ok(b.stage === 'draft' && b.turn.player !== null, 'draft in progress');
+  const [o1, o2, o3] = b.turnOrder;
+  ok(JSON.stringify(b.draft.upcoming) === JSON.stringify([o1, o2, o3, o3, o2, o1, o1, o2]), `next picks in snake order: ${b.draft.upcoming}`);
   // let every pick time out (alarm)
   for (let i = 0; i < 60 && b.stage === 'draft'; i++) { await w.fireAlarm(g3); b = (await call('Kaye', 'GET', `/api/games/${g3}/board`))[1]; }
   ok(b.stage === 'playing' && Object.values(b.countries).every((c) => c.owner !== null), 'draft finished by timeouts; round 1 open');

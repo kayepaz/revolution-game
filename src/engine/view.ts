@@ -70,7 +70,12 @@ export function viewFor(state: GameState, viewer: Viewer) {
     countries,
     drawPileCount: state.drawPile.length,
     setsCashed: state.setsCashed,
-    draft: state.draft ? { next: state.draft.order[state.draft.next] ?? null, picksLeft: state.draft.order.length - state.draft.next } : null,
+    draft: state.draft ? {
+      next: state.draft.order[state.draft.next] ?? null,
+      picksLeft: state.draft.order.length - state.draft.next,
+      // Who picks next, in order (snake order, §4.2), so the page can show why someone picks twice in a row.
+      upcoming: state.draft.order.slice(state.draft.next, state.draft.next + 8),
+    } : null,
     turn: state.turn,
     winner: state.winner,
     endReason: state.endReason ?? null,
