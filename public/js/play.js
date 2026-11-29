@@ -1,0 +1,431 @@
+// Playing a started game: board clicks, phase controls, cards, log, polling.
+// The server enforces every rule; this only offers what's allowed and sends intents.
+
+import { $, api, esc, say, setValues } from "/js/common.js";
+import { boardSvg, colourFor, loadMap } from "/js/board.js";
+
+let gameId, game, map, board;
+let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888";
+let sel = { src: null, dst: null };
+let amount = 1, picked = new Set(), busy = false, phaseKey = "";
+
+const POLL_MS = 4000;
+
+export async function startPlay(id, g) {
+  gameId = id; game = g;
+  board = await api(`/api/games/${id}/board`);
+  map = await loadMap(board.mapSlug);
+  names = Object.fromEntries(map.countries.map((c) => [c.id, c.name]));
+  for (const c of map.countries) neighbours[c.id] = [];
+  for (const [a, b] of map.adjacency) { neighbours[a].push(b); neighbours[b].push(a); }
+
+  $("board").addEventListener("click", onBoardClick);
+  $("board").addEventListener("mousemove", onHover);
+  $("board").addEventListener("mouseleave", () => ($("tip").hidden = true));
+  $("controls").addEventListener("click", onControl);
+  $("controls").addEventListener("input", onControlInput);
+  $("hand").addEventListener("click", onHandClick);
+  $("resign").addEventListener("click", async () => {
+    if (!confirm("Resign? Your countries stay on the board and get troops automatically each turn, but you can't play again in this game, and it counts as a loss.")) return;
+    await act({ type: "resign" });
+  });
+  render();
+  setInterval(poll, POLL_MS);
+  setInterval(tick, 1000);
+}
+
+// ---------------------------------------------------------------- server
+
+async function poll() {
+  if (document.hidden || busy) return;
+  try {
+    const r = await api(`/api/games/${gameId}/board?since=${board.seq}`);
+    if (r.unchanged) return;
+    board = r;
+    render();
+  } catch { /* try again next time */ }
+}
+
+async function act(action) {
+  if (busy) return;
+  busy = true; say("act-msg", "");
+  try {
+    const r = await api(`/api/games/${gameId}/action`, action);
+    board = r.view;
+  } catch (err) {
+    say("act-msg", err.message, "error");
+  }
+  busy = false;
+  render();
+}
+
+// ---------------------------------------------------------------- derived state
+
+const me = () => board.players.find((p) => p.isMe) ?? null;
+const t = () => board.turn;
+const mine = (cid) => { const m = me(); return m && board.countries[cid]?.owner === m.id; };
+const troopsOf = (cid) => board.countries[cid]?.troops ?? 0;
+const nameOf = (pid) => (pid == null ? "Someone" : byId.get(pid)?.name ?? "Someone");
+const myTurn = () => { const m = me(); return !!m && board.stage !== "finished" && t().player === m.id; };
+const handFull = () => (board.myHand?.length ?? 0) >= 10;
+const placing = () => myTurn() && (t().phase === "reinforce" || (t().phase === "attack" && t().placePool > 0 && !handFull()));
+const cashing = () => myTurn() && (t().phase === "cards" || (t().phase === "attack" && handFull()));
+const attacking = () => myTurn() && t().phase === "attack" && !t().pendingMove && !handFull() && t().placePool === 0;
+const fortifying = () => myTurn() && t().phase === "fortify";
+const nextSetValue = () => {
+  const c = game.config, steps = c.maxCardIncreases > 0 ? Math.min(board.setsCashed, c.maxCardIncreases) : board.setsCashed;
+  return c.armiesPerSet + c.cardIncrement * steps;
+};
+
+function reachable(from) {
+  const m = me(); if (!m) return new Set();
+  if (board.limits.adjacentOnly) return new Set(neighbours[from].filter((n) => mine(n)));
+  const seen = new Set([from]), q = [from];
+  while (q.length) for (const n of neighbours[q.shift()]) if (!seen.has(n) && mine(n)) { seen.add(n); q.push(n); }
+  seen.delete(from);
+  return seen;
+}
+
+/** Countries that are worth clicking right now. */
+function clickable() {
+  const out = new Set();
+  const all = Object.keys(board.countries).map(Number);
+  if (board.stage === "draft") { if (myTurn()) all.filter((c) => board.countries[c].owner === null).forEach((c) => out.add(c)); return out; }
+  if (placing()) all.filter(mine).forEach((c) => out.add(c));
+  else if (attacking()) {
+    all.filter((c) => mine(c) && troopsOf(c) >= 2 && neighbours[c].some((n) => !mine(n))).forEach((c) => out.add(c));
+    if (sel.src !== null) neighbours[sel.src].filter((n) => !mine(n) && board.countries[n].owner !== null).forEach((c) => out.add(c));
+  } else if (fortifying() && t().fortificationsUsed < board.limits.fortifications) {
+    all.filter((c) => mine(c) && troopsOf(c) >= 2 && reachable(c).size).forEach((c) => out.add(c));
+    if (sel.src !== null) reachable(sel.src).forEach((c) => out.add(c));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- input
+
+function onBoardClick(e) {
+  const path = e.target.closest("path.c");
+  if (!path || busy) return;
+  const cid = Number(path.dataset.id);
+  if (!clickable().has(cid)) return;
+  say("act-msg", "");
+  if (board.stage === "draft") return act({ type: "pick", country: cid });
+  if (placing()) {
+    const left = t().phase === "reinforce" ? t().pool : t().placePool;
+    return act({ type: "place", country: cid, count: amount === "all" ? left : Math.min(amount, left) });
+  }
+  if (attacking()) {
+    if (mine(cid)) sel = { src: cid, dst: null };
+    else if (sel.src !== null) sel.dst = cid;
+    return render();
+  }
+  if (fortifying()) {
+    if (sel.src !== null && cid !== sel.src && reachable(sel.src).has(cid)) sel.dst = cid;
+    else sel = cid === sel.src ? { src: null, dst: null } : { src: cid, dst: null };
+    return render();
+  }
+}
+
+function onControl(e) {
+  const b = e.target.closest("[data-do]");
+  if (!b || b.disabled) return;
+  const d = b.dataset.do;
+  if (d === "amount") { amount = b.dataset.n === "all" ? "all" : Number(b.dataset.n); return render(); }
+  if (d === "start") return act({ type: "start" });
+  if (d === "endCards") return act({ type: "endCards" });
+  if (d === "cash") { const cards = [...picked]; picked = new Set(); return act({ type: "cash", cards }); }
+  if (d === "roll") return act({ type: "attack", from: sel.src, to: sel.dst, dice: Number(b.dataset.n) });
+  if (d === "move") return act({ type: "move", count: Number($("move-n").value) });
+  if (d === "endAttack") { sel = { src: null, dst: null }; return act({ type: "endAttack" }); }
+  if (d === "fortify") { const n = Number($("fort-n").value); const a = { type: "fortify", from: sel.src, to: sel.dst, count: n }; sel = { src: null, dst: null }; return act(a); }
+  if (d === "endTurn") { sel = { src: null, dst: null }; return act({ type: "endTurn" }); }
+  if (d === "clear") { sel = { src: null, dst: null }; return render(); }
+}
+
+function onControlInput(e) {
+  if (e.target.id === "move-n") $("move-label").textContent = e.target.value;
+  if (e.target.id === "fort-n") $("fort-label").textContent = e.target.value;
+}
+
+function onHandClick(e) {
+  const card = e.target.closest("[data-card]");
+  if (!card || !cashing()) return;
+  const idx = Number(card.dataset.card);
+  if (picked.has(idx)) picked.delete(idx); else if (picked.size < 3) picked.add(idx);
+  render();
+}
+
+function onHover(e) {
+  const path = e.target.closest("path.c"), tip = $("tip");
+  if (!path) { tip.hidden = true; return; }
+  const cid = Number(path.dataset.id), st = board.countries[cid];
+  const owner = st.owner === null ? (board.stage === "draft" ? "Unclaimed" : "Hidden") : nameOf(st.owner);
+  tip.textContent = `${names[cid]} · ${owner}${st.troops !== null && st.owner !== null ? ` · ${st.troops} troops` : ""}`;
+  const r = $("board").getBoundingClientRect();
+  tip.style.left = `${e.clientX - r.left}px`; tip.style.top = `${e.clientY - r.top}px`; tip.hidden = false;
+}
+
+// ---------------------------------------------------------------- render
+
+function render() {
+  byId = new Map(board.players.map((p) => [p.id, p]));
+  colour = colourFor(board);
+  const key = `${board.stage}:${t().player}:${t().phase}:${t().round}:${t().pendingMove ? 1 : 0}`;
+  if (key !== phaseKey) { phaseKey = key; sel = { src: null, dst: null }; picked = new Set(); }
+  // Drop a selection that no longer makes sense (e.g. source too weak after a roll).
+  if (sel.src !== null && (!mine(sel.src) || troopsOf(sel.src) < 2)) sel = { src: null, dst: null };
+  if (sel.dst !== null && attacking() && mine(sel.dst)) sel.dst = null;
+
+  renderBoard();
+  renderTurnPanel();
+  renderHand();
+  renderPlayers();
+  renderLog();
+  tick();
+
+  const finished = board.stage === "finished";
+  $("status").innerHTML = finished ? `<span class="badge">Finished</span>` : `<span class="badge active">Playing</span>`;
+  const n = $("notice");
+  if (finished) {
+    n.hidden = false; n.className = "notice win";
+    n.textContent = board.winner !== null ? `${nameOf(board.winner)} won the game!` : "The game ended with no winner: nobody active was left.";
+  } else n.hidden = true;
+  const m = me();
+  $("resign-row").hidden = !m || m.status !== "active" || finished;
+}
+
+function renderBoard() {
+  const tip = $("tip");
+  $("board").innerHTML = boardSvg(map, board);
+  $("board").append(tip);
+  const can = clickable();
+  $("board").classList.toggle("clickable", can.size > 0);
+  for (const p of $("board").querySelectorAll("path.c")) {
+    const cid = Number(p.dataset.id);
+    if (can.has(cid)) p.classList.add("can");
+    if (cid === sel.src) p.classList.add("src");
+    if (cid === sel.dst) p.classList.add("target");
+    const last = t().lastRoll;
+    if (sel.src === null && last && myTurn() && t().phase === "attack" && (cid === last.from || cid === last.to)) p.classList.add(cid === last.from ? "src" : "target");
+  }
+}
+
+function phases(active) {
+  const order = ["cards", "reinforce", "attack", "fortify"], i = order.indexOf(active);
+  $("phases").hidden = i < 0;
+  [...$("phases").children].forEach((s, j) => { s.className = j === i ? "on" : j < i ? "done" : ""; });
+}
+
+function diceHtml(r, small = false) {
+  const n = Math.min(r.attacker.length, r.defender.length);
+  const a = r.attacker.map((v, i) => `<span class="die a${i < n && v <= r.defender[i] ? " lost" : ""}">${v}</span>`).join("");
+  const d = r.defender.map((v, i) => `<span class="die d${i < n && r.attacker[i] > v ? " lost" : ""}">${v}</span>`).join("");
+  return `<span class="dice">${a}<span class="vs">vs</span>${d}</span>`;
+}
+
+function amountPicker(left) {
+  const opts = [1, 3, 5, "all"].filter((n) => n === "all" || n < left);
+  if (amount !== "all" && amount >= left) amount = "all";
+  return `<div class="row amounts">${opts.map((n) => `<button class="btn${amount === n ? " on" : ""}" data-do="amount" data-n="${n}">${n === "all" ? `All ${left}` : n}</button>`).join("")}</div>`;
+}
+
+function renderTurnPanel() {
+  const m = me(), tt = t(), c = $("controls");
+  const panel = $("turn-panel");
+  panel.classList.toggle("mine", myTurn());
+  let title = "", html = "";
+  phases(myTurn() && board.stage === "playing" ? tt.phase : null);
+
+  if (board.stage === "finished") {
+    title = "Game over";
+    html = `<p>${board.winner !== null ? `${esc(nameOf(board.winner))} won.` : "Nobody won."} Every country is now visible.</p><div class="row"><a class="btn" href="/menu.html">Back to games</a></div>`;
+  } else if (!m) {
+    title = "Watching";
+    html = `<p class="muted">${board.stage === "draft" ? `${esc(nameOf(tt.player))} is picking a country.` : tt.player !== null ? `It's ${esc(nameOf(tt.player))}'s turn.` : "Players are taking their turns."}</p>`;
+  } else if (m.status === "eliminated") {
+    title = "You're out";
+    html = `<p class="muted">You've lost all your countries. You can keep watching until the end.</p>`;
+  } else if (m.status === "passive") {
+    title = m.passiveReason === "resigned" ? "You resigned" : "You were removed";
+    html = `<p class="muted">Your countries get troops automatically each turn, but you don't attack or fortify. Other players still have to conquer them.</p>`;
+  } else if (board.stage === "draft") {
+    title = myTurn() ? "Your pick" : "Draft";
+    html = myTurn()
+      ? `<p>Click any unclaimed (grey) country to claim it. It starts with ${game.config.startingTroops} troops.</p><p class="muted small">${board.draft.picksLeft} countries left.</p>`
+      : `<p class="muted">Waiting for ${esc(nameOf(tt.player))} to pick. ${board.draft.picksLeft} countries left.</p>`;
+  } else if (!myTurn()) {
+    if (game.config.turnMode === "nonsequential") {
+      if (tt.played.includes(m.id)) { title = "Done for this round"; html = `<p class="muted">You've played round ${tt.round}. The next round starts when everyone has played, or when the timer runs out.</p>`; }
+      else if (tt.player !== null) { title = "Board in use"; html = `<p class="muted">${esc(nameOf(tt.player))} is taking their turn. Yours can start when they're done.</p>`; }
+      else { title = "Your turn is ready"; html = `<p>Take your turn for round ${tt.round} whenever you like before the round ends. While you play, the board is locked for others (15 minutes of inactivity ends your turn).</p><div class="row"><button class="btn primary big" data-do="start">Take my turn</button></div>`; }
+    } else {
+      title = "Waiting";
+      html = `<p class="muted">It's ${esc(nameOf(tt.player))}'s turn.</p>`;
+    }
+  } else {
+    title = "Your turn";
+    const hand = board.myHand ?? [];
+    if (tt.phase === "cards") {
+      const forced = hand.length >= 10;
+      html = `<p>${forced ? "<strong>You have 10 or more cards, so you must cash a set.</strong>" : "You can cash a set of 3 cards for troops, or keep them for later."}</p>
+        <p class="muted small">Pick 3 cards below: 3 of a kind, or one of each. The next set is worth <strong>${nextSetValue()}</strong>.</p>
+        <div class="row"><button class="btn primary" data-do="cash" ${picked.size === 3 ? "" : "disabled"}>Cash set for ${nextSetValue()}</button>
+        <button class="btn" data-do="endCards" ${forced ? "disabled" : ""}>${tt.cardArmies ? "Done, go to reinforce" : "Skip, go to reinforce"}</button></div>
+        ${tt.cardArmies ? `<p class="muted small">${tt.cardArmies} troops from cards so far.</p>` : ""}`;
+    } else if (tt.phase === "reinforce") {
+      const b = board.myReinforcements;
+      const parts = b ? [`${b.min} base`, `${b.fromCountries} for countries`, ...b.continents.map((x) => `${x.bonus} for ${esc(x.name)}`)] : [];
+      html = `<p><span class="big-num">${tt.pool}</span> troops to place</p>
+        <p class="muted small">${parts.join(" + ")}${tt.pool > (b?.total ?? 0) ? " + cards" : ""}. Click your countries to place them.</p>
+        ${amountPicker(tt.pool)}`;
+    } else if (tt.phase === "attack") {
+      if (hand.length >= 10) {
+        html = `<p><strong>You took another player's cards and have ${hand.length}.</strong> Cash sets until you have fewer than 10; you'll place the troops straight away.</p>
+          <div class="row"><button class="btn primary" data-do="cash" ${picked.size === 3 ? "" : "disabled"}>Cash set for ${nextSetValue()}</button></div>`;
+      } else if (tt.placePool > 0) {
+        html = `<p><span class="big-num">${tt.placePool}</span> troops from your cards to place now</p><p class="muted small">Click your countries.</p>${amountPicker(tt.placePool)}`;
+      } else if (tt.pendingMove) {
+        const pm = tt.pendingMove;
+        html = `<p>You took <strong>${esc(names[pm.to])}</strong>! Move more troops in from ${esc(names[pm.from])}?</p>
+          <input type="range" id="move-n" min="0" max="${pm.extraMax}" value="${pm.extraMax}">
+          <p class="muted small">Moving <strong id="move-label">${pm.extraMax}</strong> more (0–${pm.extraMax}).</p>
+          <div class="row"><button class="btn primary" data-do="move">Move</button></div>`;
+      } else {
+        const used = `${tt.attacksUsed} of ${board.limits.attacks} attacks used`;
+        let body;
+        if (sel.src !== null && sel.dst !== null) {
+          const max = Math.min(3, troopsOf(sel.src) - 1);
+          const continuing = tt.currentAttack && tt.currentAttack.from === sel.src && tt.currentAttack.to === sel.dst;
+          const out = !continuing && tt.attacksUsed >= board.limits.attacks;
+          body = `<p>Attack <strong>${esc(names[sel.dst])}</strong> (${troopsOf(sel.dst) ?? "?"}) from <strong>${esc(names[sel.src])}</strong> (${troopsOf(sel.src)})</p>
+            <div class="row">${[1, 2, 3].filter((n) => n <= max).reverse().map((n) => `<button class="btn${n === max ? " primary" : ""}" data-do="roll" data-n="${n}" ${out ? "disabled" : ""}>Roll ${n} ${n === 1 ? "die" : "dice"}</button>`).join("")}
+            <button class="btn" data-do="clear">Change</button></div>
+            ${out ? `<p class="muted small">No attacks left this turn.</p>` : continuing ? `<p class="muted small">Rolling again continues this attack.</p>` : ""}`;
+        } else if (sel.src !== null) {
+          body = `<p>Attacking from <strong>${esc(names[sel.src])}</strong> (${troopsOf(sel.src)}). Now click a neighbouring enemy country.</p>`;
+        } else {
+          body = `<p>Click one of your countries with 2 or more troops, then a neighbouring enemy country.</p>`;
+        }
+        const r = tt.lastRoll;
+        const roll = r ? `<div style="margin-top:.6rem"><p class="muted small" style="margin:0">Last roll: ${esc(names[r.from])} → ${esc(names[r.to])}</p>${diceHtml(r)}
+          <p class="small" style="margin:.2rem 0">${r.conquered ? "<strong>Conquered!</strong>" : `You lost ${r.attackerLost}, they lost ${r.defenderLost}.`}</p></div>` : "";
+        html = `${body}${roll}<p class="muted small">${used}.${tt.conquered ? " You'll get a card at the end of this phase." : ""}</p>
+          <div class="row"><button class="btn" data-do="endAttack">Done attacking</button><button class="btn" data-do="endTurn">End turn</button></div>`;
+      }
+    } else if (tt.phase === "fortify") {
+      const used = `${tt.fortificationsUsed} of ${board.limits.fortifications} moves used${board.limits.adjacentOnly ? ", neighbours only" : ""}`;
+      let body;
+      if (sel.src !== null && sel.dst !== null) {
+        const max = troopsOf(sel.src) - 1;
+        body = `<p>Move troops from <strong>${esc(names[sel.src])}</strong> to <strong>${esc(names[sel.dst])}</strong></p>
+          <input type="range" id="fort-n" min="1" max="${max}" value="${max}">
+          <p class="muted small">Moving <strong id="fort-label">${max}</strong> (1–${max}).</p>
+          <div class="row"><button class="btn primary" data-do="fortify">Move</button><button class="btn" data-do="clear">Change</button></div>`;
+      } else if (sel.src !== null) {
+        body = `<p>Moving from <strong>${esc(names[sel.src])}</strong>. Click one of your highlighted countries to move to.</p>`;
+      } else {
+        body = tt.fortificationsUsed >= board.limits.fortifications
+          ? `<p>No moves left this turn.</p>`
+          : `<p>Optionally move troops: click one of your countries, then where to move them.</p>`;
+      }
+      html = `${body}<p class="muted small">${used}.</p><div class="row"><button class="btn primary" data-do="endTurn">End turn</button></div>`;
+    }
+  }
+  $("turn-title").textContent = title;
+  c.innerHTML = html;
+}
+
+function renderHand() {
+  const hand = board.myHand;
+  $("hand-panel").hidden = !hand || board.stage === "finished";
+  if (!hand) return;
+  const pickable = cashing();
+  for (const i of [...picked]) if (!hand.some((c) => c.id === i)) picked.delete(i);
+  $("hand").innerHTML = hand.length
+    ? hand.map((c) => {
+        const ty = board.cardTypes[c.type];
+        return `<div class="rgcard small${pickable ? " pick" : ""}${picked.has(c.id) ? " on" : ""}" data-card="${c.id}">
+          <img src="/img/cards/${esc(ty.image)}" width="200" height="160" alt=""><div class="type">${esc(ty.name)}</div><div class="country">${esc(names[c.country])}</div></div>`;
+      }).join("")
+    : `<span class="muted small">No cards yet. Take at least one country in a turn to earn one.</span>`;
+  $("set-info").textContent = `Next set is worth ${nextSetValue()} (${setValues(game.config)}).${pickable ? " Click cards to pick a set." : ""}`;
+}
+
+function renderPlayers() {
+  const owned = {}, troops = {};
+  for (const c of Object.values(board.countries)) {
+    if (c.owner === null) continue;
+    owned[c.owner] = (owned[c.owner] ?? 0) + 1;
+    if (c.troops !== null) troops[c.owner] = (troops[c.owner] ?? 0) + c.troops;
+  }
+  const tt = t(), nonseq = game.config.turnMode === "nonsequential";
+  $("players").innerHTML = board.turnOrder.map((pid) => {
+    const p = byId.get(pid);
+    const now = pid === tt.player && board.stage !== "finished";
+    const tag = p.status === "eliminated" ? "knocked out" : p.status === "passive" ? (p.passiveReason === "resigned" ? "resigned" : "removed") :
+      board.winner === pid ? "winner" : nonseq && board.stage === "playing" && tt.played.includes(pid) ? "played" : now ? (board.stage === "draft" ? "picking" : "playing") : "";
+    return `<li class="${now ? "now" : ""} ${p.status !== "active" ? "out" : ""}"><span class="sw" style="background:${colour(pid)}"></span>
+      <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${tag ? ` <span class="tag">· ${tag}</span>` : ""}</span>
+      <span class="stats">${owned[pid] ?? 0} countries${board.fog === "off" ? ` · ${troops[pid] ?? 0} troops` : ""} · ${p.cardCount} cards</span></li>`;
+  }).join("");
+  $("turn-info").textContent = board.stage === "draft" ? `Draft · dice 1D${board.diceSides}` : `Round ${tt.round} · dice 1D${board.diceSides}`;
+}
+
+function logText(e) {
+  const P = (i = 0) => `<span class="who">${esc(nameOf(e.players?.[i]))}</span>`;
+  const C = (id) => esc(names[id] ?? "?");
+  switch (e.type) {
+    case "start": return "The game started.";
+    case "round": return `Round ${e.round} started.`;
+    case "turn": return `${P()}'s turn.`;
+    case "pick": return `${P()} picked ${C(e.country)}${e.auto ? " (picked at random)" : ""}.`;
+    case "cash": return `${P()} cashed a set for ${e.value} troops${e.bonusCountries?.length ? `, +${e.bonus} on ${e.bonusCountries.map(C).join(", ")}` : ""}.`;
+    case "place": return `${P()} placed ${e.count} on ${C(e.country)}.`;
+    case "autoPlace": return `${e.troops} of ${P()}'s troops were placed at random.`;
+    case "autoReinforce": return `${P()} got ${e.troops} troops automatically.`;
+    case "attack": return `${P(0)} attacked ${C(e.to)} from ${C(e.from)} ${diceHtml(e, true)} ${e.conquered ? "" : `(−${e.attackerLost} / −${e.defenderLost})`}`;
+    case "conquer": return `${P(0)} took ${C(e.country)} from ${P(1)}.`;
+    case "moveIn": return `${P()} moved ${e.count} more into ${C(e.to)}.`;
+    case "eliminated": return `${P(1)} knocked out ${P(0)}${e.cardsTaken ? ` and took ${e.cardsTaken} cards` : ""}.`;
+    case "cardAwarded": return `${P()} earned a card.`;
+    case "fortify": return `${P()} moved ${e.count} from ${C(e.from)} to ${C(e.to)}.`;
+    case "timeout": return `${P()}'s time ran out.`;
+    case "idle": return `${P()} was idle for 15 minutes, so their turn ended.`;
+    case "skipped": return `${P()} missed a turn (${e.count} in a row).`;
+    case "removed": return `${P()} was removed for missing too many turns. Their countries now play automatically.`;
+    case "resigned": return `${P()} resigned.`;
+    case "won": return `<strong>${P()} won the game!</strong>`;
+    case "abandoned": return "The game ended with no winner.";
+    default: return esc(e.type);
+  }
+}
+
+function renderLog() {
+  const fmt = (iso) => {
+    const d = new Date(iso), today = new Date().toDateString() === d.toDateString();
+    return today ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  };
+  $("log").innerHTML = (board.log ?? []).map((e) => `<li><time>${fmt(e.at)}</time><span>${logText(e)}</span></li>`).join("") || `<li class="muted">Nothing yet.</li>`;
+}
+
+function left(iso) {
+  const ms = Date.parse(iso) - Date.now();
+  if (ms <= 0) return "any moment";
+  const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (d >= 1) return `${d}d ${h % 24}h`;
+  if (h >= 1) return `${h}h ${m % 60}m`;
+  return `${m}m ${Math.floor(ms / 1000) % 60}s`;
+}
+
+function tick() {
+  if (!board || board.stage === "finished") { $("timer").textContent = ""; return; }
+  const tt = t(), parts = [];
+  if (board.stage === "draft") parts.push(`Pick timer: ${left(tt.deadline)}`);
+  else if (game.config.turnMode === "sequential") parts.push(`${myTurn() ? "Your" : "Turn"} timer: ${left(tt.deadline)}`);
+  else {
+    parts.push(`Round ends in ${left(tt.deadline)}`);
+    if (myTurn() && tt.lockExpires) parts.push(`idle timeout in ${left(tt.lockExpires)}`);
+  }
+  $("timer").textContent = parts.join(" · ");
+}

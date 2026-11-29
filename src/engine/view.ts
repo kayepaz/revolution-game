@@ -1,6 +1,7 @@
 // What one viewer may see of a game (RULES.md §4.3, §12).
 
 import { mapById } from "../maps";
+import { reinforcementBreakdown } from "./turns";
 import type { GameState } from "./state";
 
 export interface Viewer {
@@ -61,6 +62,8 @@ export function viewFor(state: GameState, viewer: Viewer) {
       id: p.id,
       name: displayName(state, p.id),
       status: p.status,
+      passiveReason: p.passiveReason ?? null,
+      consecutiveSkips: p.consecutiveSkips,
       cardCount: p.hand.length, // §12.2: counts only
       isMe: p.id === viewer.playerId,
     })),
@@ -70,7 +73,14 @@ export function viewFor(state: GameState, viewer: Viewer) {
     draft: state.draft ? { next: state.draft.order[state.draft.next] ?? null, picksLeft: state.draft.order.length - state.draft.next } : null,
     turn: state.turn,
     winner: state.winner,
-    myHand: me ? me.hand.map((i) => state.deck[i]) : null,
+    endReason: state.endReason ?? null,
+    finishedAt: state.finishedAt ?? null,
+    seq: state.seq ?? 0,
+    limits: { attacks: state.config.attacksPerTurn, fortifications: state.config.fortificationsPerTurn, adjacentOnly: state.config.adjacentFortifyOnly },
+    // Your reinforcement maths, while it's your turn (§6).
+    myReinforcements: me && state.turn.player === me.id && state.stage === "playing" ? reinforcementBreakdown(state, me.id) : null,
+    // Your cards, with their deck index so you can pick them to cash.
+    myHand: me ? me.hand.map((i) => ({ id: i, ...state.deck[i] })) : null,
     startedAt: state.startedAt,
   };
 }

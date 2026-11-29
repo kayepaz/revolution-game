@@ -189,6 +189,7 @@ reinforcements = minReinforcements
 ### 7.4 Conquest
 - When the defending country reaches 0 troops, the attacker takes ownership.
 - The attacker must move troops in: **at least the number of dice used in the final roll**, and at most *source troops − 1*.
+  - The minimum is moved in straight away, so a country is never empty. The player then chooses how many more (0 up to the maximum) to move, before doing anything else.
 - A player who loses their last country is **eliminated** (§9).
 
 ### 7.5 Card award
@@ -226,6 +227,8 @@ There are no wildcards.
 - A player holds 0–10 cards.
 - A player may wait to cash a set, as long as they hold **fewer than 10 cards**.
 - With **10 cards** at the start of the turn, the player **must cash** before reinforcing, and keep cashing until they hold fewer than 10.
+- Reaching 10 with the card earned at the end of the attack phase (§7.5) is allowed. The forced cash happens at the start of the player's next turn. Only an elimination (§9) forces a cash in the middle of a turn.
+- A hand can hold more than 10 cards for a moment after taking an eliminated player's cards (§9), until the forced cashes bring it under 10. With 10 or more cards of only 3 types, there's always a valid set.
 
 ### 8.5 Starting cards
 Each player is dealt *starting cards* at random from the deck when the game starts.
@@ -260,6 +263,7 @@ Each player is dealt *starting cards* at random from the deck when the game star
   - The player's turn is **auto-reinforced**. Reinforcements are placed randomly on their countries. Forced cashes at 10 cards are done automatically.
   - Attack and fortify are skipped, and play passes to the next player.
 - **Consecutive skips:** if a player is skipped *max consecutive skips* times in a row (config 0–10, default 3, 0 = never), they are **removed** and become a passive player (§11.3).
+- **What counts as a skip:** a turn that runs out of time **only counts as a skip if the player did nothing** in it. If they had already cashed, placed, attacked or moved, the timer still ends the turn (leftover troops are placed randomly, a pending move-in keeps the minimum, and a card earned in the attack phase is still awarded), but it is not a skip. Any turn the player plays resets their skip count to 0.
 
 ### 11.2 Non-sequential
 - Play happens in **rounds**. In each round, every active player gets **exactly one turn**, in any order.
@@ -267,14 +271,18 @@ Each player is dealt *starting cards* at random from the deck when the game star
 - **Idle lock timeout: 15 minutes.** If the active player does nothing for 15 minutes, their turn ends and the lock is released. Anything already done stays done. Unplaced reinforcements are placed randomly.
 - The round ends when every player has played, or when the **turn timer** (days, max 14) expires.
 - Players who did not play before the turn timer expired are **auto-reinforced**, as in sequential mode, and this counts as a skip.
+- An idle timeout (or the round timer running out mid-turn) ends the turn and **counts as having played** this round. As in §11.1, it's a skip only if the player had done nothing.
+- If the last player the round is waiting for resigns, the round ends straight away.
 - The skip limit applies in the same way.
 
 ### 11.3 Resigned or removed (passive) players
 - A player may **resign** at any time.
 - Resigned players and players removed for skipping become **passive**. They keep their countries and cards.
-- Passive players are **auto-reinforced every turn**. They never attack or fortify.
+- Passive players are **auto-reinforced every turn** (sequential: when their turn comes round, immediately; non-sequential: at the end of each round). Forced cashes at 10 cards are done automatically. They never attack or fortify.
 - Passive players must still be **conquered** before another player can win.
 - A resigned or removed player counts as a loss in stats.
+- **No active players left:** if every remaining player is passive, the game **ends with no winner**, and everyone gets a loss.
+- During a draft, a passive player's picks are made at random, straight away.
 
 ---
 
@@ -287,7 +295,7 @@ Each player is dealt *starting cards* at random from the deck when the game star
 | Troops hidden | Owner of every country. Troop counts only on countries they own and countries adjacent to them |
 | Full fog | Owner and troop count only on countries they own and countries adjacent to them. All other countries show neither |
 
-- Game log entries (§13) are filtered to what the viewer is allowed to see.
+- Game log entries (§13) are filtered to what the viewer is allowed to see. With fog on, a player sees an entry if it's about them, or about a country they can currently see. When another player cashes a set, they see the value but not which cards. When the game ends, the fog lifts for everyone.
 
 ### 12.2 Cards
 Players can see how many cards each opponent holds, but **not the card types or countries**.
@@ -302,7 +310,10 @@ Players can see how many cards each opponent holds, but **not the card types or 
 
 - **In-game chat**, per game. Shows anonymous names in anonymous games.
 - **Game log**, per game: dice results, conquests, eliminations, card cashes, reinforcements, fortifications, skips and resignations.
-- **Alerts** are sent when it's your turn (or a new round starts in non-sequential), when a game you joined starts, and when a game you're in ends.
+- **Alerts** are sent when it's your turn (or a new round starts in non-sequential, or it's your pick in a draft), when a game you joined starts, and when a game you're in ends.
+  - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
+  - Each email links to the game. Banned players get no alerts.
+- **Live updates:** the game page refreshes the board every few seconds, so other players' moves show up without reloading.
   - **Email:** each of the three types can be turned on or off on the preferences page. All on by default.
   - **ntfy:** if the player has set an ntfy topic (on ntfy.sh), all three types are also pushed there. An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so the preferences page offers a random one and a "send a test" button (at most one test per 30 seconds).
 - **Preferences page:** name (read-only), change email (§2.3), email alert settings, ntfy topic.
