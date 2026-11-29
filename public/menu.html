@@ -49,8 +49,8 @@ function card(g, open) {
   const when = g.status === "lobby" ? `created ${ago(g.createdAt)}` : g.startedAt ? `started ${ago(g.startedAt)}` : "";
   const join = open ? `<button class="btn primary" data-join="${g.id}">Join</button>` : "";
   return `<div class="game">
-      <div class="spread"><span class="title">${esc(g.map.name)}</span>${status(g)}</div>
-      <div class="meta">${esc(shortSettings(g.config))}</div>
+      <div class="spread"><span class="title">${esc(g.name)}</span>${status(g)}</div>
+      <div class="meta">${esc(g.map.name)} · ${esc(shortSettings(g.config))}</div>
       <div class="who">${names}${g.status === "lobby" && seats > 0 ? ` <span class="muted">+ ${seats} open seat${seats === 1 ? "" : "s"}</span>` : ""}</div>
       <div class="meta">${esc(when)}</div>
       <div class="actions">${join}<a class="btn" href="/game.html?id=${g.id}">${open ? "Details" : "Open"}</a></div>

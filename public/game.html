@@ -43,7 +43,7 @@
   <p class="msg" id="msg" role="status"></p>
   <div id="page" hidden>
     <div class="spread" style="margin-bottom:1rem">
-      <h1 id="title" style="margin:0"></h1>
+      <div><h1 id="title" style="margin:0"></h1><p class="muted" id="subtitle" style="margin:.2rem 0 0"></p></div>
       <span id="status"></span>
     </div>
 
@@ -185,8 +185,9 @@ async function renderStarted(g) {
 async function load() {
   const { game: g } = await api(`/api/games/${id}`);
   game = g;
-  document.title = `${g.map.name} — Revolution Game`;
-  $("title").textContent = g.map.name;
+  document.title = `${g.name} — Revolution Game`;
+  $("title").textContent = g.name;
+  $("subtitle").textContent = g.map.name;
   $("status").innerHTML = badge(g);
   $("page").hidden = false;
   if (g.status === "lobby" || g.status === "starting") renderLobby(g);

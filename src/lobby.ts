@@ -21,6 +21,7 @@ const lobbyCutoff = () => nowIso(-LOBBY_LIFETIME_MS);
 
 interface GameRow {
   id: string;
+  name: string;
   creator_id: number;
   status: "lobby" | "active" | "finished" | "cancelled";
   config_json: string;
@@ -38,6 +39,14 @@ interface SeatRow {
   player_id: number;
   slot: number;
   name: string;
+}
+
+/** §3: 3–40 characters, spaces tidied, no control characters. Names needn't be unique. */
+export function checkGameName(raw: unknown): string {
+  const name = (typeof raw === "string" ? raw : "").replace(/\s+/g, " ").trim();
+  if (/[\u0000-\u001f\u007f]/.test(name)) throw new HttpError(400, "Game names can't contain control characters.");
+  if (name.length < 3 || name.length > 40) throw new HttpError(400, "Give the game a name of 3–40 characters.");
+  return name;
 }
 
 const isOpenLobby = (g: GameRow) => g.status === "lobby" && !g.started_at && g.created_at > lobbyCutoff();
@@ -61,6 +70,7 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player) {
   const canSpectate = !config.noSpectatorsUntilFinished || g.status === "finished";
   return {
     id: g.id,
+    name: g.name,
     status: g.status === "lobby" && g.started_at ? "starting" : g.status,
     map: mapId === null ? { id: null, name: "Random" } : { id: mapId, name: mapById(mapId)?.name ?? "Unknown", slug: mapById(mapId)?.slug },
     config,
@@ -175,6 +185,7 @@ async function listGames(request: Request, env: LobbyEnv) {
 async function createGame(request: Request, env: LobbyEnv) {
   const me = await requirePlayer(request, env);
   const body = await readBody(request);
+  const name = checkGameName(body.name);
   let config: GameConfig;
   try {
     config = validateConfig(body);
@@ -194,8 +205,8 @@ async function createGame(request: Request, env: LobbyEnv) {
 
   const id = randomId();
   await env.DB.batch([
-    env.DB.prepare("INSERT INTO games (id, creator_id, config_json, min_players, max_players, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(id, me.id, JSON.stringify(config), config.minPlayers, config.maxPlayers, nowIso()),
+    env.DB.prepare("INSERT INTO games (id, name, creator_id, config_json, min_players, max_players, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, name, me.id, JSON.stringify(config), config.minPlayers, config.maxPlayers, nowIso()),
     // §4.1: the creator joins automatically, in slot 1.
     env.DB.prepare("INSERT INTO game_players (game_id, player_id, slot) VALUES (?, ?, 1)").bind(id, me.id),
   ]);
