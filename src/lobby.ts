@@ -32,6 +32,8 @@ interface GameRow {
   started_at: string | null;
   finished_at: string | null;
   winner_id: number | null;
+  /** JSON array of player ids who can act now (kept up to date by the game). */
+  waiting_json: string | null;
 }
 
 interface SeatRow {
@@ -68,6 +70,15 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player) {
   const isCreator = g.creator_id === viewer.id;
   const open = isOpenLobby(g);
   const canSpectate = !config.noSpectatorsUntilFinished || g.status === "finished";
+  // Whose turn: names follow the same anonymity as the player list.
+  const waiting: number[] = g.status === "active" && g.waiting_json ? JSON.parse(g.waiting_json) : [];
+  const shown = (pid: number) => { const st = seats.find((x) => x.player_id === pid); return st ? (hideNames ? `Player ${st.slot}` : st.name) : "Someone"; };
+  const turn = g.status !== "active" ? null : {
+    waitingOn: waiting.map((pid) => ({ name: shown(pid), isMe: pid === viewer.id })),
+    label: waiting.includes(viewer.id) ? "Your turn"
+      : waiting.length === 1 ? `${shown(waiting[0])}'s turn`
+      : waiting.length > 1 ? `${waiting.length} players to play` : "Playing",
+  };
   return {
     id: g.id,
     name: g.name,
@@ -80,7 +91,9 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player) {
     startedAt: g.started_at,
     finishedAt: g.finished_at,
     expiresAt: g.status === "lobby" ? new Date(Date.parse(g.created_at) + LOBBY_LIFETIME_MS).toISOString() : null,
+    turn,
     you: {
+      myTurn: waiting.includes(viewer.id),
       joined,
       isCreator,
       canJoin: open && !joined && seats.length < g.max_players,

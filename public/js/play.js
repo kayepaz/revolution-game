@@ -185,7 +185,7 @@ function render() {
   tick();
 
   const finished = board.stage === "finished";
-  $("status").innerHTML = finished ? `<span class="badge">Finished</span>` : `<span class="badge active">Playing</span>`;
+  $("status").innerHTML = statusBadge();
   const n = $("notice");
   if (finished) {
     n.hidden = false; n.className = "notice win";
@@ -193,6 +193,19 @@ function render() {
   } else n.hidden = true;
   const m = me();
   $("resign-row").hidden = !m || m.status !== "active" || finished;
+}
+
+/** The badge at the top: whose turn it is. */
+function statusBadge() {
+  if (board.stage === "finished") return `<span class="badge">Finished</span>`;
+  const tt = t(), m = me();
+  const yours = (text) => `<span class="badge yours">${esc(text)}</span>`, theirs = (text) => `<span class="badge active">${esc(text)}</span>`;
+  if (board.stage === "draft") return myTurn() ? yours("Your pick") : theirs(`${nameOf(tt.player)} is picking`);
+  if (game.config.turnMode === "sequential") return myTurn() ? yours("Your turn") : theirs(`${nameOf(tt.player)}'s turn`);
+  if (tt.player !== null) return myTurn() ? yours("Your turn") : theirs(`${nameOf(tt.player)} is playing`);
+  const left = board.players.filter((p) => p.status === "active" && !tt.played.includes(p.id));
+  if (m && left.some((p) => p.id === m.id)) return yours("Your turn");
+  return theirs(left.length === 1 ? `Waiting for ${left[0].name}` : `Round ${tt.round}: ${left.length} to play`);
 }
 
 function renderBoard() {
@@ -311,7 +324,7 @@ function renderTurnPanel() {
         const roll = r ? `<div style="margin-top:.6rem"><p class="muted small" style="margin:0">Last roll: ${esc(names[r.from])} → ${esc(names[r.to])}</p>${diceHtml(r)}
           <p class="small" style="margin:.2rem 0">${r.conquered ? "<strong>Conquered!</strong>" : `You lost ${r.attackerLost}, they lost ${r.defenderLost}.`}</p></div>` : "";
         html = `${body}${roll}<p class="muted small">${used}.${tt.conquered ? " You'll get a card at the end of this phase." : ""}</p>
-          <div class="row"><button class="btn" data-do="endAttack">Done attacking</button><button class="btn" data-do="endTurn">End turn</button></div>`;
+          <div class="row"><button class="btn${sel.dst === null ? " primary" : ""}" data-do="endAttack">Go to fortify</button></div>`;
       }
     } else if (tt.phase === "fortify") {
       const used = `${tt.fortificationsUsed} of ${board.limits.fortifications} moves used${board.limits.adjacentOnly ? ", neighbours only" : ""}`;

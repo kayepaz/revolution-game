@@ -9,7 +9,7 @@ import type { Env } from "./index";
 import { sendAlerts } from "./alerts";
 import { blankTurn } from "./engine/setup";
 import type { GameState } from "./engine/state";
-import { applyAction, beginGame, newCtx, nextDeadline, processTimeouts, RuleError, type Action, type Ctx, type LogEntry } from "./engine/turns";
+import { applyAction, beginGame, newCtx, nextDeadline, processTimeouts, RuleError, waitingOn, type Action, type Ctx, type LogEntry } from "./engine/turns";
 import { viewFor, visibleCountries } from "./engine/view";
 
 const LOG_IN_VIEW = 60;
@@ -20,6 +20,8 @@ export class GameRoom extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
       this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS log (seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, entry TEXT NOT NULL)");
+      // Dice counts not yet added to the site-wide stats in D1 (flushed after each attack phase).
+      this.ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS dice_pending (k TEXT PRIMARY KEY, n INTEGER NOT NULL)");
     });
   }
 
@@ -48,6 +50,7 @@ export class GameRoom extends DurableObject<Env> {
     this.save(state);
     const at = new Date(ctx.now).toISOString();
     for (const e of ctx.log) this.ctx.storage.sql.exec("INSERT INTO log (at, entry) VALUES (?, ?)", at, JSON.stringify(e));
+    this.countDice(state, ctx.log);
 
     const next = nextDeadline(state);
     if (next === null) await this.ctx.storage.deleteAlarm();
@@ -56,6 +59,9 @@ export class GameRoom extends DurableObject<Env> {
     const jobs: Promise<unknown>[] = [];
     if (ctx.alerts.length) jobs.push(sendAlerts(this.env, state.gameId, ctx.alerts));
     if (state.stage === "finished" && !wasFinished) jobs.push(this.recordResult(state));
+    // Add this turn's dice to the site-wide stats once the attack phase is over.
+    if (state.turn.phase !== "attack" || state.stage === "finished") jobs.push(this.flushDice());
+    jobs.push(this.syncWaiting(state));
     if (jobs.length) this.ctx.waitUntil(Promise.allSettled(jobs).then((r) => r.forEach((x) => x.status === "rejected" && console.error(x.reason))));
   }
 
@@ -71,6 +77,74 @@ export class GameRoom extends DurableObject<Env> {
     if (ctx.log.length === 0) return false; // every timeout logs something, so nothing ran
     await this.commit(state, ctx, wasFinished);
     return true;
+  }
+
+  // ---------------------------------------------------------------- dice stats
+
+  private bump(key: string, n = 1) {
+    this.ctx.storage.sql.exec("INSERT INTO dice_pending (k, n) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET n = n + excluded.n", key, n);
+  }
+
+  /** Tallies every attack roll in this batch of log entries. */
+  private countDice(state: GameState, log: LogEntry[]) {
+    const sides = state.diceSides;
+    const pattern = (dice: number[]) =>
+      dice.length === 1 ? "single" : new Set(dice).size === 1 ? "same" : new Set(dice).size === dice.length ? "different" : "pair";
+    for (const e of log) {
+      if (e.type !== "attack") continue;
+      const a = e.attacker as number[], d = e.defender as number[];
+      for (const f of [...a, ...d]) this.bump(`f|${sides}|${f}`);
+      this.bump(`r|${sides}|${a.length}|${d.length}|${e.attackerLost}|${e.defenderLost}|${pattern(a)}|${pattern(d)}`);
+    }
+  }
+
+  /** Games started before dice stats existed: count the rolls already in their log, once. */
+  private countPastDice(state: GameState) {
+    if (this.ctx.storage.sql.exec("SELECT 1 FROM meta WHERE key = 'dice_counted'").toArray().length) return;
+    this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('dice_counted', '1')");
+    const past = this.ctx.storage.sql.exec<{ entry: string }>("SELECT entry FROM log").toArray().map((r) => JSON.parse(r.entry) as LogEntry);
+    this.countDice(state, past);
+    this.ctx.waitUntil(this.flushDice().catch((e) => console.error("flushDice", e)));
+  }
+
+  /** Moves pending dice counts into D1. Counts are taken out first and put back if D1 fails. */
+  private async flushDice() {
+    const rows = this.ctx.storage.sql.exec<{ k: string; n: number }>("SELECT k, n FROM dice_pending").toArray();
+    if (rows.length === 0) return;
+    this.ctx.storage.sql.exec("DELETE FROM dice_pending");
+    const db = this.env.DB;
+    const stmts = rows.map(({ k, n }) => {
+      const p = k.split("|");
+      return p[0] === "f"
+        ? db.prepare("INSERT INTO dice_faces (sides, face, count) VALUES (?, ?, ?) ON CONFLICT(sides, face) DO UPDATE SET count = count + excluded.count")
+            .bind(Number(p[1]), Number(p[2]), n)
+        : db.prepare(
+            `INSERT INTO dice_rolls (sides, att_dice, def_dice, att_lost, def_lost, att_pattern, def_pattern, count) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(sides, att_dice, def_dice, att_lost, def_lost, att_pattern, def_pattern) DO UPDATE SET count = count + excluded.count`,
+          ).bind(Number(p[1]), Number(p[2]), Number(p[3]), Number(p[4]), Number(p[5]), p[6], p[7], n);
+    });
+    try {
+      await db.batch(stmts);
+    } catch (err) {
+      for (const { k, n } of rows) this.bump(k, n);
+      throw err;
+    }
+  }
+
+  /** Keeps games.waiting_json (who can act now) up to date for the menu. */
+  private async syncWaiting(state: GameState) {
+    const waiting = JSON.stringify(waitingOn(state));
+    const row = this.ctx.storage.sql.exec<{ value: string }>("SELECT value FROM meta WHERE key = 'waiting'").toArray()[0];
+    if (row?.value === waiting) return;
+    this.ctx.storage.sql.exec(
+      "INSERT INTO meta (key, value) VALUES ('waiting', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", waiting,
+    );
+    try {
+      await this.env.DB.prepare("UPDATE games SET waiting_json = ? WHERE id = ?").bind(waiting, state.gameId).run();
+    } catch (err) {
+      this.ctx.storage.sql.exec("DELETE FROM meta WHERE key = 'waiting'"); // try again next time
+      throw err;
+    }
   }
 
   /** §13 stats and lobby status, once the game ends. */
@@ -140,6 +214,7 @@ export class GameRoom extends DurableObject<Env> {
       const existing = this.load();
       if (existing) return Response.json({ ok: false, error: "already started", mapId: existing.mapId }, { status: 409 });
       const state = (await request.json()) as GameState;
+      this.ctx.storage.sql.exec("INSERT INTO meta (key, value) VALUES ('dice_counted', '1') ON CONFLICT(key) DO NOTHING");
       const ctx = newCtx();
       beginGame(state, ctx);
       await this.commit(state, ctx, false);
@@ -149,6 +224,8 @@ export class GameRoom extends DurableObject<Env> {
     const state = this.load();
     if (!state) return Response.json({ error: "not started" }, { status: 404 });
     await this.catchUp(state);
+    this.ctx.waitUntil(this.syncWaiting(state).catch((e) => console.error("syncWaiting", e)));
+    this.countPastDice(state);
 
     // GET /view?player=<id> — the board as that player (or a spectator, player=0) may see it.
     if (url.pathname === "/view") {

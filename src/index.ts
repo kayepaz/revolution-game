@@ -3,6 +3,7 @@
 
 import { handleAuth, json, type AuthEnv } from "./auth";
 import { deleteExpiredLobbies, handleLobby } from "./lobby";
+import { diceStats } from "./stats";
 
 export { GameRoom } from "./game-room";
 
@@ -22,9 +23,9 @@ export default {
 
       try {
         const row = await env.DB.prepare(
-          "SELECT COUNT(*) AS tables FROM sqlite_master WHERE type = 'table' AND name IN ('players','sessions','games','game_players','login_codes')",
+          "SELECT COUNT(*) AS tables FROM sqlite_master WHERE type = 'table' AND name IN ('players','sessions','games','game_players','login_codes','dice_faces','dice_rolls')",
         ).first<{ tables: number }>();
-        result.d1 = row?.tables === 5 ? "ok" : `schema incomplete (${row?.tables ?? 0}/5 tables)`;
+        result.d1 = row?.tables === 7 ? "ok" : `schema incomplete (${row?.tables ?? 0}/7 tables)`;
       } catch (err) {
         result.d1 = `error: ${(err as Error).message}`;
       }
@@ -40,6 +41,9 @@ export default {
       const healthy = result.d1 === "ok" && typeof result.durableObject === "object";
       return json({ status: healthy ? "ok" : "degraded", ...result }, healthy ? 200 : 503);
     }
+
+    // Site-wide dice statistics (public).
+    if (url.pathname === "/api/stats/dice" && request.method === "GET") return diceStats(env);
 
     // Accounts: /api/auth/*, /api/me, /api/admin/* (RULES.md §2).
     const authResponse = await handleAuth(request, env);
