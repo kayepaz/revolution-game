@@ -162,16 +162,18 @@ test("alerts grid: each alert on or off per method", async (t) => {
   ok(emails.length === 0 && pushes.some((p) => p.url.endsWith("/mark-topic") && p.body === "Hi Mark"), "DM by ntfy only");
 
   // Browser-only inactivity alert: still scheduled (the System notice carries it to open pages), but no email or ntfy.
-  await call("Mark", "POST", "/api/me/preferences", { alerts: { inactivity: { email: false, ntfy: false, browser: true } } });
+  // Both players are set up the same way, so the check runs whoever is dealt the first turn.
+  for (const who of ["Kaye", "Mark"]) {
+    await call(who, "POST", "/api/me/preferences", { alerts: { inactivity: { email: false, ntfy: false, browser: true } } });
+  }
   r = await call("Mark", "POST", "/api/games", { name: "Browser war", map: 3, minPlayers: 2, maxPlayers: 2 });
   const bg = r[1].game.id;
   await call("Kaye", "POST", `/api/games/${bg}/join`); await settle();
   const bb = (await call("Mark", "GET", `/api/games/${bg}/board`))[1];
-  if (bb.turn.player === mark) {
-    ok(alarms.get(bg) === Date.parse(bb.turn.deadline) - 5 * 60_000, "browser-only: alert still scheduled");
-    emails.splice(0); pushes.splice(0); w.hubPushes.splice(0);
-    await w.fireAlarm(bg);
-    ok(emails.length === 0 && !pushes.some((p) => p.url.endsWith("/mark-topic")), "browser-only: no email or ntfy");
-    ok(w.hubPushes.some((p) => p.player === mark && p.notice === "inactivity"), "the System notice goes to Mark's open pages, marked inactivity");
-  }
+  const first = bb.turn.player, topic = first === mark ? "/mark-topic" : "/kaye-topic";
+  ok(alarms.get(bg) === Date.parse(bb.turn.deadline) - 5 * 60_000, "browser-only: alert still scheduled");
+  emails.splice(0); pushes.splice(0); w.hubPushes.splice(0);
+  await w.fireAlarm(bg);
+  ok(emails.length === 0 && !pushes.some((p) => p.url.endsWith(topic)), "browser-only: no email or ntfy");
+  ok(w.hubPushes.some((p) => p.player === first && p.notice === "inactivity"), "the System notice goes to their open pages, marked inactivity");
 });
