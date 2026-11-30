@@ -124,7 +124,7 @@ When a feature is released it's removed from this list and appears on the
 
 ### FR-12: Animist, an AI strategy advisor (bring your own API key)
 - **Asked by:** Kaye
-- **Status:** Requested
+- **Status:** Needs design
 - **Why:** A strategy advisor you can talk to helps players learn the game and think through their moves, while
   every move is still the player's own.
 - **Details:**
