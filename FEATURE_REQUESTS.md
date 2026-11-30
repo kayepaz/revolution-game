@@ -117,8 +117,8 @@ When a feature is released it's removed from this list and appears on the
 - **Why:** An icon takes less room than the word and is quick to spot, and the far right is where people expect to
   find their inbox.
 - **Details:**
-  - On the main menu, the **Messages** button in the top bar shows a mail (✉️ envelope) icon instead of the word
-    "Messages", and moves to the far right of the screen.
+  - On every page with the top bar (the main menu and all other pages you see when logged in), the **Messages**
+    button shows a mail (✉️ envelope) icon instead of the word "Messages", and moves to the far right of the screen.
   - The unread count stays, as a small badge on the icon.
   - Hovering over the icon (and screen readers) still says "Messages".
 
