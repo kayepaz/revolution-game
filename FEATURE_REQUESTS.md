@@ -84,6 +84,17 @@ When a feature is released it's removed from this list and appears on the
   turn or their turn is **in progress** (for example "Waiting for Mark to start his turn" or "Mark is playing
   his turn"). In non-sequential games, it says who hasn't played yet this round, and who (if anyone) is playing now.
 
+### Alert when someone joins a game you created
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** When you create a game you're waiting for players to join. An alert tells you as soon as someone does,
+  without having to keep checking.
+- **Details:**
+  - When a player joins a game you created, you get an alert (for example "Mark joined Weekend Game").
+  - It's a new row, "someone joined my game", in the alerts grid on the preferences page, so it can be turned on
+    and off for each method (email, ntfy, browser) like the other alerts.
+  - In anonymous games the alert doesn't say who joined (for example "A player joined Weekend Game").
+
 ## Planned
 
 ### Leaderboard with ratings
