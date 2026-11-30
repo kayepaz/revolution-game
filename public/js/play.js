@@ -49,6 +49,10 @@ export async function startPlay(id, g) {
   $("log").addEventListener("mouseover", (e) => setLogHover(e.target.closest("[data-c]")));
   $("log").addEventListener("mouseleave", () => setLogHover(null));
   $("log").addEventListener("focusin", (e) => setLogHover(e.target.closest("[data-c]")));
+  $("log-panel").addEventListener("click", (e) => {
+    const r = e.target.closest("[data-replay-turn]");
+    if (r) return r.dataset.replayTurn === "since" ? startReplay() : replayTurn(r.dataset.replayTurn);
+  });
   $("log").addEventListener("click", (e) => {
     const el = e.target.closest("li[data-c]");
     if (!el) return;
@@ -175,7 +179,6 @@ function onControl(e) {
   if (d === "fortify") { const n = Number($("fort-n").value); const a = { type: "fortify", from: sel.src, to: sel.dst, count: n }; sel = { src: null, dst: null }; return act(a); }
   if (d === "endTurn") { sel = { src: null, dst: null }; return act({ type: "endTurn" }); }
   if (d === "clear") { sel = { src: null, dst: null }; return render(); }
-  if (d === "replay") return startReplay();
 }
 
 function onControlInput(e) {
@@ -442,10 +445,6 @@ function renderTurnPanel() {
       html = `${body}<p class="muted small">${used}.</p><div class="row"><button class="btn primary" data-do="endTurn">End turn</button></div>`;
     }
   }
-  // FR-2: catch up on what happened since your last turn.
-  if (m && m.status === "active" && board.stage === "playing" && waitingOnMe() && !replay) {
-    html += `<div class="row replay-row"><button class="btn" data-do="replay">▶ Replay since my last turn</button></div>`;
-  }
   $("turn-title").textContent = title;
   c.innerHTML = html;
 }
@@ -557,16 +556,30 @@ function stepText(st) {
   }
 }
 
+/** Replay since my last turn: what other players did, from the server (it knows turns older than the log keeps). */
 async function startReplay() {
   stopReplay();
   let entries;
-  try { entries = (await api(`/api/games/${gameId}/replay`)).entries; } catch (err) { return say("act-msg", err.message, "error"); }
-  const steps = replaySteps(entries);
-  if (!steps.length) return say("act-msg", "Nothing has happened since your last turn.");
+  try { entries = (await api(`/api/games/${gameId}/replay`)).entries; } catch (err) { return say("log-msg", err.message, "error"); }
+  playSteps(replaySteps(entries), "Nothing has happened since your last turn.");
+}
+
+/** Replay one turn from the log. */
+function replayTurn(key) {
+  stopReplay();
+  const x = logItems(board.log ?? []).find((i) => !i.single && i.key === key);
+  if (!x) return;
+  playSteps(replaySteps([{ type: "turn", players: [x.owner] }, ...x.lines]), "Nothing to replay in that turn.");
+}
+
+function playSteps(steps, empty) {
+  say("log-msg", "");
+  if (!steps.length) return say("log-msg", empty);
   const ms = Math.max(STEP_MIN_MS, Math.min(STEP_MAX_MS, REPLAY_TOTAL_MS / steps.length));
   replay = { steps, i: 0, ms, paused: false, timer: null, step: null };
   sel = { src: null, dst: null };
   showStep();
+  $("replay-bar")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function showStep() {
@@ -592,7 +605,7 @@ function renderReplayBar() {
   if (!bar) {
     bar = document.createElement("div");
     bar.id = "replay-bar"; bar.className = "replay-bar";
-    bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Replay since your last turn");
+    bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Replay");
     bar.innerHTML = `<p class="replay-text"></p><div class="replay-ctl"><span class="replay-n"></span>
       <button type="button" class="btn" data-replay="prev" aria-label="Previous">‹</button>
       <button type="button" class="btn" data-replay="pause"></button>
@@ -644,6 +657,8 @@ function setLogHover(el) {
 }
 
 function renderLog() {
+  // Replay since my last turn: for players, once the game is under way.
+  $("replay-since").hidden = !(me() && board.stage !== "draft");
   const entries = board.log ?? [];
   const key = `${entries[0]?.seq ?? 0}:${entries.length}`;
   if (key === logKey) return; // unchanged: keep what's open and where it's scrolled
@@ -664,7 +679,8 @@ function renderLog() {
     const n = x.lines.length;
     return `<li class="turn"><details data-key="${x.key}"${open ? " open" : ""}>
       <summary${all.length ? ` data-c="${all.join(",")}"` : ""}><time>${fmt(x.at)}</time><span><span class="who">${esc(nameOf(x.owner))}</span>'s turn${x.partial ? " (continued)" : ""}<span class="muted">${x.round ? ` · round ${x.round}` : ""} · ${n} ${n === 1 ? "event" : "events"}</span></span></summary>
-      <ul class="log">${x.lines.map(line).join("") || `<li class="muted"><span>Nothing yet.</span></li>`}</ul></details></li>`;
+      <ul class="log">${x.lines.map(line).join("") || `<li class="muted"><span>Nothing yet.</span></li>`}</ul></details>${n ? `
+      <button type="button" class="btn turn-replay" data-replay-turn="${x.key}" aria-label="Replay ${esc(nameOf(x.owner))}'s turn${x.round ? `, round ${x.round}` : ""}" title="Replay this turn">▶ Replay</button>` : ""}</li>`;
   }).join("");
   const el = $("log"), top = el.scrollTop;
   el.innerHTML = html || `<li class="muted">Nothing yet.</li>`;

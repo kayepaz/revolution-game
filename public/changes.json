@@ -2,6 +2,14 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.16.0",
+      "date": "2026-11-30",
+      "changes": [
+        { "type": "new", "text": "Replay any turn: every turn in the game log has a Replay button on its heading that plays that turn back step by step on the map." },
+        { "type": "improved", "text": "\"Replay since my last turn\" has moved to the top of the game log, and you can use it any time, not only on your turn." }
+      ]
+    },
+    {
       "version": "0.15.0",
       "date": "2026-11-30",
       "changes": [
