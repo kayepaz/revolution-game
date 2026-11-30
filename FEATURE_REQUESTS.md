@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-13
+**Next number:** FR-14
 
 ### Template
 
@@ -140,6 +140,17 @@ When a feature is released it's removed from this list and appears on the
     *name of provider*". It's a link that opens the exact data that was sent.
 - **To work out:** which AI labs count as compatible; how API keys are stored safely (never shown again or sent
   to anyone but that AI lab); whether the "Uses AI" bubble shows in anonymous games, where players' names are hidden.
+
+### FR-13: "Next Phase" button in the bottom right of the turn box
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** The button that moves you on to the next phase changes wording and position from phase to phase. One
+  button, always in the same place and always worded the same way, is quicker to find and makes it clear where
+  you're going next.
+- **Details:**
+  - The button that moves on to the next phase is always in the **bottom right corner** of the turn box.
+  - It always says **"Next Phase: *phase name*"**, for example "Next Phase: Reinforce" (replacing "Skip, go to
+    reinforce" / "Done, go to reinforce") and "Next Phase: Fortify" (replacing "Go to fortify").
 
 ## Planned
 
