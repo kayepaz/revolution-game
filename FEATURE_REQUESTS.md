@@ -32,6 +32,7 @@ Each idea has a **status**:
 | Planned | The project leads want it; it's in the queue |
 | Needs design | Wanted, but the details have to be worked out first |
 | In progress | Being built |
+| Rejected | Not going to be built; kept in [Rejected](#rejected) with the reason |
 
 When a feature is released it's removed from this list and appears on the
 [Changes page](https://revolutiongame.com/changes.html) with the version it came in.
@@ -105,9 +106,15 @@ When a feature is released it's removed from this list and appears on the
 - **Details:** To work out: how teams are formed, shared victory, fortifying into a teammate's country, how cards
   work between teammates, and turn order.
 
+## Rejected
+
+Ideas the project leads decided not to build, kept here for history.
+
 ### Alerts in the browser when the site is closed
-- **Status:** Requested
+- **Status:** Rejected
 - **Why:** Browser alerts only show while a Revolution Game page is open. Real push notifications would arrive
   like a phone app's, with the site closed.
 - **Details:** Uses the browser's push notifications. On iPhone this only works once the site is added to the
   home screen.
+- **Reason:** Want to avoid the complexities of app installations on mobile devices. You can use a feature such
+  as [ntfy](https://ntfy.sh) to handle smartphone alerts if desired.
