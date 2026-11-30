@@ -138,6 +138,9 @@ export interface Player {
   alert_browser_game_end: number;
   alert_browser_dm: number;
   alert_browser_inactivity: number;
+  alert_email_join: number;
+  alert_ntfy_join: number;
+  alert_browser_join: number;
   alert_quiet_when_active: number;
   inactivity_alert_minutes: number;
   ntfy_test_at: string | null;
@@ -148,6 +151,7 @@ const PLAYER_COLS =
   "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.alert_dm, " +
   "p.alert_ntfy_turn, p.alert_ntfy_game_start, p.alert_ntfy_game_end, p.alert_ntfy_dm, p.alert_email_inactivity, p.alert_ntfy_inactivity, " +
   "p.alert_browser_turn, p.alert_browser_game_start, p.alert_browser_game_end, p.alert_browser_dm, p.alert_browser_inactivity, " +
+  "p.alert_email_join, p.alert_ntfy_join, p.alert_browser_join, " +
   "p.alert_quiet_when_active, p.inactivity_alert_minutes, p.ntfy_test_at";
 
 /**
@@ -158,6 +162,7 @@ export const ALERT_GRID = {
   turn: { email: "alert_email_turn", ntfy: "alert_ntfy_turn", browser: "alert_browser_turn" },
   gameStart: { email: "alert_email_game_start", ntfy: "alert_ntfy_game_start", browser: "alert_browser_game_start" },
   gameEnd: { email: "alert_email_game_end", ntfy: "alert_ntfy_game_end", browser: "alert_browser_game_end" },
+  join: { email: "alert_email_join", ntfy: "alert_ntfy_join", browser: "alert_browser_join" },
   dm: { email: "alert_dm", ntfy: "alert_ntfy_dm", browser: "alert_browser_dm" },
   inactivity: { email: "alert_email_inactivity", ntfy: "alert_ntfy_inactivity", browser: "alert_browser_inactivity" },
 } as const satisfies Record<string, Record<AlertMethod, keyof Player>>;

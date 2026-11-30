@@ -25,7 +25,9 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   const g = r[1].game.id;
   r = await call('Mark', 'POST', `/api/games/${g}/join`); await settle();
   ok(r[1].game.status === 'active', 'full lobby starts');
-  const startEmails = emails.splice(0);
+  // The creator also hears that Mark joined (FR-5); that's not a start email.
+  ok(emails.some((e) => e.to === 'kaye@example.com' && e.subject === 'Mark joined Test war (2 of 2 seats filled).'), 'Kaye hears that Mark joined');
+  const startEmails = emails.splice(0).filter((e) => !/ joined /.test(e.subject));
   // First player: one merged "your turn" email. The other only gets "game started" if that preference is on (Mark's is off).
   const bb = (await call('Kaye', 'GET', `/api/games/${g}/board`))[1];
   const expected = bb.turn.player === 1 ? 1 : 2;

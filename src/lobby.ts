@@ -3,6 +3,8 @@
 // GameRoom Durable Object, which is only reached through this Worker.
 
 import { touch } from "./activity";
+import { sendAlerts } from "./alerts";
+import { postSystem, type ChatEnv } from "./chat";
 import { currentPlayer, HttpError, json, readBody, type AuthEnv, type Player } from "./auth";
 import { isLimitError, limitResponse } from "./limits";
 import { ConfigError, defaultConfig, validateConfig, type GameConfig } from "./config";
@@ -263,6 +265,7 @@ async function joinGame(request: Request, env: LobbyEnv, id: string) {
     throw err;
   }
   if (inserted.meta.changes !== 1) throw new HttpError(409, "That game is full or has started.");
+  await alertCreator(env, g, me, seats.length + 1);
 
   // §4.5: start automatically when every seat is filled.
   const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM game_players WHERE game_id = ?").bind(id).first<{ n: number }>();
@@ -272,6 +275,20 @@ async function joinGame(request: Request, env: LobbyEnv, id: string) {
   }
 
   return getGame(request, env, id);
+}
+
+/**
+ * FR-5 (RULES.md §13): tell the game's creator that someone joined. Anonymous games don't say who.
+ * Email/ntfy per their alerts grid, and a System message (which also carries the browser alert).
+ */
+async function alertCreator(env: LobbyEnv, g: GameRow, joiner: Player, filled: number) {
+  if (g.creator_id === joiner.id) return;
+  const anonymous = (JSON.parse(g.config_json) as GameConfig).anonymous;
+  const text = `${anonymous ? "A player" : joiner.name} joined ${g.name} (${filled} of ${g.max_players} seats filled).`;
+  const alerts = [{ kind: "join" as const, players: [g.creator_id], text }];
+  const jobs = [sendAlerts(env, g.id, alerts)];
+  if ("HUB" in env) jobs.push(postSystem(env as unknown as ChatEnv, [{ players: [g.creator_id], text, gameId: g.id, notice: "join" }]));
+  for (const o of await Promise.allSettled(jobs)) if (o.status === "rejected") console.error("join alert failed", g.id, String(o.reason));
 }
 
 async function leaveGame(request: Request, env: LobbyEnv, id: string) {
@@ -327,6 +344,18 @@ async function board(request: Request, env: LobbyEnv, id: string) {
   const since = new URL(request.url).searchParams.get("since");
   const res = await stub(env, id).fetch(`https://game/view?player=${isPlayer ? me.id : 0}${since !== null ? `&since=${Number(since)}` : ""}`);
   if (!res.ok) throw new HttpError(502, "Couldn't load the board.");
+  return json(await res.json());
+}
+
+/** GET /api/games/:id/replay — what happened since your last turn, for the "Replay" button (FR-2). Players only. */
+async function replay(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  const seats = (await seatsFor(env, [id])).get(id)!;
+  if (!seats.some((s) => s.player_id === me.id)) throw new HttpError(403, "Only players in this game have a last turn to replay from.");
+  if (g.status !== "active" && g.status !== "finished") throw new HttpError(409, "This game hasn't started yet.");
+  const res = await stub(env, id).fetch(`https://game/replay?player=${me.id}`);
+  if (!res.ok) throw new HttpError(502, "Couldn't load the replay.");
   return json(await res.json());
 }
 
@@ -415,11 +444,12 @@ export async function handleLobby(request: Request, env: LobbyEnv): Promise<Resp
       if (method === "POST") return await createGame(request, env);
     }
 
-    const m = path.match(/^\/api\/games\/([a-z0-9]{6,16})(?:\/(join|leave|start|cancel|board|action))?$/);
+    const m = path.match(/^\/api\/games\/([a-z0-9]{6,16})(?:\/(join|leave|start|cancel|board|action|replay))?$/);
     if (m) {
       const [, id, action] = m;
       if (!action && method === "GET") return await getGame(request, env, id);
       if (action === "board" && method === "GET") return await board(request, env, id);
+      if (action === "replay" && method === "GET") return await replay(request, env, id);
       if (method === "POST" && action === "join") return await joinGame(request, env, id);
       if (method === "POST" && action === "leave") return await leaveGame(request, env, id);
       if (method === "POST" && action === "start") return await startEarly(request, env, id);

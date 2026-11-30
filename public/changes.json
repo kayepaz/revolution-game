@@ -2,6 +2,17 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.15.0",
+      "date": "2026-11-30",
+      "changes": [
+        { "type": "new", "text": "The game log is grouped by turn: open \"Mark's turn\" to see everything that happened in it. Point at a line (or tap it) to light up its countries in yellow on the map." },
+        { "type": "new", "text": "\"Replay since my last turn\": a button on your turn that plays back, step by step on the map, what the other players did since you last played." },
+        { "type": "improved", "text": "When it isn't your turn, the game says whether it's waiting for the player to start their turn or they're already playing it (and what they're doing)." },
+        { "type": "new", "text": "New alert when someone joins a game you created, by email, ntfy or browser; turn it on or off in the alerts grid on the Preferences page." },
+        { "type": "improved", "text": "New games start with a 7-day turn timer instead of 1 day. You can still change it when creating a game." }
+      ]
+    },
+    {
       "version": "0.14.1",
       "date": "2026-11-30",
       "changes": [

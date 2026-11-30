@@ -49,24 +49,6 @@ When a feature is released it's removed from this list and appears on the
 
 ## Requested
 
-### FR-1: Turn-by-turn game log, with countries highlighted on the map
-- **Asked by:** Mark
-- **Status:** Requested
-- **Why:** The game log is one long list. Grouping it by turn makes it much easier to follow what each player did.
-- **Details:**
-  - All lines from one turn are grouped under a heading like "Mark's turn", with a list you can open and close
-    showing everything that happened in that turn.
-  - System lines and other messages that aren't part of a turn are shown as they are, not in a group.
-  - Pointing at a log line that involves countries (an attack, a conquest, a fortify move) highlights those
-    countries on the map in yellow, so they're easy to find.
-
-### FR-2: "Previously on…": a replay of what happened since your last turn
-- **Asked by:** Mark
-- **Status:** Requested
-- **Why:** In a slow game a lot can change between your turns. A short animation catches you up at a glance.
-- **Details:** When you start a turn, a short animation plays on the map showing what happened in all the
-  turns since you last played this game: attacks, conquests, troops moving.
-
 ### FR-3: Quick tournaments with weekly winners and prizes
 - **Asked by:** Mark
 - **Status:** Needs design
@@ -82,34 +64,6 @@ When a feature is released it's removed from this list and appears on the
 - **To work out:** exactly how turns are scored; which games count (all games, or tournament games only);
   how to stop it being gamed (for example by players feeding each other easy wins); what the currency or prize
   is and what it can be used for.
-
-### FR-4: Clearer "whose turn" when it isn't yours
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** When you open a game and it isn't your turn, it should be obvious who the game is waiting for and
-  whether they've started.
-- **Details:** The game page says whose turn it is and whether the game is **waiting for them to start** their
-  turn or their turn is **in progress** (for example "Waiting for Mark to start his turn" or "Mark is playing
-  his turn"). In non-sequential games, it says who hasn't played yet this round, and who (if anyone) is playing now.
-
-### FR-5: Alert when someone joins a game you created
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** When you create a game you're waiting for players to join. An alert tells you as soon as someone does,
-  without having to keep checking.
-- **Details:**
-  - When a player joins a game you created, you get an alert (for example "Mark joined Weekend Game").
-  - It's a new row, "someone joined my game", in the alerts grid on the preferences page, so it can be turned on
-    and off for each method (email, ntfy, browser) like the other alerts.
-  - In anonymous games the alert doesn't say who joined (for example "A player joined Weekend Game").
-
-### FR-6: Default timers of 7 days for new games
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** A longer default gives players more time for each turn before they're skipped.
-- **Details:** When you create a game, the timer starts at **7 days** instead of 1 day: the skip timer in
-  sequential games, and the turn timer in non-sequential games. You can still change them (from 1 hour up to
-  30 days for the skip timer, 14 days for the turn timer). Games that already exist keep their timers.
 
 ### FR-11: Mail icon for Messages, on the far right of the top bar
 - **Asked by:** Kaye

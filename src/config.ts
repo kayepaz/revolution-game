@@ -45,8 +45,8 @@ export function defaultConfig(map: number | "random" = "random"): GameConfig {
   return {
     style: "single",
     turnMode: "sequential",
-    skipTimerDays: 1,
-    turnTimerDays: 1,
+    skipTimerDays: 7, // FR-6: a week per turn by default
+    turnTimerDays: 7,
     maxConsecutiveSkips: 3,
     map,
     dice: "d6",
