@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.14.1",
+      "date": "2026-11-30",
+      "changes": [
+        { "type": "improved", "text": "When attacking from a country with 2 or 3 armies, the game explains why you can't roll more dice: one army always stays behind, so 3 dice need 4 armies." }
+      ]
+    },
+    {
       "version": "0.14.0",
       "date": "2026-11-30",
       "changes": [
