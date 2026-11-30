@@ -16,6 +16,21 @@ import { viewFor, visibleCountries } from "./engine/view";
 
 const LOG_IN_VIEW = 60;
 
+/** Dice stats keys for the attack rolls in some log entries: "f|sides|face" and "r|sides|…", with counts. */
+function diceTally(sides: number, log: LogEntry[]) {
+  const out = new Map<string, number>();
+  const add = (k: string) => out.set(k, (out.get(k) ?? 0) + 1);
+  const pattern = (dice: number[]) =>
+    dice.length === 1 ? "single" : new Set(dice).size === 1 ? "same" : new Set(dice).size === dice.length ? "different" : "pair";
+  for (const e of log) {
+    if (e.type !== "attack") continue;
+    const a = e.attacker as number[], d = e.defender as number[];
+    for (const f of [...a, ...d]) add(`f|${sides}|${f}`);
+    add(`r|${sides}|${a.length}|${d.length}|${e.attackerLost}|${e.defenderLost}|${pattern(a)}|${pattern(d)}`);
+  }
+  return out;
+}
+
 export class GameRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -92,15 +107,7 @@ export class GameRoom extends DurableObject<Env> {
 
   /** Tallies every attack roll in this batch of log entries. */
   private countDice(state: GameState, log: LogEntry[]) {
-    const sides = state.diceSides;
-    const pattern = (dice: number[]) =>
-      dice.length === 1 ? "single" : new Set(dice).size === 1 ? "same" : new Set(dice).size === dice.length ? "different" : "pair";
-    for (const e of log) {
-      if (e.type !== "attack") continue;
-      const a = e.attacker as number[], d = e.defender as number[];
-      for (const f of [...a, ...d]) this.bump(`f|${sides}|${f}`);
-      this.bump(`r|${sides}|${a.length}|${d.length}|${e.attackerLost}|${e.defenderLost}|${pattern(a)}|${pattern(d)}`);
-    }
+    for (const [k, n] of diceTally(state.diceSides, log)) this.bump(k, n);
   }
 
   /** Games started before dice stats existed: count the rolls already in their log, once. */
@@ -230,6 +237,38 @@ export class GameRoom extends DurableObject<Env> {
       server.serializeAttachment({ player: Number(url.searchParams.get("player") ?? 0) });
       this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
       return new Response(null, { status: 101, webSocket: client });
+    }
+
+    // POST /delete — an admin deleted the game (src/admin-games.ts). Stops the timers, empties this
+    // object, closes the game page sockets, and returns the dice rolls it had added to the
+    // site-wide stats so the Worker can take them back out. Repeating it returns nothing.
+    if (url.pathname === "/delete" && request.method === "POST") {
+      const state = this.load();
+      const tally = new Map<string, number>();
+      if (state) {
+        const pending = new Map(this.ctx.storage.sql.exec<{ k: string; n: number }>("SELECT k, n FROM dice_pending").toArray().map((r) => [r.k, r.n]));
+        // Rolls in the log were counted (dice_counted) unless the game predates dice stats and
+        // was never reopened; anything still pending never reached D1.
+        if (this.ctx.storage.sql.exec("SELECT 1 FROM meta WHERE key = 'dice_counted'").toArray().length) {
+          const log = this.ctx.storage.sql.exec<{ entry: string }>("SELECT entry FROM log").toArray().map((r) => JSON.parse(r.entry) as LogEntry);
+          for (const [k, n] of diceTally(state.diceSides, log)) tally.set(k, n - (pending.get(k) ?? 0));
+        }
+      }
+      await this.ctx.storage.deleteAlarm();
+      this.ctx.storage.sql.exec("DELETE FROM meta");
+      this.ctx.storage.sql.exec("DELETE FROM log");
+      this.ctx.storage.sql.exec("DELETE FROM dice_pending");
+      for (const ws of this.ctx.getWebSockets()) {
+        try { ws.send(JSON.stringify({ type: "deleted" })); ws.close(4000, "game deleted"); } catch { /* closing */ }
+      }
+      const faces: [number, number, number][] = [], rolls: [number, number, number, number, number, string, string, number][] = [];
+      for (const [k, n] of tally) {
+        if (n <= 0) continue;
+        const p = k.split("|");
+        if (p[0] === "f") faces.push([Number(p[1]), Number(p[2]), n]);
+        else rolls.push([Number(p[1]), Number(p[2]), Number(p[3]), Number(p[4]), Number(p[5]), p[6], p[7], n]);
+      }
+      return Response.json({ faces, rolls });
     }
 
     // POST /chat — a new or changed game chat message, for everyone on the page except those who blocked the author.

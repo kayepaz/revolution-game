@@ -2,6 +2,7 @@
 // Static pages in ./public are served directly; this code only handles /api/*.
 
 import { handlePlayers } from "./activity";
+import { handleAdminGames } from "./admin-games";
 import { handleAuth, json, type AuthEnv } from "./auth";
 import { handleChat } from "./chat";
 import { deleteExpiredLobbies, handleLobby, removeBannedPlayer } from "./lobby";
@@ -78,6 +79,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (url.pathname === "/api/stats/dice" && request.method === "GET") return diceStats(env);
 
   // Accounts: /api/auth/*, /api/me, /api/admin/* (RULES.md §2).
+  // Before handleAuth, which answers every other /api/admin/* path.
+  const adminGamesResponse = await handleAdminGames(request, env);
+  if (adminGamesResponse) return adminGamesResponse;
+
   const authResponse = await handleAuth(request, { ...env, onBanned: (id) => removeBannedPlayer(env, id) });
   if (authResponse) return authResponse;
 

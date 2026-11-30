@@ -537,7 +537,7 @@ async function ntfyTest(request: Request, env: AuthEnv) {
 
 // ---------------------------------------------------------------- admin (§2.4)
 
-async function requireAdmin(request: Request, env: AuthEnv) {
+export async function requireAdmin(request: Request, env: AuthEnv) {
   const player = await requirePlayer(request, env);
   if (player.is_admin !== 1) throw new HttpError(403, "Admins only.");
   return player;

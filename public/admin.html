@@ -49,6 +49,18 @@
     .setup { color:var(--muted); font-size:.9rem; border:1px dashed var(--line); border-radius:8px; padding:.7rem .9rem; }
     .setup code { color:var(--fg); }
     [hidden] { display:none !important; }
+    button.danger { background:#7a2418; border-color:#a3321f; color:#fff; }
+    .status { font-size:.78rem; padding:.1rem .5rem; border-radius:99px; border:1px solid var(--line); white-space:nowrap; }
+    .status.active { color:var(--ok); border-color:#2f4627; } .status.lobby { color:#d9a441; border-color:#4d3b18; }
+    .status.cancelled { color:var(--muted); }
+    td .sub { color:var(--muted); font-size:.8rem; }
+    #game-rows a { color:var(--fg); text-decoration-color:var(--accent); }
+    dialog { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:12px; padding:1.3rem 1.4rem; max-width:min(30rem, calc(100vw - 2rem)); }
+    dialog h1 { font:700 1.35rem Georgia, serif; margin:0 0 .6rem; }
+    dialog ul { margin:.4rem 0 .8rem; padding-left:1.2rem; color:var(--muted); font-size:.9rem; }
+    dialog::backdrop { background:#000a; overflow:hidden; overscroll-behavior:contain; }
+    dialog:modal { overscroll-behavior:contain; }
+    .dialog-actions { display:flex; gap:.6rem; justify-content:flex-end; margin-top:1rem; }
     @media (max-width: 700px) { th.hide, td.hide { display:none; } }
   </style>
   <script src="/js/preview-banner.js" defer></script>
@@ -104,7 +116,25 @@
       <tbody id="rows"></tbody>
     </table>
     <p class="empty" id="empty" hidden>No players found.</p>
+
+    <h2 style="font:700 1.2rem Georgia, serif;margin:1.8rem 0 .5rem">Games</h2>
+    <p class="msg" id="games-msg" role="status"></p>
+    <table>
+      <thead><tr><th>Game</th><th>Status</th><th class="hide">Players</th><th class="hide">Created</th><th class="hide">Chat</th><th>Actions</th></tr></thead>
+      <tbody id="game-rows"></tbody>
+    </table>
+    <p class="empty" id="games-empty" hidden>No games.</p>
   </div>
+
+  <!-- Delete a game: a native modal (opened with showModal(), Cancel focused first). -->
+  <dialog id="delete-game" aria-labelledby="delete-game-title" aria-describedby="delete-game-what">
+    <h1 id="delete-game-title">Delete this game?</h1>
+    <div id="delete-game-what"></div>
+    <form method="dialog" class="dialog-actions">
+      <button value="delete" class="danger">Delete for good</button>
+      <button value="cancel" autofocus>Cancel</button>
+    </form>
+  </dialog>
 </main>
 
 <script>
@@ -221,6 +251,54 @@ $("usage-refresh").onclick = () => loadUsage(true);
 
 $("search").onsubmit = (e) => { e.preventDefault(); say(""); load().catch((err) => say(err.message, "error")); };
 
+// ---------------------------------------------------------------- games (delete)
+
+let games = [];
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const statusLabel = { lobby: "Lobby", active: "Playing", finished: "Finished", cancelled: "Cancelled" };
+const when = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
+
+async function loadGames() {
+  games = (await api("/api/admin/games")).games;
+  $("games-empty").hidden = games.length > 0;
+  $("game-rows").innerHTML = games.map((g) => `<tr>
+    <td><a href="/game.html?id=${esc(g.id)}">${esc(g.name)}</a><div class="sub">by ${esc(g.creator)}${g.winner ? ` · won by ${esc(g.winner)}` : ""}</div></td>
+    <td><span class="status ${esc(g.status)}">${statusLabel[g.status] ?? esc(g.status)}</span></td>
+    <td class="hide">${g.players.map(esc).join(", ")}</td>
+    <td class="hide when">${when(g.createdAt)}</td>
+    <td class="hide">${g.messages}</td>
+    <td><button type="button" class="danger" data-delete="${esc(g.id)}">Delete</button></td>
+  </tr>`).join("");
+}
+
+let deleting = null;
+$("game-rows").addEventListener("click", (e) => {
+  const id = e.target.closest("[data-delete]")?.dataset.delete;
+  const g = games.find((x) => x.id === id);
+  if (!g) return;
+  deleting = g;
+  $("delete-game-title").textContent = `Delete “${g.name}”?`;
+  $("delete-game-what").innerHTML = `<p>This can't be undone. It removes:</p><ul>
+    <li>the game, its board and its log${g.status === "active" ? " (it's still being played)" : ""}</li>
+    <li>its game chat (${g.messages} message${g.messages === 1 ? "" : "s"}), direct chats started from it while it was anonymous, and System messages about it</li>
+    <li>its dice rolls from the dice stats</li>
+    ${g.status === "finished" ? "<li>the games played, won and lost it added to each player's stats</li>" : ""}
+  </ul>`;
+  $("delete-game").showModal();
+});
+$("delete-game").addEventListener("close", async () => {
+  const dlg = $("delete-game"), choice = dlg.returnValue;
+  dlg.returnValue = "";
+  const g = deleting; deleting = null;
+  if (choice !== "delete" || !g) return;
+  const out = $("games-msg");
+  try {
+    await api(`/api/admin/games/${encodeURIComponent(g.id)}/delete`, { confirm: g.name });
+    out.textContent = `Deleted “${g.name}”.`; out.className = "msg ok";
+    await loadGames();
+  } catch (err) { out.textContent = err.message; out.className = "msg error"; }
+});
+
 $("settings").onsubmit = async (e) => {
   e.preventDefault();
   const out = $("settings-msg");
@@ -252,7 +330,7 @@ api("/api/me").then((r) => {
   me = r.player;
   import("/js/common.js").then((m) => m.renderNav(me, "admin"));
   if (!me.isAdmin) { $("denied").textContent = "Admins only."; $("denied").hidden = false; return; }
-  $("page").hidden = false; loadUsage(); loadSettings().catch(() => {}); return load();
+  $("page").hidden = false; loadUsage(); loadSettings().catch(() => {}); loadGames().catch((err) => { $("games-msg").textContent = err.message; $("games-msg").className = "msg error"; }); return load();
 }).catch((err) => {
   if (err.status === 401) location.href = "/login.html";
   else { $("page").hidden = false; say(err.message, "error"); }

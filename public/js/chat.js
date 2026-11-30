@@ -402,6 +402,7 @@ export function mountGameChat(container, gameId, { onBoard, onLive } = {}) {
   liveSocket(`/api/chat/games/${encodeURIComponent(gameId)}/live`, {
     onMessage: (data) => {
       if (data.type === "board") return onBoard?.(data.seq);
+      if (data.type === "deleted") { location.replace("/menu.html"); return; } // an admin deleted this game
       if (data.message) { addMessages([data.message]); changed(); }
     },
     onOpen: () => { onLive?.(true); if (channelId) load().catch(() => {}); },
