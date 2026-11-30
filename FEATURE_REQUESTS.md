@@ -41,7 +41,7 @@ When a feature is released it's removed from this list and appears on the
 ## Requested
 
 ### Turn-by-turn game log, with countries highlighted on the map
-- **Asked by:** Kaye
+- **Asked by:** Mark
 - **Status:** Requested
 - **Why:** The game log is one long list. Grouping it by turn makes it much easier to follow what each player did.
 - **Details:**
@@ -52,14 +52,14 @@ When a feature is released it's removed from this list and appears on the
     countries on the map in yellow, so they're easy to find.
 
 ### "Previously on…": a replay of what happened since your last turn
-- **Asked by:** Kaye
+- **Asked by:** Mark
 - **Status:** Requested
 - **Why:** In a slow game a lot can change between your turns. A short animation catches you up at a glance.
 - **Details:** When you start a turn, a short animation plays on the map showing what happened in all the
   turns since you last played this game: attacks, conquests, troops moving.
 
 ### Quick tournaments with weekly winners and prizes
-- **Asked by:** Kaye
+- **Asked by:** Mark
 - **Status:** Needs design
 - **Why:** New players arrive excited. A tournament they can join straight away, and see themselves move up
   in every day, keeps that excitement going, where a long tournament made of whole games would take too long.
