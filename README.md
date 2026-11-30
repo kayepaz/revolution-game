@@ -6,6 +6,10 @@ Revolution Game is a free, turn-based strategy game for 2–10 players that you 
 
 Games are asynchronous, so turns can last hours or days. Play a few moves over coffee, get a ping when it's your turn again, and keep a dozen games going at once.
 
+> **💡 Have an idea for the game?** See **[FEATURE_REQUESTS.md](FEATURE_REQUESTS.md)**. To suggest a new feature,
+> submit a pull request that adds it to that file (edit it right on GitHub; no coding needed), or send your
+> suggestion to one of the admins, Kaye Pasenau or Mark Baumback.
+
 ## A bit of history
 
 Revolution Game first launched at **revolutiongame.com in 2001**. It was hand-coded in classic ASP with no frameworks, ran on Windows Server, and stored everything in a Microsoft Access database. For its 25th anniversary, the game is being rebuilt from the ground up. The rules and maps are reconstructed from the original descriptions, database and artwork, and it runs on a modern platform.
@@ -50,6 +54,7 @@ lists what's new in each version, from a player's point of view.
 Revolution Game is open source under the **GNU AGPL-3.0** licence. It's led jointly by **Kaye Pasenau** and **Mark Baumback**. Bug reports, ideas and pull requests are welcome.
 
 - Full rules: [RULES.md](RULES.md)
+- Feature requests and what's planned: [FEATURE_REQUESTS.md](FEATURE_REQUESTS.md)
 - Maps: [maps/README.md](maps/README.md) · [interactive viewer](https://kayepaz.github.io/revolution-game/viewer/)
 - Hosting, deploys and database: [INFRASTRUCTURE.md](INFRASTRUCTURE.md)
 - Play: [revolutiongame.com](https://revolutiongame.com)
