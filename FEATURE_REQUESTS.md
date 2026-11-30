@@ -13,10 +13,18 @@ Ideas for what Revolution Game should do next. Anyone can add to this list.
 Bugs (something that doesn't work the way it should) are welcome too: describe what you did, what you
 expected, and what happened.
 
+### Numbers
+
+Every request has a number, like **FR-7**, so it's easy to refer to. A number stays with its request for good
+and is never reused, even after the request is released or rejected. A new request takes the next number;
+if you're not sure what it is, write `FR-?` and a project lead will fill it in.
+
+**Next number:** FR-11
+
 ### Template
 
 ```markdown
-### Short name of the idea
+### FR-?: Short name of the idea
 - **Asked by:** your name (or player name)
 - **Why:** what it would make better or more fun
 - **Details:** how you picture it working
@@ -41,7 +49,7 @@ When a feature is released it's removed from this list and appears on the
 
 ## Requested
 
-### Turn-by-turn game log, with countries highlighted on the map
+### FR-1: Turn-by-turn game log, with countries highlighted on the map
 - **Asked by:** Mark
 - **Status:** Requested
 - **Why:** The game log is one long list. Grouping it by turn makes it much easier to follow what each player did.
@@ -52,14 +60,14 @@ When a feature is released it's removed from this list and appears on the
   - Pointing at a log line that involves countries (an attack, a conquest, a fortify move) highlights those
     countries on the map in yellow, so they're easy to find.
 
-### "Previously on…": a replay of what happened since your last turn
+### FR-2: "Previously on…": a replay of what happened since your last turn
 - **Asked by:** Mark
 - **Status:** Requested
 - **Why:** In a slow game a lot can change between your turns. A short animation catches you up at a glance.
 - **Details:** When you start a turn, a short animation plays on the map showing what happened in all the
   turns since you last played this game: attacks, conquests, troops moving.
 
-### Quick tournaments with weekly winners and prizes
+### FR-3: Quick tournaments with weekly winners and prizes
 - **Asked by:** Mark
 - **Status:** Needs design
 - **Why:** New players arrive excited. A tournament they can join straight away, and see themselves move up
@@ -75,7 +83,7 @@ When a feature is released it's removed from this list and appears on the
   how to stop it being gamed (for example by players feeding each other easy wins); what the currency or prize
   is and what it can be used for.
 
-### Clearer "whose turn" when it isn't yours
+### FR-4: Clearer "whose turn" when it isn't yours
 - **Asked by:** Kaye
 - **Status:** Requested
 - **Why:** When you open a game and it isn't your turn, it should be obvious who the game is waiting for and
@@ -84,7 +92,7 @@ When a feature is released it's removed from this list and appears on the
   turn or their turn is **in progress** (for example "Waiting for Mark to start his turn" or "Mark is playing
   his turn"). In non-sequential games, it says who hasn't played yet this round, and who (if anyone) is playing now.
 
-### Alert when someone joins a game you created
+### FR-5: Alert when someone joins a game you created
 - **Asked by:** Kaye
 - **Status:** Requested
 - **Why:** When you create a game you're waiting for players to join. An alert tells you as soon as someone does,
@@ -95,7 +103,7 @@ When a feature is released it's removed from this list and appears on the
     and off for each method (email, ntfy, browser) like the other alerts.
   - In anonymous games the alert doesn't say who joined (for example "A player joined Weekend Game").
 
-### Default timers of 7 days for new games
+### FR-6: Default timers of 7 days for new games
 - **Asked by:** Kaye
 - **Status:** Requested
 - **Why:** A longer default gives players more time for each turn before they're skipped.
@@ -105,7 +113,7 @@ When a feature is released it's removed from this list and appears on the
 
 ## Planned
 
-### Leaderboard with ratings
+### FR-7: Leaderboard with ratings
 - **Status:** Needs design
 - **Why:** Wins and losses alone don't show who's strongest. A rating rewards beating strong players.
 - **Details:** An Elo-style rating for every player, updated when a game ends, on a leaderboard page and in the
@@ -113,13 +121,13 @@ When a feature is released it's removed from this list and appears on the
   head-to-head results between every pair of players, where the winner beats everyone and players knocked out
   later beat those knocked out earlier).
 
-### Open sign-up to everyone
+### FR-8: Open sign-up to everyone
 - **Status:** Planned
 - **Why:** The game is in a limited beta. Opening it up lets anyone play.
 - **Details:** Remove the beta password from sign-up, allow login emails to any address (this needs Cloudflare's
   paid plan), add privacy policy and terms pages, and let players delete their account.
 
-### Team games
+### FR-9: Team games
 - **Status:** Needs design
 - **Why:** Playing with friends against other teams. The Team option already shows (greyed out) when creating a game.
 - **Details:** To work out: how teams are formed, shared victory, fortifying into a teammate's country, how cards
@@ -129,7 +137,7 @@ When a feature is released it's removed from this list and appears on the
 
 Ideas the project leads decided not to build, kept here for history.
 
-### Alerts in the browser when the site is closed
+### FR-10: Alerts in the browser when the site is closed
 - **Status:** Rejected
 - **Why:** Browser alerts only show while a Revolution Game page is open. Real push notifications would arrive
   like a phone app's, with the site closed.
