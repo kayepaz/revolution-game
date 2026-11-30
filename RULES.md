@@ -58,6 +58,7 @@ Each player account has:
   - Lobbies they joined: they are taken out, and their seat reopens.
   - Lobbies they created: cancelled.
   - Unbanning doesn't undo any of this.
+- Admins can **delete any game** (lobby, running or finished) from the list of games on the admin page, after confirming. It can't be undone, and everything from the game goes with it: its board, log and timers; its game chat, any direct chats started from it while it was anonymous, and the System messages about it; its dice rolls from the dice stats; and, if it had finished, the games played, won and lost it added to each player's stats. Anyone with the game open is sent back to the games menu.
 
 ### 2.5 Active players and the players page
 - A player is **active** if they did something on the site in the last **15 minutes**: loaded a page, clicked, typed, tapped or scrolled, made a move or sent a message. A tab left open on its own doesn't count (background board checks and the chat connection aren't actions). Admins can change the 15 minutes on the admin page (1–1440). This is separate from the game's 15-minute idle lock (§11.2), which stays 15 minutes.
