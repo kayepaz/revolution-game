@@ -55,6 +55,12 @@ see the version: it's at the bottom of every page and links to the **Changes** p
   pull request that changes `src/`, `public/` or `maps/` without a higher version (unless it says
   `Changelog: none`).
 
+## Feature requests
+
+`FEATURE_REQUESTS.md` is the backlog: ideas from players and the project leads, with a status. When you
+build one, mark it **In progress** in your pull request; when it ships, remove it from that file and add it
+to `public/changes.json` (see Versions). When a lead asks you to note an idea for later, add it there.
+
 ## Before you change things
 
 - **Docs travel with code.** If a change affects the rules, update `RULES.md`; if it affects

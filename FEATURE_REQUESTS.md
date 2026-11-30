@@ -1,0 +1,113 @@
+# Feature requests
+
+Ideas for what Revolution Game should do next. Anyone can add to this list.
+
+## How to suggest a feature
+
+- **On GitHub:** open this file on GitHub, click the pencil (✏️) to edit it, add your idea under
+  [Requested](#requested) using the template below, and choose **Propose changes**. GitHub turns that into
+  a pull request for the project leads to review. You don't need to know how to code.
+- **Or send it to an admin:** tell one of the project leads, **Kaye Pasenau** or **Mark Baumback**, for
+  example in a direct message on [revolutiongame.com](https://revolutiongame.com), and they'll add it here.
+
+Bugs (something that doesn't work the way it should) are welcome too: describe what you did, what you
+expected, and what happened.
+
+### Template
+
+```markdown
+### Short name of the idea
+- **Asked by:** your name (or player name)
+- **Why:** what it would make better or more fun
+- **Details:** how you picture it working
+```
+
+### What happens next
+
+Each idea has a **status**:
+
+| Status | Meaning |
+|---|---|
+| Requested | Suggested, not looked at yet |
+| Planned | The project leads want it; it's in the queue |
+| Needs design | Wanted, but the details have to be worked out first |
+| In progress | Being built |
+
+When a feature is released it's removed from this list and appears on the
+[Changes page](https://revolutiongame.com/changes.html) with the version it came in.
+
+---
+
+## Requested
+
+### Turn-by-turn game log, with countries highlighted on the map
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** The game log is one long list. Grouping it by turn makes it much easier to follow what each player did.
+- **Details:**
+  - All lines from one turn are grouped under a heading like "Mark's turn", with a list you can open and close
+    showing everything that happened in that turn.
+  - System lines and other messages that aren't part of a turn are shown as they are, not in a group.
+  - Pointing at a log line that involves countries (an attack, a conquest, a fortify move) highlights those
+    countries on the map in yellow, so they're easy to find.
+
+### "Previously on…": a replay of what happened since your last turn
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** In a slow game a lot can change between your turns. A short animation catches you up at a glance.
+- **Details:** When you start a turn, a short animation plays on the map showing what happened in all the
+  turns since you last played this game: attacks, conquests, troops moving.
+
+### Quick tournaments with weekly winners and prizes
+- **Asked by:** Kaye
+- **Status:** Needs design
+- **Why:** New players arrive excited. A tournament they can join straight away, and see themselves move up
+  in every day, keeps that excitement going, where a long tournament made of whole games would take too long.
+- **Details (ideas so far):**
+  - Available right away, so new players can take part from day one.
+  - Quick to finish rather than a long commitment. A series of regular games is probably too slow.
+  - Progress you can see in the rankings every day: perhaps a score earned from individual turns in your games.
+  - Rotates weekly or every two weeks, with a winner each time.
+  - Some kind of in-game currency or prize for winners.
+  - Weekly awards, for example: luckiest dice, unluckiest dice, most countries taken per turn on average.
+- **To work out:** exactly how turns are scored; which games count (all games, or tournament games only);
+  how to stop it being gamed (for example by players feeding each other easy wins); what the currency or prize
+  is and what it can be used for.
+
+### Clearer "whose turn" when it isn't yours
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** When you open a game and it isn't your turn, it should be obvious who the game is waiting for and
+  whether they've started.
+- **Details:** The game page says whose turn it is and whether the game is **waiting for them to start** their
+  turn or their turn is **in progress** (for example "Waiting for Mark to start his turn" or "Mark is playing
+  his turn"). In non-sequential games, it says who hasn't played yet this round, and who (if anyone) is playing now.
+
+## Planned
+
+### Leaderboard with ratings
+- **Status:** Needs design
+- **Why:** Wins and losses alone don't show who's strongest. A rating rewards beating strong players.
+- **Details:** An Elo-style rating for every player, updated when a game ends, on a leaderboard page and in the
+  Players list. To work out: how ratings change in games of 3–10 players (one idea: treat each finished game as
+  head-to-head results between every pair of players, where the winner beats everyone and players knocked out
+  later beat those knocked out earlier).
+
+### Open sign-up to everyone
+- **Status:** Planned
+- **Why:** The game is in a limited beta. Opening it up lets anyone play.
+- **Details:** Remove the beta password from sign-up, allow login emails to any address (this needs Cloudflare's
+  paid plan), add privacy policy and terms pages, and let players delete their account.
+
+### Team games
+- **Status:** Needs design
+- **Why:** Playing with friends against other teams. The Team option already shows (greyed out) when creating a game.
+- **Details:** To work out: how teams are formed, shared victory, fortifying into a teammate's country, how cards
+  work between teammates, and turn order.
+
+### Alerts in the browser when the site is closed
+- **Status:** Requested
+- **Why:** Browser alerts only show while a Revolution Game page is open. Real push notifications would arrive
+  like a phone app's, with the site closed.
+- **Details:** Uses the browser's push notifications. On iPhone this only works once the site is added to the
+  home screen.
