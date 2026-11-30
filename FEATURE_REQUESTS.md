@@ -95,12 +95,13 @@ When a feature is released it's removed from this list and appears on the
     and off for each method (email, ntfy, browser) like the other alerts.
   - In anonymous games the alert doesn't say who joined (for example "A player joined Weekend Game").
 
-### Default skip timer of 7 days for new games
+### Default timers of 7 days for new games
 - **Asked by:** Kaye
 - **Status:** Requested
 - **Why:** A longer default gives players more time for each turn before they're skipped.
-- **Details:** When you create a sequential game, the skip timer starts at **7 days** instead of 1 day. You can
-  still change it (from 1 hour up to 30 days). Games that already exist keep their timer.
+- **Details:** When you create a game, the timer starts at **7 days** instead of 1 day: the skip timer in
+  sequential games, and the turn timer in non-sequential games. You can still change them (from 1 hour up to
+  30 days for the skip timer, 14 days for the turn timer). Games that already exist keep their timers.
 
 ## Planned
 
