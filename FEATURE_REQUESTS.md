@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-12
+**Next number:** FR-13
 
 ### Template
 
@@ -121,6 +121,25 @@ When a feature is released it's removed from this list and appears on the
     button shows a mail (✉️ envelope) icon instead of the word "Messages", and moves to the far right of the screen.
   - The unread count stays, as a small badge on the icon.
   - Hovering over the icon (and screen readers) still says "Messages".
+
+### FR-12: Animist, an AI strategy advisor (bring your own API key)
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** A strategy advisor you can talk to helps players learn the game and think through their moves, while
+  every move is still the player's own.
+- **Details:**
+  - On the preferences page, a player can enter their own API key for a compatible AI lab.
+  - With a key entered, the player gets **Animist**, an NPC strategy advisor, in each of their games.
+  - Animist recommends high-level strategy and specific country-to-country moves (for example which country to
+    attack from and to, or where to fortify).
+  - Animist **never plays**: it can't place troops, attack, fortify or take any other action in the game. The
+    player always makes every move.
+  - The player can chat with Animist about strategy and decisions, in a private chat for each game.
+  - Anyone who has entered an API key shows a **"Uses AI"** bubble beside their username, so other players know.
+  - Every time game data is sent to a third party, a line appears in the chat: "Sent following data to:
+    *name of provider*". It's a link that opens the exact data that was sent.
+- **To work out:** which AI labs count as compatible; how API keys are stored safely (never shown again or sent
+  to anyone but that AI lab); whether the "Uses AI" bubble shows in anonymous games, where players' names are hidden.
 
 ## Planned
 
