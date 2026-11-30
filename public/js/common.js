@@ -30,7 +30,11 @@ export function say(el, text, kind = "") {
 export function renderNav(player, current) {
   const nav = document.querySelector(".top nav");
   if (!nav) return;
-  const link = (href, key, text) => `<a href="${href}"${current === key ? ' aria-current="page"' : ""}>${text}</a>`;
+  // Creating a game and the game page belong to Games, so Games is underlined there too.
+  // aria-current="page" marks the page itself; "true" marks the section you're in.
+  const section = { create: "menu", game: "menu" }[current] ?? current;
+  const link = (href, key, text) =>
+    `<a href="${href}"${current === key ? ' aria-current="page"' : section === key ? ' aria-current="true"' : ""}>${text}</a>`;
   nav.innerHTML = player
     ? `<button type="button" id="chat-btn" class="chat-btn">Messages <span class="chat-count" hidden></span></button>
       ${link("/menu.html", "menu", "Games")}

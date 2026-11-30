@@ -8,7 +8,7 @@
 .top nav a, .top nav button { color:var(--muted, #a89f92); background:none; border:0; font:inherit; cursor:pointer; padding:0;
                               text-decoration:underline; text-decoration-color:transparent; text-underline-offset:.2em; white-space:nowrap; }
 .top nav a:hover, .top nav button:hover { color:var(--fg, #efe6d8); }
-.top nav a[aria-current="page"] { color:var(--fg, #efe6d8); text-decoration-color:var(--accent, #c8402e); }
+.top nav a[aria-current] { color:var(--fg, #efe6d8); text-decoration-color:var(--accent, #c8402e); }
 
 /* Inactivity countdown (game page): the last 5 minutes before your turn times out. */
 .top .countdown { color:#ff4d3d; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap;
