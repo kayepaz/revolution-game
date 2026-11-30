@@ -75,8 +75,8 @@ Games are created with a fixed configuration. **Once created, a game cannot be e
 | Game name | Required. 3–40 characters; extra spaces are trimmed. Doesn't have to be unique | — |
 | Style | Single. Team is shown but greyed out (pending feature, §14) | Single |
 | Turn mode | Sequential / Non-sequential | Sequential |
-| Skip timer (sequential only) | Days, fractions allowed (0.5 = 12 h), min 1 hour, max 30 | 1 |
-| Turn timer (non-sequential only) | Days, fractions allowed, min 1 hour, max 14 | 1 |
+| Skip timer (sequential only) | Days, fractions allowed (0.5 = 12 h), min 1 hour, max 30 | 7 |
+| Turn timer (non-sequential only) | Days, fractions allowed, min 1 hour, max 14 | 7 |
 | Max consecutive skips | 0–10 (0 = never remove) | 3 |
 | Map | One specific map, or Random | Random |
 | Dice | 1D6 / 1D12 / 1D100 / Random | 1D6 |
@@ -320,7 +320,10 @@ Players can see how many cards each opponent holds, but **not the card types or 
 
 - **Messages and chat** — one message system, split into **channels** (§13.1).
 - **Game log**, per game: dice results, conquests, eliminations, card cashes, reinforcements, fortifications, skips and resignations.
-- **Alerts** are sent when it's your turn (or a new round starts in non-sequential, or it's your pick in a draft), when a game you joined starts, and when a game you're in ends.
+  - Grouped by turn: each "Mark's turn" (with its round and number of events) opens and closes to show what happened in it, oldest first. The latest turn with something in it starts open. Lines that aren't part of a turn (the game starting, a new round, picks in a draft, the winner) stand on their own. Turns are listed newest first.
+  - Pointing at a line (or tapping it, on a phone) highlights its countries on the map in yellow; pointing at a turn's heading highlights all the countries in it.
+- **Replay since my last turn:** on your turn (or when your non-sequential turn is ready), a button plays back what other players did since your last turn, step by step on the map: each step highlights its countries in yellow, with an arrow for attacks and moves and a line saying what happened. Repeated rolls on one attack (and the conquest) are one step. It takes at most about 20 seconds, never plays by itself, and has Pause, Previous, Next and Close. It follows fog of war like the log. The map shows the board as it is now; the replay doesn't rewind it.
+- **Alerts** are sent when it's your turn (or a new round starts in non-sequential, or it's your pick in a draft), when a game you joined starts, when a game you're in ends, and, to its creator, when someone joins a game you created ("Mark joined Weekend Game (2 of 4 seats filled)"; in anonymous games "A player joined…").
   - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
   - Each email links to the game. Banned players get no alerts.
   - **Quiet while active** (preference, off by default): no email or ntfy for these alerts or for direct messages while the player is active on the site (§2.5). They still appear in Messages.
@@ -331,10 +334,11 @@ Players can see how many cards each opponent holds, but **not the card types or 
 - **Live updates:** the game page keeps a WebSocket open, so other players' moves and chat messages show up straight away. If the connection drops it reconnects by itself, and the board is also checked now and then as a safety net (every few seconds while there's no connection).
 - **Version and Changes page:** every page ends with "Revolution Game" and the version (semantic versioning, starting at major version 0), linking to the **Changes** page (`/changes.html`, also in the top bar). It lists each version, newest first, with what's new, improved or fixed, written for players. How versions are chosen is in AGENTS.md → Versions.
 - **Whose turn:** the games menu shows "Your turn" and a **Play turn** button on games waiting for you (others show whose turn it is and a **View** button). Games waiting on you are listed first. The game page shows the same at the top.
+  - When it isn't your turn, the game page says whether the game is **waiting for them to start** ("Waiting for Mark to start their turn") or their turn is **in progress** ("Mark is playing their turn (attacking)"). In sequential games a turn has started once the player has done anything in it; in non-sequential games, once they've taken the board. Non-sequential games also list who still has to play this round.
 - **Dice stats** (public page, `/stats.html`): every die rolled in every game is added to site-wide totals, by dice type. The page shows the exact per-roll odds of each matchup (attacker 1–3 dice vs defender 1–2, for 1D6, 1D12 and 1D100) next to the actual results, how often each face comes up, and how often dice in one roll match. Rolls are added once each attack phase ends; rolls from games played before the stats existed are counted once, the first time each game is opened.
 - **Alerts on the preferences page** (one **Alerts** section, saved with one button):
   - Shows the email address alerts go to, and an optional **ntfy topic** (on ntfy.sh). An empty topic means no ntfy alerts. Topics are 1–64 letters, digits, `-` and `_`. Anyone who knows a topic can read it, so there's a "make a random topic" button and a "send a test" button (at most one test per 30 seconds).
-  - A **grid** of every alert type (my turn, game started, game ended, direct message, about to time out) against every method (email, ntfy, browser), with a checkbox in each cell. All on by default. Each method only carries the alerts turned on for it.
+  - A **grid** of every alert type (my turn, game started, game ended, someone joined my game, direct message, about to time out) against every method (email, ntfy, browser), with a checkbox in each cell. All on by default. Each method only carries the alerts turned on for it.
   - **Browser** alerts are notifications shown by the site itself, so they pop up while any Revolution Game page is open in a tab (even in the background), but not when the site is closed. Each browser has to allow them once (a button under the grid). With several tabs open, each alert shows once; nothing pops up in the tab you're looking at. They're not affected by "don't alert me while I'm active".
   - Below the grid, settings for all alerts: "don't alert me while I'm active" (email and ntfy only) and how many minutes before a timeout the inactivity alert comes.
 - **Preferences page:** name (read-only), change email (§2.3), alerts (above), blocked players, sound pack (§13.2).

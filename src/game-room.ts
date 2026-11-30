@@ -15,6 +15,7 @@ import { applyAction, beginGame, goPassive, newCtx, nextDeadline, processTimeout
 import { viewFor, visibleCountries } from "./engine/view";
 
 const LOG_IN_VIEW = 60;
+const REPLAY_MAX = 400;
 
 /** Dice stats keys for the attack rolls in some log entries: "f|sides|face" and "r|sides|…", with counts. */
 function diceTally(sides: number, log: LogEntry[]) {
@@ -180,6 +181,32 @@ export class GameRoom extends DurableObject<Env> {
 
   // ---------------------------------------------------------------- views
 
+  /**
+   * Everything other players did since `playerId` last played (FR-2): the log after the end of their
+   * last finished turn, up to now (minus their current turn, if they're in one). Fog-filtered like
+   * the log, oldest first, at most REPLAY_MAX entries (the most recent).
+   */
+  private replayFor(state: GameState, playerId: number) {
+    const rows = this.ctx.storage.sql
+      .exec<{ seq: number; at: string; entry: string }>("SELECT seq, at, entry FROM log ORDER BY seq")
+      .toArray()
+      .map((r) => ({ ...(JSON.parse(r.entry) as LogEntry), seq: r.seq, at: r.at }));
+    const turnOf = (e: LogEntry) => (e.type === "turn" ? (e.players?.[0] ?? null) : null);
+    const myTurns = rows.map((e, i) => (turnOf(e) === playerId ? i : -1)).filter((i) => i >= 0);
+    // Is the newest of my turns the one I'm in now? Then replay up to it, from the one before.
+    const current = state.stage !== "finished" && state.turn.player === playerId && myTurns.length ? myTurns.at(-1)! : rows.length;
+    const last = myTurns.filter((i) => i < current).at(-1) ?? -1;
+    // Skip the rest of my own last turn: start at the next turn (or round) that isn't mine.
+    let from = last + 1;
+    if (last >= 0) while (from < current && !(rows[from].type === "round" || (rows[from].type === "turn" && turnOf(rows[from]) !== playerId))) from++;
+    const fogged = state.config.fog !== "off" && state.stage !== "finished";
+    const seen = fogged ? visibleCountries(state, { playerId }) : null;
+    const out = rows.slice(from, current).filter((e) =>
+      !(seen && !e.players?.includes(playerId) && e.countries?.length && !e.countries.some((c) => seen.has(c))))
+      .map((e) => (seen && e.type === "cash" && !e.players?.includes(playerId) ? { type: "cash", players: e.players, value: (e as LogEntry & { value?: number }).value, seq: e.seq, at: e.at } : e));
+    return out.slice(-REPLAY_MAX);
+  }
+
   private logFor(state: GameState, playerId: number | null) {
     const rows = this.ctx.storage.sql
       .exec<{ seq: number; at: string; entry: string }>("SELECT seq, at, entry FROM log ORDER BY seq DESC LIMIT 400")
@@ -316,6 +343,12 @@ export class GameRoom extends DurableObject<Env> {
       // Cheap polling: if the client already has this version, say so.
       if (Number(url.searchParams.get("since") ?? -1) === state.seq) return Response.json({ unchanged: true, seq: state.seq });
       return Response.json(this.view(state, id));
+    }
+
+    // GET /replay?player=<id> — the log since that player's last turn (FR-2, RULES.md §13).
+    if (url.pathname === "/replay") {
+      const player = Number(url.searchParams.get("player") ?? 0);
+      return Response.json({ entries: this.replayFor(state, player) });
     }
 
     // POST /action {player, action} — the Worker has already checked the player is in this game.

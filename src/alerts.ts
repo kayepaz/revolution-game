@@ -21,6 +21,8 @@ interface Recipient {
   alert_ntfy_turn: number;
   alert_ntfy_game_start: number;
   alert_ntfy_game_end: number;
+  alert_email_join: number;
+  alert_ntfy_join: number;
   banned_at: string | null;
   alert_quiet_when_active: number;
   last_active_at: string | null;
@@ -31,6 +33,7 @@ const PREF: Record<Exclude<Alert["kind"], "round">, { email: keyof Recipient; nt
   turn: { email: "alert_email_turn", ntfy: "alert_ntfy_turn" },
   gameStart: { email: "alert_email_game_start", ntfy: "alert_ntfy_game_start" },
   gameEnd: { email: "alert_email_game_end", ntfy: "alert_ntfy_game_end" },
+  join: { email: "alert_email_join", ntfy: "alert_ntfy_join" },
 };
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -45,7 +48,7 @@ export async function sendAlerts(env: AlertEnv, gameId: string, all: Alert[]) {
 
   const { results } = await env.DB.prepare(
     `SELECT id, email, ntfy_topic, alert_email_turn, alert_email_game_start, alert_email_game_end, banned_at,
-            alert_ntfy_turn, alert_ntfy_game_start, alert_ntfy_game_end,
+            alert_ntfy_turn, alert_ntfy_game_start, alert_ntfy_game_end, alert_email_join, alert_ntfy_join,
             alert_quiet_when_active, last_active_at
      FROM players WHERE id IN (SELECT value FROM json_each(?))`,
   )

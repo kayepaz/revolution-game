@@ -21,7 +21,7 @@ export interface LogEntry {
 
 export interface Alert {
   /** "round" goes to the in-game system messages only, never email or ntfy (§13.1). */
-  kind: "turn" | "gameStart" | "gameEnd" | "round";
+  kind: "turn" | "gameStart" | "gameEnd" | "round" | "join";
   players: number[];
   text: string;
 }

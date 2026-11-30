@@ -82,6 +82,27 @@
     .log time { color:#7d7368; font-size:.74rem; white-space:nowrap; min-width:3.4rem; }
     .log .dice { display:inline-flex; margin:0 .2rem; vertical-align:middle; }
     .log .die { width:1.3rem; height:1.3rem; font-size:.7rem; border-radius:4px; }
+    /* FR-1: turns in the log, which open and close */
+    .log li.turn { display:block; padding:0; }
+    .log li.turn summary { display:flex; gap:.6rem; align-items:baseline; padding:.35rem 0; cursor:pointer; list-style:none; }
+    .log li.turn summary::-webkit-details-marker { display:none; }
+    .log li.turn summary > span::before { content:"▸"; display:inline-block; width:1em; color:var(--muted); }
+    .log li.turn details[open] > summary > span::before { content:"▾"; }
+    .log li.turn summary:hover, .log li[data-c]:hover, .log li[data-c]:focus-visible { background:#ffd84d14; }
+    .log .log { max-height:none; overflow:visible; padding-left:1.1rem; border-left:2px solid #2e2924; margin:0 0 .3rem .3rem; }
+    .log .log li:last-child { border-bottom:0; }
+    .log li[data-c] { cursor:pointer; }
+    /* Countries from the log line you point at, or the replay's current step */
+    .board path.c.hl { fill:#ffd84d !important; stroke:#fff6b0 !important; stroke-width:5px !important; }
+    .board .replay-arrow line { stroke:#ffd84d; stroke-width:7; stroke-linecap:round; }
+    /* FR-2: the replay bar above the board */
+    .replay-bar { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between; margin:0 0 .6rem;
+                  padding:.55rem .8rem; border:1px solid #6b5a1c; background:#2a2412; border-radius:10px; }
+    .replay-bar .replay-text { margin:0; flex:1 1 18rem; font-size:.92rem; }
+    .replay-bar .replay-ctl { display:flex; gap:.35rem; align-items:center; }
+    .replay-bar .replay-n { color:var(--muted); font-size:.8rem; font-variant-numeric:tabular-nums; margin-right:.3rem; }
+    .replay-bar .btn { padding:.3rem .65rem; }
+    .replay-row { margin-top:.8rem; }
     details summary { cursor:pointer; color:var(--muted); }
     .notice { border-left:3px solid var(--warn); padding:.6rem .9rem; background:#211b14; border-radius:0 8px 8px 0; font-size:.9rem; margin-bottom:1rem; }
     .notice.win { border-color:var(--ok); background:#18201a; font-size:1.05rem; }

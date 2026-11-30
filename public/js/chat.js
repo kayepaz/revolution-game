@@ -109,7 +109,7 @@ function messageSound(m, c, notice) {
 // ---------------------------------------------------------------- browser notifications (§13)
 
 /** The alerts-grid row a System notice belongs to. */
-const NOTICE_ROW = { turn: "turn", round: "turn", gameStart: "gameStart", gameEnd: "gameEnd", inactivity: "inactivity" };
+const NOTICE_ROW = { turn: "turn", round: "turn", gameStart: "gameStart", gameEnd: "gameEnd", inactivity: "inactivity", join: "join" };
 
 /** A new message: a browser notification if the player turned that alert on for "Browser". */
 function browserAlert(m, c, notice) {

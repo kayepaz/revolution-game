@@ -13,6 +13,10 @@ let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888";
 let sel = { src: null, dst: null };
 let amount = 1, picked = new Set(), busy = false, phaseKey = "", zoom = null;
 let wasWaiting = null, handSize = null; // for the turn and card sounds
+// FR-1: countries highlighted from the game log (pointing at a line, or tapping it).
+let logHover = [], logPinned = [], logKey = "", logOpen = new Map();
+// FR-2: the "replay since my last turn" animation, when it's running.
+let replay = null;
 
 const POLL_MS = 4000;
 // While the game page socket is open, board changes arrive instantly (chat.js), and
@@ -41,6 +45,18 @@ export async function startPlay(id, g) {
   $("controls").addEventListener("click", onControl);
   $("controls").addEventListener("input", onControlInput);
   $("hand").addEventListener("click", onHandClick);
+  // FR-1: point at (or tap) a log line to see its countries on the map; remember which turns are open.
+  $("log").addEventListener("mouseover", (e) => setLogHover(e.target.closest("[data-c]")));
+  $("log").addEventListener("mouseleave", () => setLogHover(null));
+  $("log").addEventListener("focusin", (e) => setLogHover(e.target.closest("[data-c]")));
+  $("log").addEventListener("click", (e) => {
+    const el = e.target.closest("li[data-c]");
+    if (!el) return;
+    const cs = countriesOf(el);
+    logPinned = logPinned.join() === cs.join() ? [] : cs;
+    renderBoard();
+  });
+  $("log").addEventListener("toggle", (e) => { if (e.target.dataset.key) logOpen.set(e.target.dataset.key, e.target.open); }, true);
   $("resign").addEventListener("click", async () => {
     if (!(await ask("Resign from this game?", "Your countries stay on the board and get troops automatically each turn, but you can't play again in this game, and it counts as a loss.", { ok: "Resign", cancel: "Keep playing", danger: true }))) return;
     await act({ type: "resign" });
@@ -159,6 +175,7 @@ function onControl(e) {
   if (d === "fortify") { const n = Number($("fort-n").value); const a = { type: "fortify", from: sel.src, to: sel.dst, count: n }; sel = { src: null, dst: null }; return act(a); }
   if (d === "endTurn") { sel = { src: null, dst: null }; return act({ type: "endTurn" }); }
   if (d === "clear") { sel = { src: null, dst: null }; return render(); }
+  if (d === "replay") return startReplay();
 }
 
 function onControlInput(e) {
@@ -233,16 +250,36 @@ function sounds() {
 }
 
 /** The badge at the top: whose turn it is. */
+const DOING = { cards: "cashing cards", reinforce: "placing troops", attack: "attacking", fortify: "fortifying" };
+const listNames = (ps) => ps.length <= 1 ? (ps[0] ?? "") : `${ps.slice(0, -1).join(", ")} and ${ps.at(-1)}`;
+
+/**
+ * FR-4: who the game is waiting for, and whether they've started. Sequential: started once they've
+ * done anything this turn. Non-sequential: started while they hold the board.
+ */
+function whoseTurnText() {
+  const tt = t(), m = me();
+  if (game.config.turnMode === "sequential") {
+    return tt.acted
+      ? `${esc(nameOf(tt.player))} is playing their turn (${DOING[tt.phase] ?? "playing"}).`
+      : `Waiting for ${esc(nameOf(tt.player))} to start their turn.`;
+  }
+  const left = board.players.filter((p) => p.status === "active" && !tt.played.includes(p.id) && p.id !== tt.player && p.id !== m?.id);
+  const still = left.length ? ` Still to play round ${tt.round}: ${esc(listNames(left.map((p) => p.name)))}.` : "";
+  if (tt.player !== null) return `${esc(nameOf(tt.player))} is playing their turn (${DOING[tt.phase] ?? "playing"}); the board is locked until they finish.${still}`;
+  return left.length ? `Waiting for ${esc(listNames(left.map((p) => p.name)))} to start ${left.length === 1 ? "their turn" : "their turns, in any order"}.` : "";
+}
+
 function statusBadge() {
   if (board.stage === "finished") return `<span class="badge">Finished</span>`;
   const tt = t(), m = me();
   const yours = (text) => `<span class="badge yours">${esc(text)}</span>`, theirs = (text) => `<span class="badge active">${esc(text)}</span>`;
   if (board.stage === "draft") return myTurn() ? yours("Your pick") : theirs(`${nameOf(tt.player)} is picking`);
-  if (game.config.turnMode === "sequential") return myTurn() ? yours("Your turn") : theirs(`${nameOf(tt.player)}'s turn`);
+  if (game.config.turnMode === "sequential") return myTurn() ? yours("Your turn") : theirs(tt.acted ? `${nameOf(tt.player)} is playing` : `Waiting for ${nameOf(tt.player)} to start`);
   if (tt.player !== null) return myTurn() ? yours("Your turn") : theirs(`${nameOf(tt.player)} is playing`);
   const left = board.players.filter((p) => p.status === "active" && !tt.played.includes(p.id));
   if (m && left.some((p) => p.id === m.id)) return yours("Your turn");
-  return theirs(left.length === 1 ? `Waiting for ${left[0].name}` : `Round ${tt.round}: ${left.length} to play`);
+  return theirs(left.length === 1 ? `Waiting for ${left[0].name} to start` : `Round ${tt.round}: ${left.length} to play`);
 }
 
 function renderBoard() {
@@ -250,7 +287,8 @@ function renderBoard() {
   $("board").innerHTML = boardSvg(map, board);
   $("board").append(tip);
   zoom.apply(); // keep the player's zoom across redraws
-  const can = clickable();
+  const can = replay ? new Set() : clickable(); // no clicks while the replay plays
+  const highlighted = highlightedCountries();
   $("board").classList.toggle("clickable", can.size > 0);
   for (const p of $("board").querySelectorAll("path.c")) {
     const cid = Number(p.dataset.id);
@@ -259,7 +297,26 @@ function renderBoard() {
     if (cid === sel.dst) p.classList.add("target");
     const last = t().lastRoll;
     if (sel.src === null && last && myTurn() && t().phase === "attack" && (cid === last.from || cid === last.to)) p.classList.add(cid === last.from ? "src" : "target");
+    if (highlighted.has(cid)) p.classList.add("hl");
   }
+  if (replay?.step?.from != null && replay.step.to != null) drawArrow(replay.step.from, replay.step.to);
+}
+
+/** Countries to highlight in yellow: the replay's current step, else the log line pointed at or tapped. */
+function highlightedCountries() {
+  if (replay?.step) return new Set(replay.step.countries);
+  return new Set(logHover.length ? logHover : logPinned);
+}
+
+/** An arrow on the map from one country to another (FR-2), from label to label. */
+function drawArrow(from, to) {
+  const a = map.countries.find((c) => c.id === from)?.label, b = map.countries.find((c) => c.id === to)?.label;
+  const svg = $("board").querySelector("svg");
+  if (!a || !b || !svg) return;
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]], len = Math.hypot(dx, dy) || 1, cut = Math.min(18, len / 3);
+  svg.insertAdjacentHTML("beforeend", `<g class="replay-arrow" pointer-events="none">
+    <defs><marker id="rg-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ffd84d"/></marker></defs>
+    <line x1="${a[0] + (dx / len) * cut}" y1="${a[1] + (dy / len) * cut}" x2="${b[0] - (dx / len) * cut}" y2="${b[1] - (dy / len) * cut}" marker-end="url(#rg-arrow)"/></g>`);
 }
 
 function phases(active) {
@@ -293,7 +350,7 @@ function renderTurnPanel() {
     html = `<p>${board.winner !== null ? `${esc(nameOf(board.winner))} won.` : "Nobody won."} Every country is now visible.</p><div class="row"><a class="btn" href="/menu.html">Back to games</a></div>`;
   } else if (!m) {
     title = "Watching";
-    html = `<p class="muted">${board.stage === "draft" ? `${esc(nameOf(tt.player))} is picking a country.` : tt.player !== null ? `It's ${esc(nameOf(tt.player))}'s turn.` : "Players are taking their turns."}</p>`;
+    html = `<p class="muted">${board.stage === "draft" ? `${esc(nameOf(tt.player))} is picking a country.` : whoseTurnText() || "Players are taking their turns."}</p>`;
   } else if (m.status === "eliminated") {
     title = "You're out";
     html = `<p class="muted">You've lost all your countries. You can keep watching until the end.</p>`;
@@ -307,12 +364,13 @@ function renderTurnPanel() {
       : `<p class="muted">Waiting for ${esc(nameOf(tt.player))} to pick. ${board.draft.picksLeft} countries left.</p>${draftHelp(m.id)}`;
   } else if (!myTurn()) {
     if (game.config.turnMode === "nonsequential") {
-      if (tt.played.includes(m.id)) { title = "Done for this round"; html = `<p class="muted">You've played round ${tt.round}. The next round starts when everyone has played, or when the timer runs out.</p>`; }
-      else if (tt.player !== null) { title = "Board in use"; html = `<p class="muted">${esc(nameOf(tt.player))} is taking their turn. Yours can start when they're done.</p>`; }
-      else { title = "Your turn is ready"; html = `<p>Take your turn for round ${tt.round} whenever you like before the round ends. While you play, the board is locked for others (15 minutes of inactivity ends your turn).</p><div class="row"><button class="btn primary big" data-do="start">Take my turn</button></div>`; }
+      const who = whoseTurnText();
+      if (tt.played.includes(m.id)) { title = "Done for this round"; html = `<p class="muted">You've played round ${tt.round}. The next round starts when everyone has played, or when the timer runs out.</p>${who ? `<p class="muted">${who}</p>` : ""}`; }
+      else if (tt.player !== null) { title = "Board in use"; html = `<p class="muted">${who} Yours can start when they're done.</p>`; }
+      else { title = "Your turn is ready"; html = `<p>Take your turn for round ${tt.round} whenever you like before the round ends. While you play, the board is locked for others (15 minutes of inactivity ends your turn).</p>${who ? `<p class="muted small">${who}</p>` : ""}<div class="row"><button class="btn primary big" data-do="start">Take my turn</button></div>`; }
     } else {
       title = "Waiting";
-      html = `<p class="muted">It's ${esc(nameOf(tt.player))}'s turn.</p>`;
+      html = `<p class="muted">${whoseTurnText()}</p>`;
     }
   } else {
     title = "Your turn";
@@ -384,6 +442,10 @@ function renderTurnPanel() {
       html = `${body}<p class="muted small">${used}.</p><div class="row"><button class="btn primary" data-do="endTurn">End turn</button></div>`;
     }
   }
+  // FR-2: catch up on what happened since your last turn.
+  if (m && m.status === "active" && board.stage === "playing" && waitingOnMe() && !replay) {
+    html += `<div class="row replay-row"><button class="btn" data-do="replay">▶ Replay since my last turn</button></div>`;
+  }
   $("turn-title").textContent = title;
   c.innerHTML = html;
 }
@@ -454,12 +516,159 @@ function logText(e) {
   }
 }
 
+// ---------------------------------------------------------------- FR-2: replay since my last turn
+
+const REPLAY_TOTAL_MS = 20_000, STEP_MIN_MS = 450, STEP_MAX_MS = 1500;
+
+/** Turns log entries into replay steps: repeated rolls on one attack (and the conquest) become one step. */
+function replaySteps(entries) {
+  const steps = [];
+  let turnOf = null;
+  for (const e of entries) {
+    if (e.type === "turn") { turnOf = e.players?.[0]; continue; }
+    if (e.type === "round") continue;
+    const prev = steps.at(-1);
+    const who = e.players?.[0];
+    if (e.type === "attack" && prev?.kind === "attack" && prev.from === e.from && prev.to === e.to && prev.who === who && !prev.conquered) {
+      prev.rolls++; prev.aLost += e.attackerLost; prev.dLost += e.defenderLost; prev.conquered = e.conquered;
+      continue;
+    }
+    if (e.type === "conquer" && prev?.kind === "attack" && prev.to === e.country) { prev.took = true; continue; }
+    if (e.type === "moveIn" && prev?.kind === "attack" && prev.to === e.to) { prev.moved = e.count; continue; }
+    if (e.type === "place" && prev?.kind === "place" && prev.who === who && prev.country === e.country) { prev.count += e.count; continue; }
+    const step = { kind: e.type, who, turnOf, from: e.from ?? null, to: e.to ?? null, country: e.country ?? null,
+      countries: [...new Set([...(e.countries ?? []), ...(e.country != null ? [e.country] : [])])], e };
+    if (e.type === "attack") Object.assign(step, { rolls: 1, aLost: e.attackerLost, dLost: e.defenderLost, conquered: e.conquered });
+    if (e.type === "place") step.count = e.count;
+    steps.push(step);
+  }
+  return steps;
+}
+
+function stepText(st) {
+  const P = (id) => `<b>${esc(nameOf(id))}</b>`, C = (id) => esc(names[id] ?? "?");
+  switch (st.kind) {
+    case "attack":
+      return st.took
+        ? `${P(st.who)} attacked ${C(st.to)} from ${C(st.from)} and took it${st.moved ? `, moving ${st.moved} more in` : ""}.`
+        : `${P(st.who)} attacked ${C(st.to)} from ${C(st.from)}: ${st.rolls} ${st.rolls === 1 ? "roll" : "rolls"}, lost ${st.aLost}, killed ${st.dLost}.`;
+    case "place": return `${P(st.who)} placed ${st.count} on ${C(st.country)}.`;
+    default: return logText(st.e);
+  }
+}
+
+async function startReplay() {
+  stopReplay();
+  let entries;
+  try { entries = (await api(`/api/games/${gameId}/replay`)).entries; } catch (err) { return say("act-msg", err.message, "error"); }
+  const steps = replaySteps(entries);
+  if (!steps.length) return say("act-msg", "Nothing has happened since your last turn.");
+  const ms = Math.max(STEP_MIN_MS, Math.min(STEP_MAX_MS, REPLAY_TOTAL_MS / steps.length));
+  replay = { steps, i: 0, ms, paused: false, timer: null, step: null };
+  sel = { src: null, dst: null };
+  showStep();
+}
+
+function showStep() {
+  if (!replay) return;
+  if (replay.i >= replay.steps.length) return stopReplay();
+  replay.step = replay.steps[replay.i];
+  renderReplayBar();
+  render();
+  clearTimeout(replay.timer);
+  if (!replay.paused) replay.timer = setTimeout(() => { replay.i++; showStep(); }, replay.ms);
+}
+
+function stopReplay() {
+  if (!replay) return;
+  clearTimeout(replay.timer);
+  replay = null;
+  $("replay-bar")?.remove();
+  render();
+}
+
+function renderReplayBar() {
+  let bar = $("replay-bar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "replay-bar"; bar.className = "replay-bar";
+    bar.setAttribute("role", "group"); bar.setAttribute("aria-label", "Replay since your last turn");
+    bar.innerHTML = `<p class="replay-text"></p><div class="replay-ctl"><span class="replay-n"></span>
+      <button type="button" class="btn" data-replay="prev" aria-label="Previous">‹</button>
+      <button type="button" class="btn" data-replay="pause"></button>
+      <button type="button" class="btn" data-replay="next" aria-label="Next">›</button>
+      <button type="button" class="btn" data-replay="stop">Close</button></div>`;
+    bar.addEventListener("click", (e) => {
+      const d = e.target.closest("[data-replay]")?.dataset.replay;
+      if (!d || !replay) return;
+      if (d === "stop") return stopReplay();
+      if (d === "pause") replay.paused = !replay.paused;
+      if (d === "next") replay.i = Math.min(replay.i + 1, replay.steps.length - 1);
+      if (d === "prev") replay.i = Math.max(replay.i - 1, 0);
+      showStep();
+    });
+    $("board").before(bar);
+  }
+  const st = replay.step;
+  bar.querySelector(".replay-text").innerHTML = `${st.turnOf != null ? `<span class="muted">${esc(nameOf(st.turnOf))}'s turn · </span>` : ""}${stepText(st)}`;
+  bar.querySelector(".replay-n").textContent = `${replay.i + 1} / ${replay.steps.length}`;
+  bar.querySelector("[data-replay=pause]").textContent = replay.paused ? "Play" : "Pause";
+}
+
+// Log entries that stand on their own, outside any player's turn.
+const LOG_SINGLE = new Set(["start", "round", "won", "abandoned", "pick"]);
+
+/**
+ * FR-1: the log grouped by turn. Each "Mark's turn" holds what happened in it (oldest first);
+ * the turns (and the lines that aren't part of one) are listed newest first.
+ */
+function logItems(entries) {
+  const items = [];
+  let cur = null;
+  for (const e of [...entries].reverse()) {
+    if (e.type === "turn") { cur = { owner: e.players?.[0], round: e.round, at: e.at, key: String(e.seq), lines: [] }; items.push(cur); continue; }
+    if (LOG_SINGLE.has(e.type)) { if (e.type === "round") cur = null; items.push({ single: e }); continue; }
+    // The log only keeps recent lines, so the oldest turn may have lost its heading.
+    if (!cur && e.players?.length) { cur = { owner: e.players[0], at: e.at, key: `p${e.seq}`, lines: [], partial: true }; items.push(cur); }
+    if (cur && e.players?.includes(cur.owner)) cur.lines.push(e); else items.push({ single: e });
+  }
+  return items.reverse();
+}
+
+const countriesOf = (el) => (el?.dataset.c ? el.dataset.c.split(",").map(Number) : []);
+function setLogHover(el) {
+  const cs = countriesOf(el);
+  if (cs.join() === logHover.join()) return;
+  logHover = cs;
+  renderBoard();
+}
+
 function renderLog() {
+  const entries = board.log ?? [];
+  const key = `${entries[0]?.seq ?? 0}:${entries.length}`;
+  if (key === logKey) return; // unchanged: keep what's open and where it's scrolled
+  logKey = key;
   const fmt = (iso) => {
     const d = new Date(iso), today = new Date().toDateString() === d.toDateString();
     return today ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   };
-  $("log").innerHTML = (board.log ?? []).map((e) => `<li><time>${fmt(e.at)}</time><span>${logText(e)}</span></li>`).join("") || `<li class="muted">Nothing yet.</li>`;
+  const cs = (e) => [...new Set([...(e.countries ?? []), ...(e.country != null ? [e.country] : [])])];
+  const line = (e) => { const c = cs(e); return `<li${c.length ? ` data-c="${c.join(",")}" tabindex="0"` : ""}><time>${fmt(e.at)}</time><span>${logText(e)}</span></li>`; };
+  const items = logItems(entries);
+  // The latest turn with something in it starts open (a turn that has only just begun has nothing to show).
+  const newest = items.find((x) => !x.single && x.lines.length);
+  const html = items.map((x) => {
+    if (x.single) return line(x.single);
+    const open = logOpen.has(x.key) ? logOpen.get(x.key) : x === newest;
+    const all = [...new Set(x.lines.flatMap(cs))];
+    const n = x.lines.length;
+    return `<li class="turn"><details data-key="${x.key}"${open ? " open" : ""}>
+      <summary${all.length ? ` data-c="${all.join(",")}"` : ""}><time>${fmt(x.at)}</time><span><span class="who">${esc(nameOf(x.owner))}</span>'s turn${x.partial ? " (continued)" : ""}<span class="muted">${x.round ? ` · round ${x.round}` : ""} · ${n} ${n === 1 ? "event" : "events"}</span></span></summary>
+      <ul class="log">${x.lines.map(line).join("") || `<li class="muted"><span>Nothing yet.</span></li>`}</ul></details></li>`;
+  }).join("");
+  const el = $("log"), top = el.scrollTop;
+  el.innerHTML = html || `<li class="muted">Nothing yet.</li>`;
+  el.scrollTop = top;
 }
 
 function left(iso) {
