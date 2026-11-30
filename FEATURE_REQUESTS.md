@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-11
+**Next number:** FR-12
 
 ### Template
 
@@ -110,6 +110,17 @@ When a feature is released it's removed from this list and appears on the
 - **Details:** When you create a game, the timer starts at **7 days** instead of 1 day: the skip timer in
   sequential games, and the turn timer in non-sequential games. You can still change them (from 1 hour up to
   30 days for the skip timer, 14 days for the turn timer). Games that already exist keep their timers.
+
+### FR-11: Mail icon for Messages, on the far right of the top bar
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** An icon takes less room than the word and is quick to spot, and the far right is where people expect to
+  find their inbox.
+- **Details:**
+  - On the main menu, the **Messages** button in the top bar shows a mail (✉️ envelope) icon instead of the word
+    "Messages", and moves to the far right of the screen.
+  - The unread count stays, as a small badge on the icon.
+  - Hovering over the icon (and screen readers) still says "Messages".
 
 ## Planned
 
