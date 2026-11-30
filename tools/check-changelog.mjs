@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 const base = process.argv[2];
 if (!base) { console.error("usage: node tools/check-changelog.mjs <base ref>"); process.exit(2); }
-const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+const git = (...args) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 const changed = git("diff", "--name-only", `${base}...HEAD`).split("\n").filter(Boolean);
 const playerFacing = changed.filter((f) => /^(src|public|maps)\//.test(f) && f !== "public/changes.json");
