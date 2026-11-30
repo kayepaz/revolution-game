@@ -31,6 +31,11 @@ Every game is set up by its creator. Once a game is created its settings are loc
 - **Fog of war**, **anonymous games** and private games with no spectators until the end
 - Limits on attacks and fortifications, card values, starting troops and more
 
+## What's new
+
+The version is at the bottom of every page. The [Changes page](https://revolutiongame.com/changes.html)
+lists what's new in each version, from a player's point of view.
+
 ## Features
 
 - In-game chat and a full game log

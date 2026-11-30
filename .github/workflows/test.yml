@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the change log check compares with the base branch
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -20,3 +22,10 @@ jobs:
         run: npm run typecheck
       - name: Tests
         run: npm test
+      # AGENTS.md → Versions: player-facing changes need a new version in public/changes.json.
+      - name: Change log
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/check-changelog.mjs "origin/$BASE_REF"

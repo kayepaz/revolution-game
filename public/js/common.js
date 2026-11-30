@@ -40,10 +40,11 @@ export function renderNav(player, current) {
       ${link("/menu.html", "menu", "Games")}
       ${link("/players.html", "players", "Players")}
       ${link("/stats.html", "stats", "Dice stats")}
+      ${link("/changes.html", "changes", "Changes")}
       ${link("/preferences.html", "preferences", "Preferences")}
       ${player.isAdmin ? link("/admin.html", "admin", "Admin") : ""}
       <button type="button" id="logout">Log out</button>`
-    : `${link("/stats.html", "stats", "Dice stats")} <a href="/login.html">Log in</a>`;
+    : `${link("/stats.html", "stats", "Dice stats")} ${link("/changes.html", "changes", "Changes")} <a href="/login.html">Log in</a>`;
   if (!player) return;
   $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
   // Who's active (RULES.md §2.5).

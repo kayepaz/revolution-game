@@ -1,0 +1,183 @@
+{
+  "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
+  "versions": [
+    {
+      "version": "0.14.0",
+      "date": "2026-11-30",
+      "changes": [
+        { "type": "new", "text": "Every page now shows the version of Revolution Game at the bottom." },
+        { "type": "new", "text": "New Changes page (in the top bar) listing what's new in each version." }
+      ]
+    },
+    {
+      "version": "0.13.0",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "new", "text": "Admins can delete a game. Its chat, its dice rolls in the dice stats, and any wins and losses it added go with it." }
+      ]
+    },
+    {
+      "version": "0.12.3",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "improved", "text": "Games is underlined in the top bar while you're creating a game or on a game's page." }
+      ]
+    },
+    {
+      "version": "0.12.2",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "fixed", "text": "Pressing Enter while typing Japanese, Chinese or Korean in chat sent the message too early; fixed." },
+        { "type": "improved", "text": "Confirmations and the message edit box are now proper pop-up windows that work well with the keyboard and screen readers." },
+        { "type": "improved", "text": "The Log in and Sign up tabs work with the arrow keys, and the login page fits phone screens better." }
+      ]
+    },
+    {
+      "version": "0.12.1",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "improved", "text": "When picking countries, the game explains the back-and-forth (snake) pick order, tells you when you pick twice in a row, and shows the next eight picks." }
+      ]
+    },
+    {
+      "version": "0.12.0",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "new", "text": "Browser alerts: get a pop-up notification for your turn, games starting and ending, direct messages and timeouts while any Revolution Game page is open." }
+      ]
+    },
+    {
+      "version": "0.11.0",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "new", "text": "All alert settings are in one Alerts section on the Preferences page, with a grid to turn each alert on or off for email and ntfy separately." }
+      ]
+    },
+    {
+      "version": "0.10.0",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "new", "text": "Players page: everyone on the site, who's active right now (or when they were last on), and their games played, won, lost and win %." },
+        { "type": "new", "text": "In-game inactivity alert: a warning a few minutes (your choice) before your turn times out." },
+        { "type": "new", "text": "A red countdown in the top bar, and a flashing tab title, for the last five minutes before your turn times out." },
+        { "type": "new", "text": "Option to stop email and ntfy alerts while you're active on the site." }
+      ]
+    },
+    {
+      "version": "0.9.1",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "improved", "text": "Logging in shows which email the code went to, says plainly that only existing accounts get one, and offers Sign up for new players." }
+      ]
+    },
+    {
+      "version": "0.9.0",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "new", "text": "Sound packs, Bells or War (or off): sounds for each dice result, your turn, new messages and new cards." }
+      ]
+    },
+    {
+      "version": "0.8.3",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "improved", "text": "The top bar has the same links on every page." }
+      ]
+    },
+    {
+      "version": "0.8.2",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "improved", "text": "The homepage has a big Play Now button." }
+      ]
+    },
+    {
+      "version": "0.8.1",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "improved", "text": "If the site reaches its daily limits, every page says when it'll be back instead of showing an error." }
+      ]
+    },
+    {
+      "version": "0.8.0",
+      "date": "2026-11-29",
+      "changes": [
+        { "type": "new", "text": "Messages: game chat beside the board, direct messages between players, and System messages for your turns and games, all in one Messages panel on every page." },
+        { "type": "new", "text": "Edit or delete your own messages, and block players you don't want to hear from." },
+        { "type": "new", "text": "Email and ntfy alerts for new direct messages, at most one per chat until you've read it." },
+        { "type": "improved", "text": "Moves by other players appear on the board straight away, without waiting for a refresh." },
+        { "type": "new", "text": "Zoom and pan the map: pinch and drag on phones, or use the + and − buttons." },
+        { "type": "improved", "text": "A banned player now drops out of their games at once, like resigning, so games don't stall waiting for them." }
+      ]
+    },
+    {
+      "version": "0.7.0",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "new", "text": "Dice stats page: the exact odds of every attack next to how the dice have actually rolled across all games." },
+        { "type": "new", "text": "The games menu shows \"Your turn\" with a Play turn button, or whose turn it is, and puts the games waiting on you first." },
+        { "type": "improved", "text": "The attack phase has a single \"Go to fortify\" button; you end your turn from the fortify phase." }
+      ]
+    },
+    {
+      "version": "0.6.0",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "new", "text": "The full game: draft picks, cards, reinforcements, dice battles, conquests, eliminations, fortifying and winning." },
+        { "type": "new", "text": "Turn timers, skipped turns, non-sequential rounds with a board lock, and resigning." },
+        { "type": "new", "text": "Email and ntfy alerts for your turn and for games starting and ending." },
+        { "type": "new", "text": "The game log, with fog of war hiding what you shouldn't see." }
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "new", "text": "Every game has a name, chosen when it's created." }
+      ]
+    },
+    {
+      "version": "0.4.1",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "improved", "text": "Cards show the original 2001 card pictures, restyled to match the site." }
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "new", "text": "Games menu: create a game with every setting, join open games, leave, start early or cancel. Games start by themselves when full." }
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "new", "text": "Preferences page: change your email, choose which email alerts you get, and set up ntfy alerts." },
+        { "type": "new", "text": "Sign-up needs the beta password while the game is in limited beta." }
+      ]
+    },
+    {
+      "version": "0.2.1",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "improved", "text": "New site artwork: the icon, the homepage header and a collage of the five maps." }
+      ]
+    },
+    {
+      "version": "0.2.0",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "new", "text": "Accounts: sign up with a name and your email, and log in with a code sent to your email. No passwords. Your name is permanent." }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-11-28",
+      "changes": [
+        { "type": "new", "text": "revolutiongame.com is back, with a coming-soon page, 25 years after the original." }
+      ]
+    }
+  ]
+}

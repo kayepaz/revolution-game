@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changes — Revolution Game</title>
+  <meta name="description" content="What's new in each version of Revolution Game.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/preview-banner.js" defer></script>
+  <script src="/js/footer.js" defer></script>
+  <style>
+    main { max-width:46rem; }
+    .release { margin:0 0 1.8rem; }
+    .release h2 { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .8rem; margin:0 0 .5rem; font:700 1.3rem Georgia, serif; }
+    .release h2 time { font:400 .85rem system-ui, sans-serif; color:var(--muted); }
+    .release ul { list-style:none; margin:0; padding:0; }
+    .release li { display:grid; grid-template-columns:5.6rem 1fr; gap:.7rem; padding:.45rem 0; border-bottom:1px solid var(--line); }
+    .release li:last-child { border-bottom:0; }
+    .kind { justify-self:start; align-self:start; font:600 .7rem/1.6 system-ui, sans-serif; text-transform:uppercase; letter-spacing:.05em;
+            padding:.05rem .5rem; border-radius:99px; border:1px solid var(--line); white-space:nowrap; }
+    .kind.new { color:#9fd18a; border-color:#2f4627; }
+    .kind.improved { color:#a9c8f0; border-color:#2b3a55; }
+    .kind.fixed { color:#f0c48c; border-color:#4d3b18; }
+    @media (max-width:480px) { .release li { grid-template-columns:1fr; gap:.25rem; } }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <h1>Changes</h1>
+  <p class="muted" id="intro">What's new in each version of Revolution Game, newest first.</p>
+  <p class="msg" id="msg" role="status"></p>
+  <div id="releases"></div>
+</main>
+
+<script type="module">
+import { $, esc, renderNav, say } from "/js/common.js";
+
+// Public page: the full top bar for logged-in visitors, "Log in" for everyone else.
+renderNav(null, "changes");
+fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => d && renderNav(d.player, "changes")).catch(() => {});
+
+const KIND = { new: "New", improved: "Improved", fixed: "Fixed" };
+const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+
+try {
+  const { versions } = await (await fetch("/changes.json")).json();
+  $("releases").innerHTML = versions.map((v) => `<section class="release" aria-labelledby="v-${esc(v.version)}">
+    <h2 id="v-${esc(v.version)}">Version ${esc(v.version)} <time datetime="${esc(v.date)}">${day(v.date)}</time></h2>
+    <ul>${v.changes.map((c) => `<li><span class="kind ${esc(c.type)}">${KIND[c.type] ?? esc(c.type)}</span><span>${esc(c.text)}</span></li>`).join("")}</ul>
+  </section>`).join("");
+} catch {
+  say("msg", "Couldn't load the list of changes. Try again in a moment.", "error");
+}
+</script>
+</body>
+</html>
