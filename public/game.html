@@ -102,7 +102,14 @@
     .replay-bar .replay-ctl { display:flex; gap:.35rem; align-items:center; }
     .replay-bar .replay-n { color:var(--muted); font-size:.8rem; font-variant-numeric:tabular-nums; margin-right:.3rem; }
     .replay-bar .btn { padding:.3rem .65rem; }
-    .replay-row { margin-top:.8rem; }
+    /* Replay buttons in the game log: one in its heading, one on each turn's heading line */
+    .log-head { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between; }
+    .log-head h3 { margin:0; }
+    .log-head .btn { padding:.3rem .65rem; font-size:.82rem; }
+    #log-msg:empty { display:none; }
+    .log li.turn { position:relative; }
+    .log li.turn summary { padding-right:5.5rem; }
+    .log .turn-replay { position:absolute; top:.2rem; right:.2rem; padding:.15rem .5rem; font-size:.74rem; }
     details summary { cursor:pointer; color:var(--muted); }
     .notice { border-left:3px solid var(--warn); padding:.6rem .9rem; background:#211b14; border-radius:0 8px 8px 0; font-size:.9rem; margin-bottom:1rem; }
     .notice.win { border-color:var(--ok); background:#18201a; font-size:1.05rem; }
@@ -145,7 +152,11 @@
         <div class="notice" id="notice" hidden></div>
         <div class="board" id="board"><div class="tip" id="tip" hidden></div></div>
         <section class="panel" id="log-panel" style="margin-top:1.2rem">
-          <h3>Game log</h3>
+          <div class="log-head">
+            <h3>Game log</h3>
+            <button type="button" class="btn" id="replay-since" data-replay-turn="since" hidden>▶ Replay since my last turn</button>
+          </div>
+          <p class="msg" id="log-msg" role="status"></p>
           <ul class="log" id="log"></ul>
         </section>
       </div>
