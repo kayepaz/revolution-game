@@ -2,6 +2,7 @@
 // Static pages in ./public are served directly; this code only handles /api/*.
 
 import { handlePlayers } from "./activity";
+import changes from "../public/changes.json";
 import { handleAdminGames } from "./admin-games";
 import { handleAuth, json, type AuthEnv } from "./auth";
 import { handleChat } from "./chat";
@@ -52,7 +53,8 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   // GET /api/health — checks the Worker, D1 and a Durable Object end to end.
   if (url.pathname === "/api/health") {
-    const result: Record<string, unknown> = { worker: "ok" };
+    // The site's version: the newest entry in the change log (AGENTS.md → Versions).
+    const result: Record<string, unknown> = { worker: "ok", version: changes.versions[0].version };
 
     try {
       const row = await env.DB.prepare(

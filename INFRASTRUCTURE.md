@@ -162,7 +162,8 @@ Check after a deploy: https://revolutiongame.com/api/health should return `"stat
 ## Tests
 
 `npm test` runs the whole suite (about 30 seconds; see `test/README.md`). GitHub Actions runs the
-type check and the tests on every pull request and on `main` (`.github/workflows/test.yml`).
+type check and the tests on every pull request and on `main` (`.github/workflows/test.yml`). On pull requests it
+also checks the change log: player-facing changes need a new version in `public/changes.json` (AGENTS.md → Versions).
 To stop merges when they fail: GitHub → Settings → Branches → add a rule for `main` →
 "Require status checks to pass" → pick **test**.
 

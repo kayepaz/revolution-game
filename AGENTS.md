@@ -30,6 +30,31 @@ code, and prefer native platform features (for example `<dialog>`, popover, cont
 `:has()`) over hand-rolled scripts or new libraries. Don't add npm packages or CDN scripts to
 `public/` without asking the project leads.
 
+## Versions
+
+Revolution Game uses **[semantic versioning](https://semver.org)** (MAJOR.MINOR.PATCH), and players can
+see the version: it's at the bottom of every page and links to the **Changes** page (`/changes.html`).
+
+- **The change log is `public/changes.json`**, newest first. Its first entry is the site's version: the
+  footer, the Changes page and `/api/health` all read it. Keep `package.json` `"version"` the same.
+- **Every pull request that changes what players get** (anything in `src/`, `public/` or `maps/`) adds a
+  new entry at the top with the next version:
+  - **MINOR** (0.14.0 → 0.15.0): a new feature, or a change to how the game plays or its rules.
+  - **PATCH** (0.14.0 → 0.14.1): a bug fix or a small improvement to something that already exists.
+  - **MAJOR** stays **0** until the project leads decide on 1.0. Don't change it yourself.
+- **Write for players, not developers.** Say what changed for them in plain words: what's new, what's
+  different in a game, what's easier. Leave out technical details (files, APIs, databases, refactors,
+  tests). Each change is `new`, `improved` or `fixed`. A bug fix is one sentence: when it happened, and
+  that it's fixed, e.g. "Pressing Enter while typing Japanese in chat sent the message too early; fixed."
+- **Date** the entry with the day the pull request is opened. If another pull request takes your version
+  first, rebase and take the next one.
+- **Nothing for players to notice** (tests, docs, CI, dependency updates, refactors with no visible
+  effect): no new version. If such a pull request still touches `src/` or `public/`, put a line
+  `Changelog: none` in its description.
+- **CI enforces it:** `test/changelog.test.mjs` checks the file, and `tools/check-changelog.mjs` fails a
+  pull request that changes `src/`, `public/` or `maps/` without a higher version (unless it says
+  `Changelog: none`).
+
 ## Before you change things
 
 - **Docs travel with code.** If a change affects the rules, update `RULES.md`; if it affects
