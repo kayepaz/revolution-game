@@ -352,6 +352,7 @@ function renderTurnPanel() {
           body = `<p>Attack <strong>${esc(names[sel.dst])}</strong> (${troopsOf(sel.dst) ?? "?"}) from <strong>${esc(names[sel.src])}</strong> (${troopsOf(sel.src)})</p>
             <div class="row">${[1, 2, 3].filter((n) => n <= max).reverse().map((n) => `<button class="btn${n === max ? " primary" : ""}" data-do="roll" data-n="${n}" ${out ? "disabled" : ""}>Roll ${n} ${n === 1 ? "die" : "dice"}</button>`).join("")}
             <button class="btn" data-do="clear">Change</button></div>
+            ${max < 3 ? `<p class="muted small">${max + 2} armies are needed to roll ${max + 1} dice: one always stays behind.</p>` : ""}
             ${out ? `<p class="muted small">No attacks left this turn.</p>` : continuing ? `<p class="muted small">Rolling again continues this attack.</p>` : ""}`;
         } else if (sel.src !== null) {
           body = `<p>Attacking from <strong>${esc(names[sel.src])}</strong> (${troopsOf(sel.src)}). Now click a neighbouring enemy country.</p>`;
