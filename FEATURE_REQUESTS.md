@@ -49,6 +49,10 @@ When a feature is released it's removed from this list and appears on the
 
 ## Requested
 
+Nothing waiting to be looked at right now. Add yours!
+
+## Planned
+
 ### FR-3: Quick tournaments with weekly winners and prizes
 - **Asked by:** Mark
 - **Status:** Needs design
@@ -64,17 +68,6 @@ When a feature is released it's removed from this list and appears on the
 - **To work out:** exactly how turns are scored; which games count (all games, or tournament games only);
   how to stop it being gamed (for example by players feeding each other easy wins); what the currency or prize
   is and what it can be used for.
-
-### FR-11: Mail icon for Messages, on the far right of the top bar
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** An icon takes less room than the word and is quick to spot, and the far right is where people expect to
-  find their inbox.
-- **Details:**
-  - On every page with the top bar (the main menu and all other pages you see when logged in), the **Messages**
-    button shows a mail (✉️ envelope) icon instead of the word "Messages", and moves to the far right of the screen.
-  - The unread count stays, as a small badge on the icon.
-  - Hovering over the icon (and screen readers) still says "Messages".
 
 ### FR-12: Animist, an AI strategy advisor (bring your own API key)
 - **Asked by:** Kaye
@@ -94,8 +87,6 @@ When a feature is released it's removed from this list and appears on the
     *name of provider*". It's a link that opens the exact data that was sent.
 - **To work out:** which AI labs count as compatible; how API keys are stored safely (never shown again or sent
   to anyone but that AI lab); whether the "Uses AI" bubble shows in anonymous games, where players' names are hidden.
-
-## Planned
 
 ### FR-7: Leaderboard with ratings
 - **Status:** Needs design

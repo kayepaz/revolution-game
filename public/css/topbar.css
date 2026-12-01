@@ -8,6 +8,19 @@
 .top nav a, .top nav button { color:var(--muted, #a89f92); background:none; border:0; font:inherit; cursor:pointer; padding:0;
                               text-decoration:underline; text-decoration-color:transparent; text-underline-offset:.2em; white-space:nowrap; }
 .top nav a:hover, .top nav button:hover { color:var(--fg, #efe6d8); }
+/* FR-11: Messages is an envelope icon at the far right of the bar, with the unread count as a badge on it.
+   When the links don't fit on one line (phones), they drop to their own row and the envelope stays up beside the title. */
+.top .chat-btn { position:relative; display:inline-flex; align-items:center; padding:.2rem; border:0; border-radius:6px; background:none;
+                 color:var(--muted, #a89f92); cursor:pointer; }
+.top .chat-btn:hover { color:var(--fg, #efe6d8); }
+.top .chat-btn:focus-visible { outline:2px solid var(--accent, #c8402e); outline-offset:2px; }
+.top .chat-btn .chat-count { position:absolute; top:-.35rem; right:-.55rem; margin:0; }
+@media (max-width: 56rem) {
+  .top nav { order:1; flex-basis:100%; }
+}
+/* Text for screen readers only (Modern Web Guidance: accessibility). */
+.visually-hidden:where(:not(:focus-within, :active)) { position:absolute !important; clip-path:inset(50%) !important; overflow:hidden !important;
+  width:1px !important; height:1px !important; margin:-1px !important; padding:0 !important; border:0 !important; white-space:nowrap !important; }
 .top nav a[aria-current] { color:var(--fg, #efe6d8); text-decoration-color:var(--accent, #c8402e); }
 
 /* Inactivity countdown (game page): the last 5 minutes before your turn times out. */
