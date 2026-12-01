@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.20.0",
+      "date": "2026-12-01",
+      "changes": [
+        { "type": "new", "text": "Replays now have sound: dice for each attack, a click when troops are placed or moved, and a card sound when someone earns or captures cards. When the attack was on you, its dice sound good or bad from your side." }
+      ]
+    },
+    {
       "version": "0.19.1",
       "date": "2026-12-01",
       "changes": [
