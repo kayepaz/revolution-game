@@ -16,6 +16,7 @@ import { activeSince, touch } from "./activity";
 import { SITE_URL } from "./alerts";
 import type { GameConfig } from "./config";
 import { sendEmail } from "./email";
+import { ntfyPublish } from "./ntfy";
 import { loadGame, seatsFor } from "./lobby";
 
 export interface ChatEnv extends AuthEnv {
@@ -26,7 +27,6 @@ export interface ChatEnv extends AuthEnv {
 export const MAX_MESSAGE = 1000;
 const PAGE = 50;
 const RATE_PER_MINUTE = 20;
-const NTFY_SERVER = "https://ntfy.sh";
 
 type Kind = "game" | "system" | "direct";
 const nowIso = () => new Date(Date.now()).toISOString();
@@ -414,12 +414,12 @@ async function checkCanMessage(env: ChatEnv, me: Player, channelId: number) {
 /** §13.1: one email/ntfy alert per direct chat until the recipient reads it. */
 async function alertDirect(env: ChatEnv, me: Player, channelId: number, body: string) {
   const r = await env.DB.prepare(
-    `SELECT p.id, p.email, p.ntfy_topic, p.alert_dm, p.alert_ntfy_dm, p.banned_at, p.alert_quiet_when_active, p.last_active_at FROM chat_members cm
+    `SELECT p.id, p.email, p.ntfy_topic, p.ntfy_server, p.ntfy_token_enc, p.alert_dm, p.alert_ntfy_dm, p.banned_at, p.alert_quiet_when_active, p.last_active_at FROM chat_members cm
      JOIN chat_channels c ON c.id = cm.channel_id AND c.kind = 'direct'
      JOIN players p ON p.id = cm.player_id
      WHERE cm.channel_id = ? AND cm.player_id != ? AND cm.alerted = 0`,
   ).bind(channelId, me.id).first<{
-    id: number; email: string; ntfy_topic: string | null; alert_dm: number; alert_ntfy_dm: number; banned_at: string | null;
+    id: number; email: string; ntfy_topic: string | null; ntfy_server: string | null; ntfy_token_enc: string | null; alert_dm: number; alert_ntfy_dm: number; banned_at: string | null;
     alert_quiet_when_active: number; last_active_at: string | null;
   }>();
   const byEmail = r?.alert_dm === 1, byNtfy = r?.alert_ntfy_dm === 1 && !!r?.ntfy_topic;
@@ -443,11 +443,7 @@ async function alertDirect(env: ChatEnv, me: Player, channelId: number, body: st
   const jobs: Promise<unknown>[] = [];
   if (byEmail) jobs.push(sendEmail(env, r.email, subject, text, html));
   if (byNtfy) {
-    jobs.push(fetch(`${NTFY_SERVER}/${r.ntfy_topic}`, {
-      method: "POST",
-      headers: { Title: subject, Tags: "speech_balloon", Click: link },
-      body: preview,
-    }));
+    jobs.push(ntfyPublish(env, r, { Title: subject, Tags: "speech_balloon", Click: link }, preview));
   }
   for (const o of await Promise.allSettled(jobs)) if (o.status === "rejected") console.error("dm alert failed", r.id, String(o.reason));
 }
