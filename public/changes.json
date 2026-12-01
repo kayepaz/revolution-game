@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.21.0",
+      "date": "2026-12-01",
+      "changes": [
+        { "type": "new", "text": "A speaker button at the top right of every page, next to Messages, turns sounds off and on in one click. Your sound pack stays as you chose it." }
+      ]
+    },
+    {
       "version": "0.20.0",
       "date": "2026-12-01",
       "changes": [

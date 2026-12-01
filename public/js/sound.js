@@ -4,7 +4,7 @@
 
 export const PACKS = { bells: "Bells", war: "War", off: "Off" };
 export const DEFAULT_PACK = "bells";
-const KEY = "rg.soundPack", SEEN = "rg.soundSeen";
+const KEY = "rg.soundPack", SEEN = "rg.soundSeen", MUTE = "rg.muted";
 
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -15,7 +15,22 @@ export function getPack() {
   const p = store.get(KEY);
   return p && p in PACKS ? p : DEFAULT_PACK;
 }
-export function setPack(p) { if (p in PACKS) store.set(KEY, p); }
+export function setPack(p) { if (p in PACKS) { store.set(KEY, p); changed(); } }
+
+/**
+ * The speaker button's quick mute (§13.2). Separate from the pack, so unmuting brings back
+ * the same sounds. Kept in this browser, for every tab and page.
+ */
+export const isMuted = () => store.get(MUTE) === "1";
+export function setMuted(on) {
+  store.set(MUTE, on ? "1" : "0");
+  if (on) for (const a of cache.values()) a.pause(); // stop anything playing now
+  changed();
+}
+
+/** Tells this page that the pack or mute changed ("rg-sound" on window); other tabs hear it as a storage event. */
+function changed() { dispatchEvent(new Event("rg-sound")); }
+addEventListener("storage", (e) => { if (e.key === KEY || e.key === MUTE) changed(); });
 
 const cache = new Map(); // "pack/name" → <audio>
 let rolling = null;      // the dice sound playing now, cut off by the next roll
@@ -38,10 +53,11 @@ function claim(key, ms) {
 /**
  * Plays one of the pack's sounds: roll-2-0, roll-1-0, roll-1-1, roll-0-1, roll-0-2, turn, message, card, click.
  * `once` gives the event a key, so it plays at most once across tabs within `within` ms.
+ * Nothing plays while muted, unless `evenIfMuted` (the preferences page's listen buttons).
  * Browsers may block sound until the player has clicked on the page; then it's skipped quietly.
  */
-export function play(name, { once, within = 30000, pack = getPack() } = {}) {
-  if (pack === "off" || !(pack in PACKS)) return;
+export function play(name, { once, within = 30000, pack = getPack(), evenIfMuted = false } = {}) {
+  if (pack === "off" || !(pack in PACKS) || (isMuted() && !evenIfMuted)) return;
   if (once && !claim(once, within)) return;
   const a = audio(pack, name);
   const isRoll = name.startsWith("roll-");

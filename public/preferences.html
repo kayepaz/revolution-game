@@ -158,10 +158,11 @@
   </section>
 
 
-  <section>
+  <section id="sounds">
     <h2>Sounds</h2>
     <p class="hint">Sounds for your dice rolls, your turn, new messages, new cards and selecting a country. Saved in this browser only,
-      so you can have sound on one device and off on another.</p>
+      so you can have sound on one device and off on another.
+      To silence sounds for a while without changing this, use the speaker beside Messages at the top of every page.</p>
     <div id="packs"></div>
     <p class="hint" style="margin-top:1rem">Have a listen:</p>
     <div class="row" id="previews"></div>
@@ -328,10 +329,10 @@ function show() {
 }
 $("packs").onchange = (e) => {
   setPack(e.target.value); show();
-  if (e.target.value !== "off") play("turn");
+  if (e.target.value !== "off") play("turn", { evenIfMuted: true });
   $("msg-sound").textContent = "Saved."; $("msg-sound").className = "msg ok";
 };
-$("previews").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) play(b.dataset.s); };
+$("previews").onclick = (e) => { const b = e.target.closest("[data-s]"); if (b) play(b.dataset.s, { evenIfMuted: true }); };
 show();
 </script>
 </body>
