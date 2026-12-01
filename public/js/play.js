@@ -110,6 +110,13 @@ const placing = () => myTurn() && (t().phase === "reinforce" || (t().phase === "
 const cashing = () => myTurn() && (t().phase === "cards" || (t().phase === "attack" && handFull()));
 const attacking = () => myTurn() && t().phase === "attack" && !t().pendingMove && !handFull() && t().placePool === 0;
 const fortifying = () => myTurn() && t().phase === "fortify";
+/** A set is 3 of a kind or one of each type (RULES.md §8.2); with 3 types, any 3 cards except "2 + 1" are a set. */
+function hasSet(hand) {
+  const n = [0, 0, 0];
+  for (const c of hand) n[c.type]++;
+  return n.some((x) => x >= 3) || n.every((x) => x >= 1);
+}
+
 const nextSetValue = () => {
   const c = game.config, steps = c.maxCardIncreases > 0 ? Math.min(board.setsCashed, c.maxCardIncreases) : board.setsCashed;
   return c.armiesPerSet + c.cardIncrement * steps;
@@ -379,12 +386,18 @@ function renderTurnPanel() {
     title = "Your turn";
     const hand = board.myHand ?? [];
     if (tt.phase === "cards") {
-      const forced = hand.length >= 10;
-      html = `<p>${forced ? "<strong>You have 10 or more cards, so you must cash a set.</strong>" : "You can cash a set of 3 cards for troops, or keep them for later."}</p>
-        <p class="muted small">Pick 3 cards below: 3 of a kind, or one of each. The next set is worth <strong>${nextSetValue()}</strong>.</p>
-        <div class="row"><button class="btn primary" data-do="cash" ${picked.size === 3 ? "" : "disabled"}>Cash set for ${nextSetValue()}</button>
-        <button class="btn" data-do="endCards" ${forced ? "disabled" : ""}>${tt.cardArmies ? "Done, go to reinforce" : "Skip, go to reinforce"}</button></div>
-        ${tt.cardArmies ? `<p class="muted small">${tt.cardArmies} troops from cards so far.</p>` : ""}`;
+      const forced = hand.length >= 10, canCash = hasSet(hand);
+      // Every turn starts here, even with no set to cash; the player moves on with Next Phase (FR-13 format).
+      const next = `<div class="row next-phase"><button class="btn${canCash ? "" : " primary"}" data-do="endCards" ${forced ? "disabled" : ""}>Next Phase: Reinforce</button></div>`;
+      if (!canCash) {
+        html = `<p>${hand.length ? `You can't cash a set yet: you need 3 cards of a kind, or one of each.` : "You have no cards to cash."}</p>
+          ${tt.cardArmies ? `<p class="muted small">${tt.cardArmies} troops from cards so far.</p>` : ""}${next}`;
+      } else {
+        html = `<p>${forced ? "<strong>You have 10 or more cards, so you must cash a set.</strong>" : "You can cash a set of 3 cards for troops, or keep them for later."}</p>
+          <p class="muted small">Pick 3 cards below: 3 of a kind, or one of each. The next set is worth <strong>${nextSetValue()}</strong>.</p>
+          <div class="row"><button class="btn primary" data-do="cash" ${picked.size === 3 ? "" : "disabled"}>Cash set for ${nextSetValue()}</button></div>
+          ${tt.cardArmies ? `<p class="muted small">${tt.cardArmies} troops from cards so far.</p>` : ""}${next}`;
+      }
     } else if (tt.phase === "reinforce") {
       const b = board.myReinforcements;
       const parts = b ? [`${b.min} base`, `${b.fromCountries} for countries`, ...b.continents.map((x) => `${x.bonus} for ${esc(x.name)}`)] : [];

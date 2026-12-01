@@ -50,8 +50,10 @@ test("replay: what happened since your last turn", async (t) => {
 
   // Play: first player's turn, then the second's (place everything on one country, end turn).
   const playTurn = async () => {
-    const b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
+    let b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
     const pid = b.turn.player, who = names[pid];
+    await call(who, "POST", `/api/games/${g}/action`, { type: "endCards" });
+    b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
     const mine = Number(Object.entries(b.countries).find(([, c]) => c.owner === pid)[0]);
     await call(who, "POST", `/api/games/${g}/action`, { type: "place", country: mine, count: b.turn.pool });
     await call(who, "POST", `/api/games/${g}/action`, { type: "endTurn" });

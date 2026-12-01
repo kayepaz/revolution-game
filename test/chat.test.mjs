@@ -60,8 +60,10 @@ test("chat through the API", async (t) => {
 
   // New-round notice (sequential): play both turns through.
   for (let i = 0; i < 2; i++) {
-    const b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
+    let b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
     const who = b.turn.player === kaye ? "Kaye" : "Mark";
+    await call(who, "POST", `/api/games/${g}/action`, { type: "endCards" });
+    b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
     const mine = Number(Object.entries(b.countries).find(([, c]) => c.owner === b.turn.player)[0]);
     await call(who, "POST", `/api/games/${g}/action`, { type: "place", country: mine, count: b.turn.pool });
     await call(who, "POST", `/api/games/${g}/action`, { type: "endTurn" });
@@ -70,8 +72,10 @@ test("chat through the API", async (t) => {
   ok((await feed("Kaye")).messages.some((m) => /Round 2 of Chatty war has started/.test(m.body)), "new round notice");
   ok(!emails.some((e) => /Round 2/.test(e.subject)), "round notices aren't emailed");
   const live = w.watch(g, mark);
-  const b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
+  let b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
   const who = b.turn.player === kaye ? "Kaye" : "Mark";
+  await call(who, "POST", `/api/games/${g}/action`, { type: "endCards" });
+  b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
   const mine = Number(Object.entries(b.countries).find(([, c]) => c.owner === b.turn.player)[0]);
   await call(who, "POST", `/api/games/${g}/action`, { type: "place", country: mine, count: b.turn.pool });
   ok(live.some((p) => p.type === "board" && p.seq > b.seq), "board changes are pushed to the game page");
