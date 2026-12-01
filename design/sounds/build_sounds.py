@@ -2,12 +2,13 @@
 # there are no samples to license. Writes one MP3 per sound into public/sounds/<pack>/.
 #   python3 design/sounds/build_sounds.py public/sounds
 #
-# Each pack has the same eight sounds (public/js/sound.js lists them):
+# Each pack has the same nine sounds (public/js/sound.js lists them):
 #   roll-2-0, roll-1-0, roll-1-1, roll-0-1, roll-0-2   an attack roll, as
 #       "<troops the defender lost>-<troops you lost>", so 2-0 is the best roll
 #   turn      it's your turn (or your pick, or a new round)
 #   message   a new message
 #   card      you got a card
+#   click     you selected a country (a tiny, quiet tick)
 import os, subprocess, sys, tempfile, wave
 import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
@@ -158,6 +159,30 @@ def war():
     s["card"] = reverb(place(roll, snare(1.2), 12 * 0.034 + 0.03), 0.6, 0.15, 0.2)
     return {k: finish(v, 0.09) for k, v in s.items()}
 
+# ---------------------------------------------------------------- clicks
+# Built after the packs, from their own random numbers, so adding them left the
+# other sounds' files exactly as they were.
+
+def tick(x, peak):
+    """A click is too short to level by loudness: scale it to a low peak instead."""
+    x = x / (np.max(np.abs(x)) + 1e-9) * peak
+    n = int(SR * 0.005); x[-n:] *= np.linspace(1, 0, n)
+    return x
+
+def bells_click():
+    t = T(0.09)                                             # a tiny, high glass tick
+    x = (np.sin(2 * np.pi * 2637 * t) + 0.3 * np.sin(2 * np.pi * 2637 * 2.76 * t)) * np.exp(-t / 0.018)
+    return tick(attack(x, 0.002), 0.2)
+
+def war_click():
+    r = np.random.default_rng(1)                            # a rifle safety: two small metal clicks
+    def snap(amp):
+        t = T(0.04)
+        x = sosfilt(butter(2, [2500, 9000], btype="bandpass", fs=SR, output="sos"), r.standard_normal(len(t))) * np.exp(-t / 0.003)
+        x += 0.5 * np.sin(2 * np.pi * 3100 * t) * np.exp(-t / 0.008)
+        return attack(x * amp, 0.0005)
+    return tick(place(snap(1.0), snap(0.55), 0.028), 0.2)
+
 # ---------------------------------------------------------------- output
 
 def write_mp3(x, path):
@@ -171,8 +196,11 @@ def write_mp3(x, path):
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "public/sounds"
-    for pack, build in (("bells", bells), ("war", war)):
+    packs = {"bells": bells(), "war": war()}
+    packs["bells"]["click"] = bells_click()
+    packs["war"]["click"] = war_click()
+    for pack, sounds in packs.items():
         os.makedirs(os.path.join(out, pack), exist_ok=True)
-        for name, x in build().items():
+        for name, x in sounds.items():
             write_mp3(x, os.path.join(out, pack, f"{name}.mp3"))
             print(f"{pack}/{name}.mp3  {len(x) / SR:.2f}s")

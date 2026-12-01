@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.19.1",
+      "date": "2026-12-01",
+      "changes": [
+        { "type": "improved", "text": "A quiet click when you pick a country you can use: where to place troops, what to attack from and to, or what to move. Both sound packs have one, and you can try it on the preferences page." }
+      ]
+    },
+    {
       "version": "0.19.0",
       "date": "2026-12-01",
       "changes": [
