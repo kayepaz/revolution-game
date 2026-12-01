@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-14
+**Next number:** FR-15
 
 ### Template
 
@@ -50,6 +50,17 @@ When a feature is released it's removed from this list and appears on the
 ## Requested
 
 Nothing waiting to be looked at right now. Add yours!
+
+### FR-14: Announce each new version to all players
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** Players don't always notice when the game is updated. A message for each new version tells everyone
+  something changed and where to read about it.
+- **Details:**
+  - Every time a new version is released, every player automatically gets a System message, the same way admin
+    announcements are sent. Nobody has to post it by hand.
+  - It gives the new version number and a link to the [Changes page](https://revolutiongame.com/changes.html) to
+    see what's new, for example "Revolution Game 0.15.0 is out. See what's new."
 
 ## Planned
 
