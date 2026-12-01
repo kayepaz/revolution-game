@@ -79,9 +79,8 @@ called `BETA_PASSWORD`, so it isn't in this public repo. If it isn't set, sign-u
 
 - **Live site:** Workers & Pages → `revolution-game` → Settings → Variables and Secrets → Add →
   Type **Secret**, name `BETA_PASSWORD`, value the password → Deploy. Change it the same way.
-- **Previews** don't inherit production secrets. Set it once for all new Previews with
-  `npx wrangler preview base-config secret put BETA_PASSWORD`, or for one Preview with
-  `npx wrangler preview secret put BETA_PASSWORD --name <branch-name>`.
+- **Previews** don't inherit production secrets. Set it once for all new Previews in the same place, with the
+  **Previews Base** toggle (see [Secrets for Previews](#secrets-for-previews)).
 - **Local dev:** add `BETA_PASSWORD=...` to `.dev.vars`.
 - **Opening sign-up to everyone** later is a small code change (remove the check), not just deleting the secret,
   because an unset secret closes sign-up.
@@ -97,9 +96,24 @@ players can still use their own server without a token, but can't save tokens, a
   Type **Secret**, name `NTFY_KEY`, value the random text → Deploy.
 - **Don't change or delete it** once players have saved tokens: they could no longer be read, and those
   players would have to enter their tokens again.
-- **Previews** don't inherit it: `npx wrangler preview base-config secret put NTFY_KEY`, with a different
-  value from the live one (Previews use their own database).
+- **Previews** don't inherit it: add it under **Previews Base** too (see [Secrets for Previews](#secrets-for-previews)),
+  with a different value from the live one (Previews use their own database). Set on 2026-12-01, live and Previews.
 - **Local dev:** add `NTFY_KEY=...` to `.dev.vars`.
+
+## Secrets for Previews
+
+Previews don't get the live site's secrets. Everything is done in the dashboard, no command line needed:
+
+1. Workers & Pages → `revolution-game` → **Settings**.
+2. In **Variables and secrets**, switch the toggle from **Production** to **Previews Base**.
+3. **Add** → Type **Secret**, the name and value → Save.
+
+Only Previews **created after** that get it; a Preview that already exists keeps what it had. To give an existing
+branch the new secret, push to the branch again (or delete the Preview: Workers & Pages → `revolution-game` →
+the Preview drop-down, then push). The dashboard offers to import the production settings; secrets have to be
+typed in again anyway.
+
+(For the command line, Wrangler has the same: `npx wrangler preview base-config secret put <NAME>`.)
 
 ## Security headers
 
