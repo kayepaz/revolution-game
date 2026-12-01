@@ -69,7 +69,7 @@ to `public/changes.json` (see Versions). When a lead asks you to note an idea fo
   apply them to the preview and live databases before merging code that needs them
   (see INFRASTRUCTURE.md).
 - **No secrets in the repo**, in pull request descriptions or in commit messages. This repo is
-  public. Secrets live in Cloudflare (`BETA_PASSWORD`, `CF_API_TOKEN`, `CF_ACCOUNT_ID`) and in
+  public. Secrets live in Cloudflare (`BETA_PASSWORD`, `NTFY_KEY`, `CF_API_TOKEN`, `CF_ACCOUNT_ID`) and in
   `.dev.vars` locally, which is git-ignored.
 - **Run `npm run typecheck` and `npm test`** before opening a pull request. GitHub Actions runs both.
 - Work on a branch and open a pull request. Pushes to `main` deploy to the live site.

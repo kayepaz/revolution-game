@@ -23,13 +23,17 @@
     .hint { font:.85rem/1.45 system-ui, sans-serif; }
     .hint a { color:var(--fg); }
     label { display:block; font:500 .85rem/1.4 system-ui, sans-serif; color:var(--muted); margin:1rem 0 .3rem; }
-    input[type=text], input[type=email], input[type=number] { width:100%; padding:.65rem .8rem; background:#1d1916; border:1px solid var(--line);
+    input[type=text], input[type=email], input[type=number], input[type=password] { width:100%; padding:.65rem .8rem; background:#1d1916; border:1px solid var(--line);
             border-radius:6px; color:var(--fg); font:1rem system-ui, sans-serif; }
     input:focus { outline:2px solid var(--accent); outline-offset:1px; }
     input.code { font:700 1.5rem/1 ui-monospace, monospace; letter-spacing:.4em; text-align:center; max-width:12rem; }
     .check { display:flex; gap:.7rem; align-items:flex-start; margin:.7rem 0; font:1rem/1.4 system-ui, sans-serif; cursor:pointer; }
     .check input { width:1.15rem; height:1.15rem; margin-top:.1rem; accent-color:var(--accent); }
     .check small { display:block; color:var(--muted); font-size:.82rem; }
+    /* Own ntfy server: tucked away, since most players use ntfy.sh */
+    #own-server { margin:.4rem 0 .8rem; padding:.2rem .9rem .4rem; border:1px solid var(--line); border-radius:8px; }
+    #own-server summary { cursor:pointer; padding:.4rem 0; color:var(--muted); }
+    #own-server[open] summary { color:var(--fg); }
     .row { display:flex; gap:.6rem; flex-wrap:wrap; margin-top:.9rem; }
     button.btn { padding:.6rem 1rem; border-radius:6px; border:1px solid var(--line); background:#24201c; color:var(--fg);
                  font:600 .92rem system-ui, sans-serif; cursor:pointer; }
@@ -98,6 +102,22 @@
         <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy app</a>: pick a topic here, then subscribe to the same
         topic in the app. <strong>Anyone who knows your topic can read your alerts</strong>, so use a hard-to-guess one.
         Leave it empty for no ntfy alerts.</p>
+
+      <details id="own-server">
+        <summary>Use your own ntfy server</summary>
+        <label for="ntfy-server">Server address</label>
+        <input id="ntfy-server" name="ntfyServer" type="text" inputmode="url" maxlength="200" placeholder="https://ntfy.sh"
+               autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" aria-describedby="server-help">
+        <p class="hint" id="server-help">If you run your own ntfy server, enter its address, like https://ntfy.example.com.
+          It has to use https and be reachable from the internet. Leave it empty to use ntfy.sh.</p>
+        <label for="ntfy-token">Access token (optional)</label>
+        <input id="ntfy-token" name="ntfyToken" type="password" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="token-help">
+        <p class="hint" id="token-help">Only if your server needs a login to post: create a token on it (for example
+          <code>ntfy token add</code>) for a user who can write to your topic. It's stored encrypted and never shown again.
+          Changing the server address removes a saved token, so enter the token again with the new address.</p>
+        <label class="check" id="token-remove-row" hidden><input type="checkbox" id="token-remove">
+          <span>Remove the saved access token</span></label>
+      </details>
       <div class="row">
         <button type="button" class="btn" id="random-topic">Make a random topic</button>
         <button type="button" class="btn" id="test">Send a test</button>
@@ -199,6 +219,11 @@ function show(p) {
   $("current-email").textContent = `(now ${p.email})`;
   $("alert-email").textContent = p.email;
   $("topic").value = p.ntfyTopic || "";
+  $("ntfy-server").value = p.ntfyServer || "";
+  $("ntfy-token").value = ""; $("token-remove").checked = false;
+  $("ntfy-token").placeholder = p.ntfyHasToken ? "A token is saved. Type a new one to replace it." : "";
+  $("token-remove-row").hidden = !p.ntfyHasToken;
+  if (p.ntfyServer || p.ntfyHasToken) $("own-server").open = true;
   for (const [type] of ALERTS) for (const m of METHODS) $(`c-${type}-${m}`).checked = !!p.alerts?.[type]?.[m];
   $("ntfy-note").hidden = !!p.ntfyTopic;
   $("alert-quiet").checked = p.quietWhenActive;
@@ -225,11 +250,12 @@ $("email-cancel").onclick = () => { $("email-verify").hidden = true; $("email-st
 $("alerts").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-alerts", async () => {
   const alerts = Object.fromEntries(ALERTS.map(([type]) => [type, Object.fromEntries(METHODS.map((m) => [m, $(`c-${type}-${m}`).checked]))]));
   const r = await api("/api/me/preferences", {
-    ntfyTopic: $("topic").value, alerts,
+    ntfyTopic: $("topic").value, ntfyServer: $("ntfy-server").value, ...ntfyTokenChange(), alerts,
     quietWhenActive: $("alert-quiet").checked, inactivityAlertMinutes: Number($("inactivity").value),
   });
   show(r.player);
-  say("msg-alerts", r.player.ntfyTopic ? `Saved. For ntfy, subscribe to "${r.player.ntfyTopic}" in the ntfy app.` : "Saved.", "ok");
+  say("msg-alerts", r.player.ntfyTopic
+    ? `Saved. For ntfy, subscribe to "${r.player.ntfyTopic}"${r.player.ntfyServer ? ` on ${r.player.ntfyServer}` : ""} in the ntfy app.` : "Saved.", "ok");
 }); };
 
 function notifyState() {
@@ -262,13 +288,20 @@ $("blocks").onclick = (e) => {
 };
 
 // ntfy
+/** The token box: a new token replaces the saved one, the checkbox removes it, empty leaves it as it is. */
+function ntfyTokenChange() {
+  const token = $("ntfy-token").value.trim();
+  if (token) return { ntfyToken: token };
+  return $("token-remove").checked ? { ntfyToken: null } : {};
+}
 $("random-topic").onclick = () => {
   const chars = "abcdefghijkmnpqrstuvwxyz23456789", b = crypto.getRandomValues(new Uint8Array(16));
   $("topic").value = "revolution-" + [...b].map((x) => chars[x % chars.length]).join("");
   say("msg-alerts", "Random topic made. Press Save alerts to keep it.");
 };
 $("test").onclick = (e) => busy(e.target, "msg-alerts", async () => {
-  if (($("topic").value.trim() || null) !== (me.ntfyTopic || null)) throw new Error("Save the topic first, then send a test.");
+  if (($("topic").value.trim() || null) !== (me.ntfyTopic || null) || $("ntfy-server").value.trim().replace(/\/+$/, "") !== (me.ntfyServer || "")
+      || Object.keys(ntfyTokenChange()).length) throw new Error("Save your ntfy settings first, then send a test.");
   const r = await api("/api/me/ntfy/test", {});
   say("msg-alerts", r.message, "ok");
 });

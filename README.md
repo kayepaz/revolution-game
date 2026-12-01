@@ -43,7 +43,7 @@ lists what's new in each version, from a player's point of view.
 ## Features
 
 - In-game chat and a full game log
-- Turn alerts by email or [ntfy](https://ntfy.sh)
+- Turn alerts by email or [ntfy](https://ntfy.sh), including your own ntfy server
 - Sound packs for dice rolls, your turn, messages and cards: Bells or War (or off)
 - Player stats and a leaderboard
 - Watch other games as a spectator

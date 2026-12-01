@@ -4,9 +4,10 @@
 import { activeMinutes, forgetSettingsCache, touch } from "./activity";
 import { codeEmail, EmailError, sendEmail, type EmailEnv } from "./email";
 import { isLimitError, limitResponse } from "./limits";
+import { checkNtfyServer, checkNtfyToken, DEFAULT_NTFY_SERVER, encryptNtfyToken, NtfyError, ntfyPublish, ntfyTokensEnabled, type NtfyEnv } from "./ntfy";
 import { usageReport, type UsageEnv } from "./usage";
 
-export interface AuthEnv extends EmailEnv, UsageEnv {
+export interface AuthEnv extends EmailEnv, UsageEnv, NtfyEnv {
   DB: D1Database;
   /** Beta gate (RULES.md §2.2). Secret; when unset, sign-up is closed. */
   BETA_PASSWORD?: string;
@@ -120,6 +121,9 @@ export interface Player {
   name: string;
   email: string;
   ntfy_topic: string | null;
+  /** Own ntfy server (null = ntfy.sh) and its access token, encrypted (src/ntfy.ts). */
+  ntfy_server: string | null;
+  ntfy_token_enc: string | null;
   is_admin: number;
   banned_at: string | null;
   ban_reason: string | null;
@@ -147,7 +151,7 @@ export interface Player {
 }
 
 const PLAYER_COLS =
-  "p.id, p.name, p.email, p.ntfy_topic, p.is_admin, p.banned_at, p.ban_reason, " +
+  "p.id, p.name, p.email, p.ntfy_topic, p.ntfy_server, p.ntfy_token_enc, p.is_admin, p.banned_at, p.ban_reason, " +
   "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.alert_dm, " +
   "p.alert_ntfy_turn, p.alert_ntfy_game_start, p.alert_ntfy_game_end, p.alert_ntfy_dm, p.alert_email_inactivity, p.alert_ntfy_inactivity, " +
   "p.alert_browser_turn, p.alert_browser_game_start, p.alert_browser_game_end, p.alert_browser_dm, p.alert_browser_inactivity, " +
@@ -176,6 +180,9 @@ export const publicPlayer = (p: Player) => ({
   name: p.name,
   email: p.email,
   ntfyTopic: p.ntfy_topic,
+  /** "" = ntfy.sh. The access token itself never leaves the server: only whether there is one. */
+  ntfyServer: p.ntfy_server ?? "",
+  ntfyHasToken: !!p.ntfy_token_enc,
   isAdmin: p.is_admin === 1,
   emailAlerts: {
     turn: p.alert_email_turn === 1,
@@ -456,7 +463,6 @@ async function changeEmailVerify(request: Request, env: AuthEnv) {
 
 // ---------------------------------------------------------------- preferences (§13)
 
-const NTFY_SERVER = "https://ntfy.sh";
 const NTFY_TEST_GAP_MS = 30 * 1000;
 
 /** ntfy topics: 1–64 letters, digits, - and _. Empty means "no ntfy alerts". */
@@ -475,6 +481,19 @@ async function savePreferences(request: Request, env: AuthEnv) {
   const updated = { ...player };
 
   if ("ntfyTopic" in body) updated.ntfy_topic = checkNtfyTopic(body.ntfyTopic);
+  try {
+    // Own ntfy server: "" = ntfy.sh. Changing it forgets the saved token (it was for the old server),
+    // unless a new one comes with it. ntfyToken: a string saves it, null removes it, missing keeps it.
+    if ("ntfyServer" in body) {
+      updated.ntfy_server = checkNtfyServer(body.ntfyServer);
+      if (updated.ntfy_server !== player.ntfy_server) updated.ntfy_token_enc = null;
+    }
+    if (body.ntfyToken === null || body.ntfyToken === "") updated.ntfy_token_enc = null;
+    else if (body.ntfyToken !== undefined) updated.ntfy_token_enc = await encryptNtfyToken(env, checkNtfyToken(body.ntfyToken));
+  } catch (err) {
+    if (err instanceof NtfyError) throw new HttpError(err.status, err.message);
+    throw err;
+  }
   const alerts = body.emailAlerts;
   if (alerts && typeof alerts === "object") {
     const a = alerts as Record<string, unknown>;
@@ -503,7 +522,7 @@ async function savePreferences(request: Request, env: AuthEnv) {
     else updated.inactivity_alert_minutes = m;
   }
 
-  const cols = ["ntfy_topic", "alert_quiet_when_active", "inactivity_alert_minutes",
+  const cols = ["ntfy_topic", "ntfy_server", "ntfy_token_enc", "alert_quiet_when_active", "inactivity_alert_minutes",
     ...Object.values(ALERT_GRID).flatMap((c) => ALERT_METHODS.map((m) => c[m]))] as (keyof Player)[];
   await env.DB.prepare(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
     .bind(...cols.map((c) => updated[c]), player.id)
@@ -528,14 +547,19 @@ async function ntfyTest(request: Request, env: AuthEnv) {
 
   let res: Response;
   try {
-    res = await fetch(`${NTFY_SERVER}/${player.ntfy_topic}`, {
-      method: "POST",
-      headers: { Title: "Revolution Game", Tags: "crossed_swords", Click: "https://revolutiongame.com/preferences.html" },
-      body: `Test alert for ${player.name}. Turn alerts will arrive like this.`,
-    });
+    res = await ntfyPublish(env, player,
+      { Title: "Revolution Game", Tags: "crossed_swords", Click: "https://revolutiongame.com/preferences.html" },
+      `Test alert for ${player.name}. Turn alerts will arrive like this.`);
   } catch {
-    throw new HttpError(502, "Couldn't reach ntfy. Try again in a minute.");
+    if (player.ntfy_token_enc && !ntfyTokensEnabled(env)) throw new HttpError(503, "Your access token can't be used right now. Ask an admin.");
+    throw new HttpError(502, `Couldn't reach ${player.ntfy_server ?? DEFAULT_NTFY_SERVER}. Check the address, or try again in a minute.`);
   }
+  if (res.status === 401 || res.status === 403) {
+    throw new HttpError(502, player.ntfy_token_enc
+      ? `Your ntfy server turned down the access token (HTTP ${res.status}). Check that it can write to this topic.`
+      : `Your ntfy server needs an access token to post to this topic (HTTP ${res.status}).`);
+  }
+  if (res.status >= 300 && res.status < 400) throw new HttpError(502, "That ntfy server address redirects somewhere else. Use the address it redirects to.");
   if (!res.ok) throw new HttpError(502, `ntfy refused the test (HTTP ${res.status}).`);
   return json({ ok: true, message: "Test sent. Check the ntfy app." });
 }

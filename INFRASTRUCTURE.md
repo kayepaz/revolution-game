@@ -86,6 +86,21 @@ called `BETA_PASSWORD`, so it isn't in this public repo. If it isn't set, sign-u
 - **Opening sign-up to everyone** later is a small code change (remove the check), not just deleting the secret,
   because an unset secret closes sign-up.
 
+## ntfy token key
+
+Players can send their ntfy alerts to their own ntfy server, with an access token if it needs one (RULES.md §13).
+Tokens are stored **encrypted** (AES-GCM, `src/ntfy.ts`) with a key made from a **secret** called `NTFY_KEY`:
+any random text of **at least 32 characters** (a password manager's generator is fine). If it isn't set,
+players can still use their own server without a token, but can't save tokens, and saved ones aren't used.
+
+- **Live site:** Workers & Pages → `revolution-game` → Settings → Variables and Secrets → Add →
+  Type **Secret**, name `NTFY_KEY`, value the random text → Deploy.
+- **Don't change or delete it** once players have saved tokens: they could no longer be read, and those
+  players would have to enter their tokens again.
+- **Previews** don't inherit it: `npx wrangler preview base-config secret put NTFY_KEY`, with a different
+  value from the live one (Previews use their own database).
+- **Local dev:** add `NTFY_KEY=...` to `.dev.vars`.
+
 ## Security headers
 
 `public/_headers` adds these headers to every page and file of the website (not to `/api/*`, which the Worker answers):
