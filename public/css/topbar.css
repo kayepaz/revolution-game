@@ -14,6 +14,7 @@
                  color:var(--muted, #a89f92); cursor:pointer; }
 .top .chat-btn:hover { color:var(--fg, #efe6d8); }
 .top .chat-btn:focus-visible { outline:2px solid var(--accent, #c8402e); outline-offset:2px; }
+.top .chat-btn .ico { display:flex; }
 .top .chat-btn .chat-count { position:absolute; top:-.35rem; right:-.55rem; margin:0; }
 @media (max-width: 56rem) {
   .top nav { order:1; flex-basis:100%; }

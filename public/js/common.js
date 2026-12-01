@@ -1,6 +1,7 @@
 // Shared helpers for the logged-in pages.
 
 import { isDailyLimit, limitError } from "/js/limits.js";
+import { getPack, isMuted, setMuted } from "/js/sound.js";
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -26,6 +27,34 @@ export function say(el, text, kind = "") {
 /** FR-11: an envelope for the Messages button. It draws in the text colour, so it matches the other links. */
 const MAIL_ICON = `<svg class="mail-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none"
   stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.8 6.6 8.2 6.6 8.2-6.6"/></svg>`;
+
+/** The speaker for the mute button (§13.2): sound waves, or a cross when muted. Text colour, like the envelope. */
+const SPEAKER = (muted) => `<svg class="mail-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none"
+  stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${muted
+    ? '<path d="m15.5 9.5 5 5m0-5-5 5"/>'
+    : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/>'}</svg>`;
+
+/**
+ * The mute button left of Messages. A toggle (aria-pressed = muted); it doesn't change the
+ * sound pack. With the pack set to Off there's nothing to mute, so it links to Preferences.
+ */
+function renderMute() {
+  const off = getPack() === "off", muted = isMuted();
+  let el = document.getElementById("mute-btn");
+  if (el && (el.tagName === "A") !== off) { el.remove(); el = null; } // button ↔ link
+  if (!el) {
+    document.getElementById("chat-btn")?.insertAdjacentHTML("beforebegin", off
+      ? `<a id="mute-btn" class="chat-btn" href="/preferences.html#sounds"><span class="ico"></span><span class="visually-hidden">Sounds are off: choose a sound pack</span></a>`
+      : `<button type="button" id="mute-btn" class="chat-btn"><span class="ico"></span><span class="visually-hidden">Mute sounds</span></button>`);
+    el = $("mute-btn");
+    if (!el) return;
+    if (!off) el.addEventListener("click", () => setMuted(!isMuted()));
+  }
+  el.querySelector(".ico").innerHTML = SPEAKER(off || muted);
+  if (off) { el.title = "Sounds are off: choose a sound pack"; return; }
+  el.setAttribute("aria-pressed", String(muted));
+  el.title = muted ? "Sounds muted: click to unmute" : "Mute sounds";
+}
 
 /**
  * The top bar, the same on every page. `current` underlines the page you're on:
@@ -53,6 +82,9 @@ export function renderNav(player, current) {
   if (!document.getElementById("chat-btn")) {
     nav.insertAdjacentHTML("afterend", `<button type="button" id="chat-btn" class="chat-btn" title="Messages">${MAIL_ICON}<span class="visually-hidden">Messages</span><span class="chat-count" hidden></span></button>`);
   }
+  // The mute button, just left of Messages; redrawn when the sound pack or mute changes, in any tab.
+  renderMute();
+  addEventListener("rg-sound", renderMute);
   $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
   // Who's active (RULES.md §2.5).
   import("/js/activity.js").then((m) => m.trackActivity()).catch(() => {});
