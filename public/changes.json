@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.18.1",
+      "date": "2026-11-30",
+      "changes": [
+        { "type": "improved", "text": "Messages is now an envelope icon at the far right of the top bar, with your unread count on it. On phones it stays up beside the title." }
+      ]
+    },
+    {
       "version": "0.18.0",
       "date": "2026-11-30",
       "changes": [

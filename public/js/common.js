@@ -23,6 +23,10 @@ export function say(el, text, kind = "") {
   el.textContent = text; el.className = "msg " + kind;
 }
 
+/** FR-11: an envelope for the Messages button. It draws in the text colour, so it matches the other links. */
+const MAIL_ICON = `<svg class="mail-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none"
+  stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.8 6.6 8.2 6.6 8.2-6.6"/></svg>`;
+
 /**
  * The top bar, the same on every page. `current` underlines the page you're on:
  * "menu", "stats", "preferences" or "admin". Logged out (player null), it offers Log in.
@@ -36,8 +40,7 @@ export function renderNav(player, current) {
   const link = (href, key, text) =>
     `<a href="${href}"${current === key ? ' aria-current="page"' : section === key ? ' aria-current="true"' : ""}>${text}</a>`;
   nav.innerHTML = player
-    ? `<button type="button" id="chat-btn" class="chat-btn">Messages <span class="chat-count" hidden></span></button>
-      ${link("/menu.html", "menu", "Games")}
+    ? `${link("/menu.html", "menu", "Games")}
       ${link("/players.html", "players", "Players")}
       ${link("/stats.html", "stats", "Dice stats")}
       ${link("/changes.html", "changes", "Changes")}
@@ -46,6 +49,10 @@ export function renderNav(player, current) {
       <button type="button" id="logout">Log out</button>`
     : `${link("/stats.html", "stats", "Dice stats")} ${link("/changes.html", "changes", "Changes")} <a href="/login.html">Log in</a>`;
   if (!player) return;
+  // FR-11: Messages sits after the links, at the far right of the bar (on phones, the far right of the title row).
+  if (!document.getElementById("chat-btn")) {
+    nav.insertAdjacentHTML("afterend", `<button type="button" id="chat-btn" class="chat-btn" title="Messages">${MAIL_ICON}<span class="visually-hidden">Messages</span><span class="chat-count" hidden></span></button>`);
+  }
   $("logout").onclick = async () => { await api("/api/auth/logout", {}).catch(() => {}); location.href = "/login.html"; };
   // Who's active (RULES.md §2.5).
   import("/js/activity.js").then((m) => m.trackActivity()).catch(() => {});

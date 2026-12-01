@@ -356,7 +356,7 @@ One message system for the whole site. Every message belongs to a **channel**:
 | **System** (one per player) | Just that player | Notices: your turn, your draft pick, game started, game over, a new round started, and **admin announcements** (sent to every player). Read-only. |
 | **Direct** (one per pair of players) | The two players | Made the first time either one messages the other. Anyone can message anyone. |
 
-- **Messages drawer**, on every logged-in page: a **Messages** button in the top bar with an unread count opens it.
+- **Messages drawer**, on every logged-in page: a **Messages** button, an envelope icon at the far right of the top bar (on phones, beside the title), with the unread count as a badge on it, opens it. Hovering it (and screen readers) says "Messages".
   - It shows **all messages from all your channels in one list**, oldest at the top, each with its **channel and time** in front of it. Clicking a message's channel shows only that chat.
   - A **filter** drop-down lists all your channels (with unread counts) to focus on one. To reply, pick a chat in the filter; the System channel can't be replied to.
   - **New chat** finds a player by name and opens your direct chat with them. Clicking someone's name on a message does the same.
