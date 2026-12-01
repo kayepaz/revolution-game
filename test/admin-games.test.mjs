@@ -34,6 +34,7 @@ test("admin deletes a game and everything from it", async (t) => {
   const mine = Object.entries(b.countries).filter(([, c]) => c.owner === pid).map(([k]) => Number(k));
   const from = mine.find((c) => map.neighbours[c].some((n) => b.countries[n].owner !== pid));
   await act(who, g, { type: "place", country: from, count: b.turn.pool });
+  await act(who, g, { type: "endReinforce" });
   for (let i = 0; i < 3; i++) {
     b = (await call(who, "GET", `/api/games/${g}/board`))[1];
     if (b.turn.pendingMove) { await act(who, g, { type: "move", count: 0 }); continue; }

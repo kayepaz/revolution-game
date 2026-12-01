@@ -24,7 +24,12 @@ test("game start and reinforcements (§6)", () => {
   ok(s.countries[mine].troops === before + 2 && s.turn.pool === pool - 2 && s.turn.phase === 'reinforce', 'place 2, still reinforcing');
   rejects(() => act(s, first, { type: 'place', country: mine, count: pool }), /Place 1 to/, 'cannot over-place');
   act(s, first, { type: 'place', country: mine, count: pool - 2 });
-  ok(s.turn.phase === 'attack' && s.turn.pool === 0, 'all placed: attack phase');
+  ok(s.turn.phase === 'reinforce' && s.turn.pool === 0, 'all placed: still in reinforce until the player moves on (FR-13)');
+  rejects(() => act(s, first, { type: 'place', country: mine, count: 1 }), /All your troops are placed/, 'nothing left to place');
+  rejects(() => act(s, first, { type: 'attack', from: 0, to: 1, dice: 1 }), /Go on to the attack phase/, 'cannot attack before Next Phase');
+  act(s, first, { type: 'endReinforce' });
+  ok(s.turn.phase === 'attack', 'Next Phase: Attack');
+  rejects(() => act(s, first, { type: 'endReinforce' }), /not in the reinforce phase/, 'only once');
   const v = viewFor(s, { playerId: first });
   ok(v.myReinforcements && v.myReinforcements.total === b.total && v.seq === 0 && v.limits.attacks === 10, 'view has reinforcement maths and limits');
 });

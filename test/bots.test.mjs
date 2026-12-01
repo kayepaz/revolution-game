@@ -18,6 +18,7 @@ test(`${GAMES} random bot games, rules checked throughout`, { timeout: 30 * 60 *
     if (s.stage === 'draft') { const free = Object.entries(s.countries).filter(([, c]) => c.owner === null); return { type: 'pick', country: Number(free[Math.floor(rnd() * free.length)][0]) }; }
     if (t.player !== id) return s.config.turnMode === 'nonsequential' ? { type: 'start' } : null;
     if (t.phase === 'cards') { const set = findSet(s, id); if (set && (me.hand.length >= 10 || rnd() < 0.7)) return { type: 'cash', cards: set }; return { type: 'endCards' }; }
+    if (t.phase === 'reinforce' && t.pool === 0) return { type: 'endReinforce' }; // FR-13: Next Phase: Attack
     if (t.phase === 'reinforce' || t.placePool > 0) {
       if (t.phase === 'attack' && me.hand.length >= 10) return { type: 'cash', cards: findSet(s, id) };
       const front = mine().filter((c) => map.neighbours[c].some((n) => s.countries[n].owner !== id));

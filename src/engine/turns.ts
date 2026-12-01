@@ -43,6 +43,7 @@ export type Action =
   | { type: "start" }
   | { type: "cash"; cards: number[] }
   | { type: "endCards" }
+  | { type: "endReinforce" }
   | { type: "place"; country: number; count: number }
   | { type: "attack"; from: number; to: number; dice: number }
   | { type: "move"; count: number }
@@ -573,17 +574,23 @@ export function applyAction(s: GameState, id: number, action: Action, ctx: Ctx) 
       const c = s.countries[action.country];
       if (!c || c.owner !== id) throw new RuleError("Place troops on a country you own.");
       const reinforcing = t.phase === "reinforce";
+      if (reinforcing && t.pool === 0) throw new RuleError("All your troops are placed. Go on to the attack phase.");
       if (!reinforcing && !(t.phase === "attack" && t.placePool > 0)) throw new RuleError("You have no troops to place.");
       const left = reinforcing ? t.pool : t.placePool;
       if (!Number.isInteger(action.count) || action.count < 1 || action.count > left) throw new RuleError(`Place 1 to ${left} troops.`);
       c.troops += action.count;
       if (reinforcing) t.pool -= action.count; else t.placePool -= action.count;
       ctx.log.push({ type: "place", players: [id], countries: [action.country], country: action.country, count: action.count });
-      if (reinforcing && t.pool === 0) t.phase = "attack";
+      break; // FR-13: placing the last troop doesn't start the attack phase; the player does (endReinforce)
+    }
+    case "endReinforce": {
+      if (t.phase !== "reinforce") throw new RuleError("You're not in the reinforce phase.");
+      if (t.pool > 0) throw new RuleError("Place all your reinforcements first.");
+      t.phase = "attack";
       break;
     }
     case "attack": {
-      if (t.phase !== "attack") throw new RuleError(t.phase === "reinforce" ? "Place all your reinforcements first." : "You're not in the attack phase.");
+      if (t.phase !== "attack") throw new RuleError(t.phase !== "reinforce" ? "You're not in the attack phase." : t.pool > 0 ? "Place all your reinforcements first." : "Go on to the attack phase first.");
       if (t.pendingMove) throw new RuleError("Choose how many troops to move into the country you took first.");
       if (hand.length >= 10) throw new RuleError("You have 10 or more cards: cash a set first.");
       if (t.placePool > 0) throw new RuleError("Place your troops from the cashed set first.");
@@ -613,7 +620,7 @@ export function applyAction(s: GameState, id: number, action: Action, ctx: Ctx) 
       break;
     }
     case "endTurn": {
-      if (t.phase === "cards" || t.phase === "reinforce") throw new RuleError("Place all your reinforcements first.");
+      if (t.phase === "cards" || (t.phase === "reinforce" && t.pool > 0)) throw new RuleError("Place all your reinforcements first.");
       if (t.pendingMove) throw new RuleError("Choose how many troops to move in first.");
       // Only an elimination mid-attack forces a cash now (§9). Reaching 10 with the card earned
       // at the end of the attack phase is fine: the cash is forced at the start of the next turn (§8.4).

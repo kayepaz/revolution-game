@@ -106,10 +106,14 @@ const troopsOf = (cid) => board.countries[cid]?.troops ?? 0;
 const nameOf = (pid) => (pid == null ? "Someone" : byId.get(pid)?.name ?? "Someone");
 const myTurn = () => { const m = me(); return !!m && board.stage !== "finished" && t().player === m.id; };
 const handFull = () => (board.myHand?.length ?? 0) >= 10;
-const placing = () => myTurn() && (t().phase === "reinforce" || (t().phase === "attack" && t().placePool > 0 && !handFull()));
+const placing = () => myTurn() && ((t().phase === "reinforce" && t().pool > 0) || (t().phase === "attack" && t().placePool > 0 && !handFull()));
 const cashing = () => myTurn() && (t().phase === "cards" || (t().phase === "attack" && handFull()));
 const attacking = () => myTurn() && t().phase === "attack" && !t().pendingMove && !handFull() && t().placePool === 0;
 const fortifying = () => myTurn() && t().phase === "fortify";
+/** FR-13: the button that moves on to the next phase, always in the bottom right of the turn box. */
+const nextPhase = (action, label, { primary = true, disabled = false } = {}) =>
+  `<div class="row next-phase"><button class="btn${primary ? " primary" : ""}" data-do="${action}"${disabled ? " disabled" : ""}>${label}</button></div>`;
+
 /** A set is 3 of a kind or one of each type (RULES.md §8.2); with 3 types, any 3 cards except "2 + 1" are a set. */
 function hasSet(hand) {
   const n = [0, 0, 0];
@@ -182,6 +186,7 @@ function onControl(e) {
   if (d === "cash") { const cards = [...picked]; picked = new Set(); return act({ type: "cash", cards }); }
   if (d === "roll") return act({ type: "attack", from: sel.src, to: sel.dst, dice: Number(b.dataset.n) });
   if (d === "move") return act({ type: "move", count: Number($("move-n").value) });
+  if (d === "endReinforce") return act({ type: "endReinforce" });
   if (d === "endAttack") { sel = { src: null, dst: null }; return act({ type: "endAttack" }); }
   if (d === "fortify") { const n = Number($("fort-n").value); const a = { type: "fortify", from: sel.src, to: sel.dst, count: n }; sel = { src: null, dst: null }; return act(a); }
   if (d === "endTurn") { sel = { src: null, dst: null }; return act({ type: "endTurn" }); }
@@ -388,7 +393,7 @@ function renderTurnPanel() {
     if (tt.phase === "cards") {
       const forced = hand.length >= 10, canCash = hasSet(hand);
       // Every turn starts here, even with no set to cash; the player moves on with Next Phase (FR-13 format).
-      const next = `<div class="row next-phase"><button class="btn${canCash ? "" : " primary"}" data-do="endCards" ${forced ? "disabled" : ""}>Next Phase: Reinforce</button></div>`;
+      const next = nextPhase("endCards", "Next Phase: Reinforce", { primary: !canCash, disabled: forced });
       if (!canCash) {
         html = `<p>${hand.length ? `You can't cash a set yet: you need 3 cards of a kind, or one of each.` : "You have no cards to cash."}</p>
           ${tt.cardArmies ? `<p class="muted small">${tt.cardArmies} troops from cards so far.</p>` : ""}${next}`;
@@ -401,9 +406,12 @@ function renderTurnPanel() {
     } else if (tt.phase === "reinforce") {
       const b = board.myReinforcements;
       const parts = b ? [`${b.min} base`, `${b.fromCountries} for countries`, ...b.continents.map((x) => `${x.bonus} for ${esc(x.name)}`)] : [];
-      html = `<p><span class="big-num">${tt.pool}</span> troops to place</p>
-        <p class="muted small">${parts.join(" + ")}${tt.pool > (b?.total ?? 0) ? " + cards" : ""}. Click your countries to place them.</p>
-        ${amountPicker(tt.pool)}`;
+      html = tt.pool > 0
+        ? `<p><span class="big-num">${tt.pool}</span> troops to place</p>
+          <p class="muted small">${parts.join(" + ")}${tt.pool > (b?.total ?? 0) ? " + cards" : ""}. Click your countries to place them.</p>
+          ${amountPicker(tt.pool)}`
+        : `<p>All your troops are placed.</p>`;
+      html += nextPhase("endReinforce", "Next Phase: Attack", { disabled: tt.pool > 0 });
     } else if (tt.phase === "attack") {
       if (hand.length >= 10) {
         html = `<p><strong>You took another player's cards and have ${hand.length}.</strong> Cash sets until you have fewer than 10; you'll place the troops straight away.</p>
@@ -437,8 +445,10 @@ function renderTurnPanel() {
         const roll = r ? `<div style="margin-top:.6rem"><p class="muted small" style="margin:0">Last roll: ${esc(names[r.from])} → ${esc(names[r.to])}</p>${diceHtml(r)}
           <p class="small" style="margin:.2rem 0">${r.conquered ? "<strong>Conquered!</strong>" : `You lost ${r.attackerLost}, they lost ${r.defenderLost}.`}</p></div>` : "";
         html = `${body}${roll}<p class="muted small">${used}.${tt.conquered ? " You'll get a card at the end of this phase." : ""}</p>
-          <div class="row"><button class="btn${sel.dst === null ? " primary" : ""}" data-do="endAttack">Go to fortify</button></div>`;
+          ${nextPhase("endAttack", "Next Phase: Fortify", { primary: sel.dst === null })}`;
       }
+      // Cashing, placing or moving in comes first; the button stays in its place, greyed out.
+      if (hand.length >= 10 || tt.placePool > 0 || tt.pendingMove) html += nextPhase("endAttack", "Next Phase: Fortify", { primary: false, disabled: true });
     } else if (tt.phase === "fortify") {
       const used = `${tt.fortificationsUsed} of ${board.limits.fortifications} moves used${board.limits.adjacentOnly ? ", neighbours only" : ""}`;
       let body;
@@ -455,7 +465,7 @@ function renderTurnPanel() {
           ? `<p>No moves left this turn.</p>`
           : `<p>Optionally move troops: click one of your countries, then where to move them.</p>`;
       }
-      html = `${body}<p class="muted small">${used}.</p><div class="row"><button class="btn primary" data-do="endTurn">End turn</button></div>`;
+      html = `${body}<p class="muted small">${used}.</p>${nextPhase("endTurn", "End turn", { primary: sel.dst === null })}`;
     }
   }
   $("turn-title").textContent = title;

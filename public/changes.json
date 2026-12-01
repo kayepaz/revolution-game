@@ -2,6 +2,14 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.18.0",
+      "date": "2026-11-30",
+      "changes": [
+        { "type": "improved", "text": "One \"Next Phase\" button, always in the bottom right of the turn box: Next Phase: Reinforce, Next Phase: Attack, Next Phase: Fortify, then End turn." },
+        { "type": "improved", "text": "Placing your last reinforcement no longer jumps straight to attacking: look over the map, then click Next Phase: Attack when you're ready." }
+      ]
+    },
+    {
       "version": "0.17.0",
       "date": "2026-11-30",
       "changes": [
