@@ -29,6 +29,8 @@ test("admin deletes a game and everything from it", async (t) => {
   const map = mapById(3);
   let b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
   const pid = b.turn.player, who = names[pid];
+  await act(who, g, { type: "endCards" });
+  b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
   const mine = Object.entries(b.countries).filter(([, c]) => c.owner === pid).map(([k]) => Number(k));
   const from = mine.find((c) => map.neighbours[c].some((n) => b.countries[n].owner !== pid));
   await act(who, g, { type: "place", country: from, count: b.turn.pool });

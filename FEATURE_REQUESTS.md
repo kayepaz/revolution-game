@@ -104,7 +104,7 @@ When a feature is released it's removed from this list and appears on the
 - **Details:**
   - The button that moves on to the next phase is always in the **bottom right corner** of the turn box.
   - It always says **"Next Phase: *phase name*"**:
-    - Cards: **"Next Phase: Reinforce"** (replacing "Skip, go to reinforce" / "Done, go to reinforce").
+    - Cards: **"Next Phase: Reinforce"** (replacing "Skip, go to reinforce" / "Done, go to reinforce"). *Done in 0.17.0.*
     - Reinforce: **"Next Phase: Attack"**. The game no longer moves to Attack by itself once all troops are
       placed; you click this button when you're ready. It can't be clicked until all reinforcements are placed.
     - Attack: **"Next Phase: Fortify"** (replacing "Go to fortify").

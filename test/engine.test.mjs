@@ -7,7 +7,10 @@ const { newCtx, processTimeouts, reinforcementBreakdown, ownedBy, findSet, isSet
 test("game start and reinforcements (§6)", () => {
   const { s, ctx } = game({});
   const first = s.turnOrder[0];
-  ok(s.stage === 'playing' && s.turn.player === first && s.turn.phase === 'reinforce', 'sequential: first player begins in reinforce (no cards)');
+  ok(s.stage === 'playing' && s.turn.player === first && s.turn.phase === 'cards', 'sequential: first player begins in the cards phase, even with no cards');
+  rejects(() => act(s, first, { type: 'place', country: ownedBy(s, first)[0], count: 1 }), /no troops/, 'cannot place before leaving the cards phase');
+  act(s, first, { type: 'endCards' });
+  ok(s.turn.phase === 'reinforce', 'Next Phase: reinforce');
   const b = reinforcementBreakdown(s, first);
   ok(s.turn.pool === b.total && b.total === 3 + Math.floor(21 / 3) + b.continents.reduce((n, c) => n + c.bonus, 0), `pool = min 3 + floor(21/3) + continents = ${b.total}`);
   ok(ctx.alerts.some((a) => a.kind === 'gameStart') && ctx.alerts.some((a) => a.kind === 'turn' && a.players[0] === first), 'start + turn alerts');
@@ -116,7 +119,7 @@ test("fortification (§10)", () => {
 test("turn order and rounds (§11.1)", () => {
   const { s } = game({}, 3);
   const order = [...s.turnOrder];
-  const play = (id) => { act(s, id, { type: 'place', country: ownedBy(s, id)[0], count: s.turn.pool }); act(s, id, { type: 'endTurn' }); };
+  const play = (id) => { act(s, id, { type: 'endCards' }); act(s, id, { type: 'place', country: ownedBy(s, id)[0], count: s.turn.pool }); act(s, id, { type: 'endTurn' }); };
   play(order[0]); ok(s.turn.player === order[1] && s.turn.round === 1, 'next player, same round');
   play(order[1]); play(order[2]);
   ok(s.turn.player === order[0] && s.turn.round === 2, 'wraps to first player, round 2');
@@ -195,24 +198,24 @@ test("timers, skips, removal, passive players, abandoned games (§11)", () => {
   let now = T0;
   const timeout = () => { now = nextDeadline(s) + 1; const ctx = newCtx(now); processTimeouts(s, ctx); return ctx; };
   const before = ownedBy(s, a).reduce((n, id) => n + s.countries[id].troops, 0);
-  const pool = s.turn.pool;
+  const pool = reinforcementBreakdown(s, a).total;
   let ctx = timeout();
   ok(s.turn.player === b && ownedBy(s, a).reduce((n, id) => n + s.countries[id].troops, 0) === before + pool, 'timeout: troops auto-placed, next player');
   ok(s.players.find((p) => p.id === a).consecutiveSkips === 1 && ctx.log.some((l) => l.type === 'skipped'), 'untouched turn = skip 1');
   // b acts then times out: not a skip
-  act(s, b, { type: 'place', country: ownedBy(s, b)[0], count: 1 }, now);
+  act(s, b, { type: 'endCards' }, now); act(s, b, { type: 'place', country: ownedBy(s, b)[0], count: 1 }, now);
   timeout();
   ok(s.players.find((p) => p.id === b).consecutiveSkips === 0 && s.turn.player === c, 'partly played turn that times out is not a skip');
   // c plays normally
-  act(s, c, { type: 'place', country: ownedBy(s, c)[0], count: s.turn.pool }, now); act(s, c, { type: 'endTurn' }, now);
+  act(s, c, { type: 'endCards' }, now); act(s, c, { type: 'place', country: ownedBy(s, c)[0], count: s.turn.pool }, now); act(s, c, { type: 'endTurn' }, now);
   ok(s.turn.player === a && s.turn.round === 2, 'back to a, round 2');
   ctx = timeout();
   const A = s.players.find((p) => p.id === a);
   ok(A.status === 'passive' && A.passiveReason === 'removed' && ctx.log.some((l) => l.type === 'removed'), '2nd skip in a row: removed, passive');
   // a's turns now happen automatically
-  act(s, b, { type: 'place', country: ownedBy(s, b)[0], count: s.turn.pool }, now); act(s, b, { type: 'endTurn' }, now);
+  act(s, b, { type: 'endCards' }, now); act(s, b, { type: 'place', country: ownedBy(s, b)[0], count: s.turn.pool }, now); act(s, b, { type: 'endTurn' }, now);
   const aTroops = ownedBy(s, a).reduce((n, id) => n + s.countries[id].troops, 0);
-  act(s, c, { type: 'place', country: ownedBy(s, c)[0], count: s.turn.pool }, now); ctx = act(s, c, { type: 'endTurn' }, now);
+  act(s, c, { type: 'endCards' }, now); act(s, c, { type: 'place', country: ownedBy(s, c)[0], count: s.turn.pool }, now); ctx = act(s, c, { type: 'endTurn' }, now);
   ok(s.turn.player === b && s.turn.round === 4 - 1 && ctx.log.some((l) => l.type === 'autoReinforce' && l.players[0] === a), 'passive player auto-reinforced and passed over');
   ok(ownedBy(s, a).reduce((n, id) => n + s.countries[id].troops, 0) > aTroops, 'passive player got troops');
   rejects(() => act(s, a, { type: 'endTurn' }, now), /can't take turns/, 'removed player cannot act');
@@ -230,9 +233,9 @@ test("non-sequential rounds, board lock, idle timeout (§11.2)", () => {
   ok(s.turn.player === null && s.turn.round === 1 && c0.alerts.some((x) => x.kind === 'turn' && x.players.length === 3), 'round 1: nobody holds the lock; all alerted');
   rejects(() => act(s, a, { type: 'place', country: ownedBy(s, a)[0], count: 1 }), /Start your turn/, 'must start turn first');
   act(s, b, { type: 'start' });
-  ok(s.turn.player === b && s.turn.phase === 'reinforce' && s.turn.lockExpires, 'b takes the lock');
+  ok(s.turn.player === b && s.turn.phase === 'cards' && s.turn.lockExpires, 'b takes the lock (cards phase first)');
   rejects(() => act(s, a, { type: 'start' }), /taking their turn/, 'board locked for others');
-  act(s, b, { type: 'place', country: ownedBy(s, b)[0], count: s.turn.pool }); act(s, b, { type: 'endTurn' });
+  act(s, b, { type: 'endCards' }); act(s, b, { type: 'place', country: ownedBy(s, b)[0], count: s.turn.pool }); act(s, b, { type: 'endTurn' });
   ok(s.turn.player === null && s.turn.played.includes(b), 'b played; lock free');
   rejects(() => act(s, b, { type: 'start' }), /already played/, 'one turn per round');
   // a starts and goes idle 15 min with nothing done → skip
@@ -244,11 +247,11 @@ test("non-sequential rounds, board lock, idle timeout (§11.2)", () => {
   ok(s.turn.round === 2 && s.turn.played.length === 0 && s.players.find((p) => p.id === c).consecutiveSkips === 1, 'round timer: c auto-reinforced + skip; round 2');
   ok(ctx.alerts.some((x) => x.kind === 'turn' && /Round 2/.test(x.text)), 'round 2 alert');
   // everyone plays → new round immediately
-  for (const id of [a, b, c]) { act(s, id, { type: 'start' }, ctx.now); act(s, id, { type: 'place', country: ownedBy(s, id)[0], count: s.turn.pool }, ctx.now); act(s, id, { type: 'endTurn' }, ctx.now); }
+  for (const id of [a, b, c]) { act(s, id, { type: 'start' }, ctx.now); act(s, id, { type: 'endCards' }, ctx.now); act(s, id, { type: 'place', country: ownedBy(s, id)[0], count: s.turn.pool }, ctx.now); act(s, id, { type: 'endTurn' }, ctx.now); }
   ok(s.turn.round === 3 && s.players.every((p) => p.consecutiveSkips === 0), 'all played: round 3 straight away, skips reset');
   // the last unplayed player resigning ends the round
-  act(s, a, { type: 'start' }, ctx.now); act(s, a, { type: 'place', country: ownedBy(s, a)[0], count: s.turn.pool }, ctx.now); act(s, a, { type: 'endTurn' }, ctx.now);
-  act(s, b, { type: 'start' }, ctx.now); act(s, b, { type: 'place', country: ownedBy(s, b)[0], count: s.turn.pool }, ctx.now); act(s, b, { type: 'endTurn' }, ctx.now);
+  act(s, a, { type: 'start' }, ctx.now); act(s, a, { type: 'endCards' }, ctx.now); act(s, a, { type: 'place', country: ownedBy(s, a)[0], count: s.turn.pool }, ctx.now); act(s, a, { type: 'endTurn' }, ctx.now);
+  act(s, b, { type: 'start' }, ctx.now); act(s, b, { type: 'endCards' }, ctx.now); act(s, b, { type: 'place', country: ownedBy(s, b)[0], count: s.turn.pool }, ctx.now); act(s, b, { type: 'endTurn' }, ctx.now);
   act(s, c, { type: 'resign' }, ctx.now);
   ok(s.turn.round === 4, 'last waiting player resigns: next round starts');
   invariants(s, 'nonseq');
@@ -271,6 +274,6 @@ test("snake draft (§4.2)", () => {
     act(s, s.turn.player, { type: 'pick', country: Number(free) });
   }
   const counts = order.map((id) => ownedBy(s, id).length);
-  ok(s.stage === 'playing' && s.turn.player === order[0] && s.turn.phase === 'reinforce' && counts.reduce((x, y) => x + y) === 42, `draft done (${counts.join('/')}), first turn begins`);
+  ok(s.stage === 'playing' && s.turn.player === order[0] && s.turn.phase === 'cards' && counts.reduce((x, y) => x + y) === 42, `draft done (${counts.join('/')}), first turn begins`);
   ok(Object.values(s.countries).every((c) => c.troops === s.config.startingTroops), 'each picked country got starting troops');
 });

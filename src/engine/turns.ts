@@ -171,10 +171,9 @@ function wrapUpTurn(s: GameState, id: number, ctx: Ctx) {
 
 // ---------------------------------------------------------------- turn flow
 
-function enterPhases(s: GameState, id: number) {
-  const t = s.turn;
-  if (playerOf(s, id).hand.length >= 3) t.phase = "cards";
-  else beginReinforce(s, id);
+/** Every turn starts in the cards phase, even with no set to cash: the player moves on with Next Phase. */
+function enterPhases(s: GameState, _id: number) {
+  s.turn.phase = "cards";
 }
 
 function beginReinforce(s: GameState, id: number) {

@@ -23,6 +23,7 @@ test("ban: passive in every kind of game state (engine)", () => {
   const { s: n } = game({ turnMode: "nonsequential" }, 2);
   const [x, y] = n.turnOrder;
   act(n, x, { type: "start" });
+  act(n, x, { type: "endCards" });
   act(n, x, { type: "place", country: Object.entries(n.countries).find(([, c]) => c.owner === x)[0] * 1, count: n.turn.pool });
   act(n, x, { type: "endTurn" });
   // y is the only one left; with x active, banning y leaves x as the only active player
