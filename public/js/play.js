@@ -6,7 +6,7 @@ import { ask } from "/js/dialog.js";
 import { boardSvg, colourFor, loadMap } from "/js/board.js";
 import { attachZoom } from "/js/zoom.js";
 import { notify } from "/js/notify.js";
-import { play, rollSound } from "/js/sound.js";
+import { play, preload, rollSound } from "/js/sound.js";
 
 let gameId, game, map, board;
 let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888";
@@ -40,6 +40,7 @@ export async function startPlay(id, g) {
 
   zoom = attachZoom($("board"));
   $("board").addEventListener("click", onBoardClick);
+  preload("click");
   $("board").addEventListener("mousemove", onHover);
   $("board").addEventListener("mouseleave", () => ($("tip").hidden = true));
   $("controls").addEventListener("click", onControl);
@@ -160,11 +161,14 @@ function onBoardClick(e) {
   if (!clickable().has(cid)) return;
   say("act-msg", "");
   if (board.stage === "draft") return act({ type: "pick", country: cid });
+  // From here on the country is a valid source or destination for this phase (§13.2).
   if (placing()) {
+    play("click");
     const left = t().phase === "reinforce" ? t().pool : t().placePool;
     return act({ type: "place", country: cid, count: amount === "all" ? left : Math.min(amount, left) });
   }
   if (attacking()) {
+    play("click");
     if (mine(cid)) sel = { src: cid, dst: null };
     else if (sel.src !== null) sel.dst = cid;
     return render();
@@ -172,6 +176,7 @@ function onBoardClick(e) {
   if (fortifying()) {
     if (sel.src !== null && cid !== sel.src && reachable(sel.src).has(cid)) sel.dst = cid;
     else sel = cid === sel.src ? { src: null, dst: null } : { src: cid, dst: null };
+    if (sel.src !== null) play("click"); // not when the click just let go of the source
     return render();
   }
 }
