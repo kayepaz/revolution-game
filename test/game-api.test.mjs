@@ -46,7 +46,7 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   const pool = r[1].view.turn.pool;
   ok(r[0] === 200 && r[1].view.turn.phase === 'reinforce' && pool > 0, 'Next Phase from cards: reinforce');
   r = await doAct(firstName, g, { type: 'place', country: mine, count: pool });
-  ok(r[0] === 200 && r[1].view.turn.phase === 'attack' && r[1].view.countries[mine].troops === 3 + pool, 'place via API; view returned');
+  ok(r[0] === 200 && r[1].view.turn.phase === 'reinforce' && r[1].view.turn.pool === 0 && r[1].view.countries[mine].troops === 3 + pool, 'place via API; view returned');
   r = await doAct(firstName, g, { type: 'endTurn' });
   ok(r[1].view.turn.player === idOf(second), 'turn passes');
   await settle(); ok(emails.splice(0).some((e) => e.to === second.toLowerCase() + '@example.com'), 'next player emailed');
@@ -93,7 +93,7 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
       const h = v.myHand; let set = null;
       for (let i = 0; i < h.length && !set; i++) for (let j = i + 1; j < h.length && !set; j++) for (let k = j + 1; k < h.length && !set; k++) { const ts = new Set([h[i].type, h[j].type, h[k].type]); if (ts.size !== 2) set = [h[i].id, h[j].id, h[k].id]; }
       a = set ? { type: 'cash', cards: set } : { type: 'endCards' };
-    } else if (t.phase === 'reinforce') a = { type: 'place', country: own[0], count: t.pool };
+    } else if (t.phase === 'reinforce') a = t.pool > 0 ? { type: 'place', country: own[0], count: t.pool } : { type: 'endReinforce' };
     else if (t.phase === 'attack') {
       if (t.pendingMove) a = { type: 'move', count: t.pendingMove.extraMax };
       else if (v.myHand.length >= 10) { const h = v.myHand; let set; for (let i = 0; i < h.length && !set; i++) for (let j = i + 1; j < h.length && !set; j++) for (let k = j + 1; k < h.length && !set; k++) { const ts = new Set([h[i].type, h[j].type, h[k].type]); if (ts.size !== 2) set = [h[i].id, h[j].id, h[k].id]; } a = { type: 'cash', cards: set }; }

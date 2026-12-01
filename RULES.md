@@ -152,10 +152,12 @@ Notes:
 
 Each turn has four phases, in this order:
 
-1. **Cash cards**: optional, unless the player holds 10 cards (§8.4). **Every turn starts here**, even with fewer than 3 cards or no set to cash; the game never skips it by itself. The player moves on with **Next Phase: Reinforce** (in the bottom right of the turn box). With no set to cash, the turn box says so and shows only that button.
+1. **Cash cards**: optional, unless the player holds 10 cards (§8.4). **Every turn starts here**, even with fewer than 3 cards or no set to cash; the game never skips it by itself. With no set to cash, the turn box says so and shows only the Next Phase button.
 2. **Reinforce**: mandatory. All reinforcements must be placed before moving on.
 3. **Attack**: optional, can be skipped entirely.
 4. **Fortify**: optional, can be skipped entirely.
+
+**The game never moves to the next phase by itself; the player does**, with one button that's always in the **bottom right of the turn box**: **Next Phase: Reinforce** (cards), **Next Phase: Attack** (reinforce; greyed out until every troop is placed), **Next Phase: Fortify** (attack; greyed out while a cash, placement or move-in is pending), and **End turn** (fortify, the last phase). Timers (§11) still end a turn wherever it is.
 
 ---
 
