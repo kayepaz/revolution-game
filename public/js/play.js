@@ -557,7 +557,7 @@ function replaySteps(entries) {
     const prev = steps.at(-1);
     const who = e.players?.[0];
     if (e.type === "attack" && prev?.kind === "attack" && prev.from === e.from && prev.to === e.to && prev.who === who && !prev.conquered) {
-      prev.rolls++; prev.aLost += e.attackerLost; prev.dLost += e.defenderLost; prev.conquered = e.conquered;
+      prev.rolls++; prev.aLost += e.attackerLost; prev.dLost += e.defenderLost; prev.conquered = e.conquered; prev.last = e;
       continue;
     }
     if (e.type === "conquer" && prev?.kind === "attack" && prev.to === e.country) { prev.took = true; continue; }
@@ -565,11 +565,29 @@ function replaySteps(entries) {
     if (e.type === "place" && prev?.kind === "place" && prev.who === who && prev.country === e.country) { prev.count += e.count; continue; }
     const step = { kind: e.type, who, turnOf, from: e.from ?? null, to: e.to ?? null, country: e.country ?? null,
       countries: [...new Set([...(e.countries ?? []), ...(e.country != null ? [e.country] : [])])], e };
-    if (e.type === "attack") Object.assign(step, { rolls: 1, aLost: e.attackerLost, dLost: e.defenderLost, conquered: e.conquered });
+    if (e.type === "attack") Object.assign(step, { rolls: 1, aLost: e.attackerLost, dLost: e.defenderLost, conquered: e.conquered, last: e });
     if (e.type === "place") step.count = e.count;
     steps.push(step);
   }
   return steps;
+}
+
+/**
+ * The sound a replay step makes, as the player would have heard it (§13.2): the attack's last
+ * roll, a click for placing and moving troops, a card for an earned or captured hand.
+ * Rolls are heard from your side when you were the one attacked, so a roll you lost sounds bad.
+ */
+function stepSound(st) {
+  switch (st.kind) {
+    case "attack": {
+      const r = st.last;
+      return st.e.players?.[1] === me()?.id ? `roll-${r.attackerLost}-${r.defenderLost}` : rollSound(r);
+    }
+    case "place": case "fortify": return "click";
+    case "cardAwarded": return "card";
+    case "eliminated": return st.e.cardsTaken ? "card" : null;
+    default: return null;
+  }
 }
 
 function stepText(st) {
@@ -604,6 +622,7 @@ function playSteps(steps, empty) {
   say("log-msg", "");
   if (!steps.length) return say("log-msg", empty);
   const ms = Math.max(STEP_MIN_MS, Math.min(STEP_MAX_MS, REPLAY_TOTAL_MS / steps.length));
+  preload(...new Set(steps.map(stepSound).filter(Boolean))); // so the first steps aren't silent while loading
   replay = { steps, i: 0, ms, paused: false, timer: null, step: null };
   sel = { src: null, dst: null };
   showStep();
@@ -614,6 +633,8 @@ function showStep() {
   if (!replay) return;
   if (replay.i >= replay.steps.length) return stopReplay();
   replay.step = replay.steps[replay.i];
+  const sound = stepSound(replay.step);
+  if (sound) play(sound);
   renderReplayBar();
   render();
   clearTimeout(replay.timer);
