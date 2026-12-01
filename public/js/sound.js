@@ -36,21 +36,32 @@ function claim(key, ms) {
 }
 
 /**
- * Plays one of the pack's sounds: roll-2-0, roll-1-0, roll-1-1, roll-0-1, roll-0-2, turn, message, card.
+ * Plays one of the pack's sounds: roll-2-0, roll-1-0, roll-1-1, roll-0-1, roll-0-2, turn, message, card, click.
  * `once` gives the event a key, so it plays at most once across tabs within `within` ms.
  * Browsers may block sound until the player has clicked on the page; then it's skipped quietly.
  */
 export function play(name, { once, within = 30000, pack = getPack() } = {}) {
   if (pack === "off" || !(pack in PACKS)) return;
   if (once && !claim(once, within)) return;
-  const src = `/sounds/${pack}/${name}.mp3`;
-  let a = cache.get(src);
-  if (!a) { a = new Audio(src); a.preload = "auto"; cache.set(src, a); }
+  const a = audio(pack, name);
   const isRoll = name.startsWith("roll-");
   if (isRoll && rolling && rolling !== a) { rolling.pause(); }
   a.currentTime = 0;
   a.play().catch(() => {});
   if (isRoll) rolling = a;
+}
+
+function audio(pack, name) {
+  const src = `/sounds/${pack}/${name}.mp3`;
+  let a = cache.get(src);
+  if (!a) { a = new Audio(src); a.preload = "auto"; cache.set(src, a); }
+  return a;
+}
+
+/** Loads sounds ahead of time, for ones that must play the instant the player clicks. */
+export function preload(...names) {
+  const pack = getPack();
+  if (pack !== "off") for (const n of names) audio(pack, n);
 }
 
 /** The sound for an attack roll, from the attacker's side: 2-0 is the best, 0-2 the worst. */

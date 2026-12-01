@@ -373,11 +373,12 @@ One message system for the whole site. Every message belongs to a **channel**:
 
 ### 13.2 Sounds
 
-- The site plays short sounds for: **each attack roll** (one sound per result), **your turn** (or your draft pick, or a new non-sequential round), **a new message**, and **a new card**.
+- The site plays short sounds for: **each attack roll** (one sound per result), **your turn** (or your draft pick, or a new non-sequential round), **a new message**, **a new card**, and a quiet **click when you select a country**.
 - Roll results are named from the attacker's side as *troops the defender lost – troops you lost*: **2–0, 1–0, 1–1, 0–1, 0–2**. Better results sound more positive. Only the player who rolled hears it.
-- Players choose a **sound pack** on the preferences page, or **Off**. Packs: **Bells** (default; short, quiet chimes) and **War** (gunfire, shells, bugles). Every pack has the same eight sounds (`public/sounds/<pack>/`), built by `design/sounds/build_sounds.py`; all are synthesised, so there are no samples to license.
+- Players choose a **sound pack** on the preferences page, or **Off**. Packs: **Bells** (default; short, quiet chimes) and **War** (gunfire, shells, bugles). Every pack has the same nine sounds (`public/sounds/<pack>/`), built by `design/sounds/build_sounds.py`; all are synthesised, so there are no samples to license.
 - The choice is saved **in the browser**, not the account, so a player can have sound on one device and off on another.
 - Your-turn sounds come from the System notice (any logged-in page) and from the board (game page). Each event plays **once**, even with several tabs open. Notices that arrive together (game started + your turn) make one sound.
+- The click plays only when the country is a valid choice for the phase you're in: a country to place troops on (reinforce, or card bonuses after cashing), an attack source or target, or a fortify source or destination. Clicking a country that can't be used, or clicking your fortify source again to let go of it, makes no sound.
 - No message sound for a chat you're looking at (the open drawer chat, or the game chat beside the board), or for your own messages.
 - Browsers may block sound until the player has clicked somewhere on the page; until then sounds are skipped.
 
