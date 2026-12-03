@@ -64,7 +64,7 @@ Nothing waiting to be looked at right now. Add yours!
 
 ### FR-15: A brand-new random map for each game
 - **Asked by:** Zenonyx
-- **Status:** Requested
+- **Status:** Needs design
 - **Why:** Every game on a never-before-seen map means nobody knows the best moves in advance, so each game feels
   fresh.
 - **Details:**
@@ -74,6 +74,9 @@ Nothing waiting to be looked at right now. Add yours!
   - It plays roughly like the **Global Conquest** map: a similar number of countries (about 42) grouped into a
     similar number of continents (about 6) with continent bonuses, and a similar amount of borders and sea links
     between them.
+- **To work out:** how country shapes are made and drawn so the map looks good and is easy to read; how continent
+  bonuses are set so they're fair; how to make sure every map is playable (for example every country can be
+  reached and no continent is too easy to hold); names for the countries and continents.
 
 ## Planned
 
