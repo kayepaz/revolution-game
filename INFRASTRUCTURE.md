@@ -188,6 +188,30 @@ Cloudflare **Workers Builds** is connected to this repo:
 
 Check after a deploy: https://revolutiongame.com/api/health should return `"status": "ok"`.
 
+### Previews: the 100 Durable Object namespace limit
+
+Each Preview gets its own Durable Object namespaces, one for `GameRoom` and one for `ChatHub`, and they stay
+until the Preview is deleted. The Workers Free plan allows **100 Durable Object namespaces per account**, so about
+50 Previews fill it up. After that, new Previews fail to deploy with *"reached the Workers Free limit of 100
+Durable Object namespaces"* (code 10067). The live site isn't affected.
+
+The GitHub Action **Delete Previews** (`.github/workflows/previews.yml`) keeps this in check:
+
+- When a pull request is **closed or merged**, it deletes that branch's Preview.
+- **Run it by hand** to clean up: GitHub → Actions → Delete Previews → **Run workflow**. It deletes the Previews of
+  every closed pull request and every branch without an open pull request, and keeps those of open pull requests.
+
+It needs two **repository secrets** (GitHub → the repo → Settings → Secrets and variables → Actions →
+New repository secret). Without them it does nothing and says so.
+
+1. `CLOUDFLARE_API_TOKEN`: in Cloudflare, My Profile → API Tokens → Create Token → **Create Custom Token**.
+   Name it `GitHub: delete Previews`, permission **Account → Workers Scripts → Edit**, Account Resources →
+   Include → this account. Create, and copy the token into the GitHub secret.
+2. `CLOUDFLARE_ACCOUNT_ID`: the same Account ID as `CF_ACCOUNT_ID` above (Workers & Pages → Overview, right-hand side).
+
+A single Preview can also be deleted in the dashboard: Workers & Pages → `revolution-game` → the Preview
+drop-down → pick it → delete. Upgrading to Workers Paid raises the limit to 500.
+
 ## Tests
 
 `npm test` runs the whole suite (about 30 seconds; see `test/README.md`). GitHub Actions runs the
