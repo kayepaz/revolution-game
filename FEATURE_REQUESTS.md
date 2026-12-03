@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-16
+**Next number:** FR-24
 
 ### Template
 
@@ -49,8 +49,6 @@ When a feature is released it's removed from this list and appears on the
 
 ## Requested
 
-Nothing waiting to be looked at right now. Add yours!
-
 ### FR-14: Announce each new version to all players
 - **Asked by:** Kaye
 - **Status:** Requested
@@ -77,6 +75,88 @@ Nothing waiting to be looked at right now. Add yours!
 - **To work out:** how country shapes are made and drawn so the map looks good and is easy to read; how continent
   bonuses are set so they're fair; how to make sure every map is playable (for example every country can be
   reached and no continent is too easy to hold); names for the countries and continents.
+
+### FR-16: Show every setting in the in-game settings box
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** Players should be able to check every rule of a game from inside it. Today the settings box only
+  mentions the adjacent fortifications rule when it's turned on (as "3, adjacent only"), so when it's off there's
+  nothing to say how fortifying works.
+- **Details:**
+  - The settings box always has its own line for fortifying, either **"Adjacent countries only"** or **"Any
+    connected path of your countries"**.
+  - Checked against the full settings list: every other setting is already shown. The only one missing is
+    **Style** (Single / Team), which can only be Single for now; it should be shown once Team games (FR-9) arrive.
+
+### FR-17: Click your attacking country again to let go of it
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** If you click the wrong country to attack from, it isn't obvious how to undo it.
+- **Details:**
+  - Today you can already switch by clicking a different one of your countries (it becomes the new attacking
+    country), and once you've picked a target there's a **Change** button. But clicking the selected country again
+    does nothing.
+  - Clicking the selected attacking country again lets go of it: the highlighting goes away and you can pick any
+    country to attack from. This is how fortifying already works.
+
+### FR-18: Clearer sea line to Yellow Rubber Ducky on the Shapes map
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** On the Shapes map, the dotted line to **Yellow Rubber Ducky** starts exactly at the corner where
+  **Deep Purple**, **Blue Moon** and **Purple Star** meet, so you can't tell which of the three it connects to.
+- **Details:** Checked against the map data: the link is correct, it's **Deep Purple ↔ Yellow Rubber Ducky**. Only
+  the drawing needs fixing: start the line clearly inside Deep Purple's edge, away from the corner, so it plainly
+  belongs to Deep Purple.
+
+### FR-19: Option to cash cards mid-turn after knocking a player out
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** Taking a knocked-out player's cards often gives you a set. Being able to cash it straight away and keep
+  attacking makes eliminations more rewarding.
+- **Details:**
+  - How it works today: when you knock a player out you **do** take all their cards. But you can only cash in the
+    middle of a turn if that leaves you with 10 or more cards, and then only until you're under 10. With fewer than
+    10, any new set waits until your next turn.
+  - New game setting, **"Cash any set after a knockout"** (checkbox, off by default so games play as they do now).
+    When it's on, after taking a knocked-out player's cards you may cash any sets you hold, place those troops
+    straight away, and carry on attacking.
+  - Shown on the create-game page and in the game's settings box.
+
+### FR-20: Show error messages in red
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** Messages saying you can't do something are easy to miss when they look like ordinary text.
+- **Details:** Every message that says something can't be done or went wrong is shown in red, for example
+  "No attacks left this turn.", which is currently small grey text.
+
+### FR-21: A celebration when a game is won
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** Winning a game can take days or weeks. The ending should feel like a big moment, not just a line of text.
+- **Details:**
+  - When a game is won, an animation plays over the map, such as fireworks.
+  - A victory sound plays, in each sound pack (Bells and War), with the mute button respected as for other sounds.
+  - Players who weren't watching when it happened see it the first time they open the finished game.
+
+### FR-22: Continent legend on every map
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** Continent bonuses are a big part of strategy, but today you only see them in the reinforcement
+  breakdown once you own a continent.
+- **Details:**
+  - Each map has a legend listing its continents and how many bonus troops each one is worth when you own all of it.
+  - Pointing at a continent's name in the legend highlights that continent on the map.
+
+### FR-23: A Getting Started page for new players
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** Some new players have never played Risk or anything like it. A friendly introduction helps them enjoy
+  their first game instead of feeling lost.
+- **Details:**
+  - A **Getting Started** page that explains the basics in plain words, for someone who has never played a game
+    like this: the goal, the phases of a turn (cards, reinforce, attack, fortify), how attacks and dice work,
+    continents and bonuses, cards, and how turns and timers work.
+  - Easy to find for new players, for example linked from the main menu and after signing up.
 
 ## Planned
 
