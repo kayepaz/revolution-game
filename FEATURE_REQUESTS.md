@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-15
+**Next number:** FR-16
 
 ### Template
 
@@ -61,6 +61,19 @@ Nothing waiting to be looked at right now. Add yours!
     announcements are sent. Nobody has to post it by hand.
   - It gives the new version number and a link to the [Changes page](https://revolutiongame.com/changes.html) to
     see what's new, for example "Revolution Game 0.15.0 is out. See what's new."
+
+### FR-15: A brand-new random map for each game
+- **Asked by:** Zenonyx
+- **Status:** Requested
+- **Why:** Every game on a never-before-seen map means nobody knows the best moves in advance, so each game feels
+  fresh.
+- **Details:**
+  - When creating a game, you can choose to have a completely random map made just for that game. (This is
+    different from the current **Random** option, which picks one of the existing maps.)
+  - The map is generated when the game is created and belongs to that game only.
+  - It plays roughly like the **Global Conquest** map: a similar number of countries (about 42) grouped into a
+    similar number of continents (about 6) with continent bonuses, and a similar amount of borders and sea links
+    between them.
 
 ## Planned
 
