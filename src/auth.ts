@@ -147,8 +147,14 @@ export interface Player {
   alert_browser_join: number;
   alert_quiet_when_active: number;
   inactivity_alert_minutes: number;
+  /** FR-24: map colours (§13.3). */
+  palette: string;
+  patterns: number;
   ntfy_test_at: string | null;
 }
+
+/** FR-24: the map colour palettes a player can choose (public/js/board.js has the colours). */
+export const PALETTES = ["default", "protanopia", "deuteranopia", "tritanopia", "mono"];
 
 const PLAYER_COLS =
   "p.id, p.name, p.email, p.ntfy_topic, p.ntfy_server, p.ntfy_token_enc, p.is_admin, p.banned_at, p.ban_reason, " +
@@ -156,7 +162,7 @@ const PLAYER_COLS =
   "p.alert_ntfy_turn, p.alert_ntfy_game_start, p.alert_ntfy_game_end, p.alert_ntfy_dm, p.alert_email_inactivity, p.alert_ntfy_inactivity, " +
   "p.alert_browser_turn, p.alert_browser_game_start, p.alert_browser_game_end, p.alert_browser_dm, p.alert_browser_inactivity, " +
   "p.alert_email_join, p.alert_ntfy_join, p.alert_browser_join, " +
-  "p.alert_quiet_when_active, p.inactivity_alert_minutes, p.ntfy_test_at";
+  "p.alert_quiet_when_active, p.inactivity_alert_minutes, p.ntfy_test_at, p.palette, p.patterns";
 
 /**
  * Which alert goes by which method (RULES.md §13): one on/off column per cell of the
@@ -198,6 +204,9 @@ export const publicPlayer = (p: Player) => ({
   quietWhenActive: p.alert_quiet_when_active === 1,
   /** In-game inactivity alert: minutes before a timeout in your turn, 0 = off (§13). */
   inactivityAlertMinutes: p.inactivity_alert_minutes,
+  /** Map colours (§13.3): palette, and patterns and shapes (always on with "mono"). */
+  palette: p.palette,
+  patterns: p.patterns === 1,
 });
 
 function getCookie(request: Request, name: string) {
@@ -535,6 +544,11 @@ async function savePreferences(request: Request, env: AuthEnv) {
     }
   }
   if (typeof body.quietWhenActive === "boolean") updated.alert_quiet_when_active = body.quietWhenActive ? 1 : 0;
+  if ("palette" in body) {
+    if (typeof body.palette !== "string" || !PALETTES.includes(body.palette)) throw new HttpError(400, "That colour palette doesn't exist.");
+    updated.palette = body.palette;
+  }
+  if (typeof body.patterns === "boolean") updated.patterns = body.patterns ? 1 : 0;
   if ("inactivityAlertMinutes" in body) {
     const m = Number(body.inactivityAlertMinutes);
     if (!Number.isInteger(m) || m < 0 || m > 60) throw new HttpError(400, "The inactivity alert is 1–60 minutes before.");
@@ -543,7 +557,7 @@ async function savePreferences(request: Request, env: AuthEnv) {
     else updated.inactivity_alert_minutes = m;
   }
 
-  const cols = ["ntfy_topic", "ntfy_server", "ntfy_token_enc", "alert_quiet_when_active", "inactivity_alert_minutes",
+  const cols = ["ntfy_topic", "ntfy_server", "ntfy_token_enc", "alert_quiet_when_active", "inactivity_alert_minutes", "palette", "patterns",
     ...Object.values(ALERT_GRID).flatMap((c) => ALERT_METHODS.map((m) => c[m]))] as (keyof Player)[];
   await env.DB.prepare(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
     .bind(...cols.map((c) => updated[c]), player.id)

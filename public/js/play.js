@@ -3,13 +3,13 @@
 
 import { $, api, esc, say, setValues } from "/js/common.js";
 import { ask } from "/js/dialog.js";
-import { boardSvg, colourFor, loadMap } from "/js/board.js";
+import { boardSvg, colourFor, loadMap, setLook, slotFor, swatchSvg } from "/js/board.js";
 import { attachZoom } from "/js/zoom.js";
 import { notify } from "/js/notify.js";
 import { play, preload, rollSound } from "/js/sound.js";
 
 let gameId, game, map, board;
-let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888";
+let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888", slot = () => 0;
 let sel = { src: null, dst: null };
 let amount = 1, picked = new Set(), busy = false, phaseKey = "", zoom = null;
 let wasWaiting = null, handSize = null; // for the turn and card sounds
@@ -17,6 +17,10 @@ let wasWaiting = null, handSize = null; // for the turn and card sounds
 let logHover = [], logPinned = [], logKey = "", logOpen = new Map();
 // FR-2: the "replay since my last turn" animation, when it's running.
 let replay = null;
+
+/** The logged-in player (alert settings, map colours); fetched once. */
+const mePromise = api("/api/me");
+mePromise.catch(() => {});
 
 const POLL_MS = 4000;
 // While the game page socket is open, board changes arrive instantly (chat.js), and
@@ -34,6 +38,8 @@ export async function startPlay(id, g) {
   gameId = id; game = g;
   board = await api(`/api/games/${id}/board`);
   map = await loadMap(board.mapSlug);
+  // FR-24: this player's map colours (palette, patterns and shapes), before the first draw.
+  try { const { player } = await mePromise; setLook(player.palette, player.patterns); } catch { /* logged out: default colours */ }
   names = Object.fromEntries(map.countries.map((c) => [c.id, c.name]));
   for (const c of map.countries) neighbours[c.id] = [];
   for (const [a, b] of map.adjacency) { neighbours[a].push(b); neighbours[b].push(a); }
@@ -225,7 +231,7 @@ function onHover(e) {
 
 function render() {
   byId = new Map(board.players.map((p) => [p.id, p]));
-  colour = colourFor(board);
+  colour = colourFor(board); slot = slotFor(board);
   const key = `${board.stage}:${t().player}:${t().phase}:${t().round}:${t().pendingMove ? 1 : 0}`;
   if (key !== phaseKey) { phaseKey = key; sel = { src: null, dst: null }; picked = new Set(); }
   // Drop a selection that no longer makes sense (e.g. source too weak after a roll).
@@ -506,7 +512,7 @@ function renderPlayers() {
     const now = pid === tt.player && board.stage !== "finished";
     const tag = p.status === "eliminated" ? "knocked out" : p.status === "passive" ? (p.passiveReason ?? "removed") :
       board.winner === pid ? "winner" : nonseq && board.stage === "playing" && tt.played.includes(pid) ? "played" : now ? (board.stage === "draft" ? "picking" : "playing") : "";
-    return `<li class="${now ? "now" : ""} ${p.status !== "active" ? "out" : ""}"><span class="sw" style="background:${colour(pid)}"></span>
+    return `<li class="${now ? "now" : ""} ${p.status !== "active" ? "out" : ""}">${swatchSvg(slot(pid), { label: `${p.name}'s colour` })}
       <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${tag ? ` <span class="tag">· ${tag}</span>` : ""}</span>
       <span class="stats">${owned[pid] ?? 0} countries${board.fog === "off" ? ` · ${troops[pid] ?? 0} troops` : ""} · ${p.cardCount} cards</span></li>`;
   }).join("");
@@ -750,7 +756,7 @@ function left(iso) {
 const COUNTDOWN_MS = 5 * 60 * 1000;
 const baseTitle = document.title;
 let alertMinutes = null, browserAlert = false, notified = new Set(), flashOn = false;
-api("/api/me").then((r) => {
+mePromise.then((r) => {
   alertMinutes = r.player.inactivityAlertMinutes;
   browserAlert = !!r.player.alerts?.inactivity?.browser;
 }).catch(() => {});

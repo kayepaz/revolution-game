@@ -2,6 +2,15 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.23.0",
+      "date": "2026-12-03",
+      "changes": [
+        { "type": "new", "text": "Colour palettes for colour blindness: choose Protanopia, Deuteranopia, Tritanopia or No colour on the preferences page, for all your games. Only you see your choice." },
+        { "type": "new", "text": "Patterns and shapes: give each player's countries a pattern and their troop badges a shape, so players are easy to tell apart even when colours look alike." },
+        { "type": "improved", "text": "Troop numbers on light colours are now dark, so they're easier to read." }
+      ]
+    },
+    {
       "version": "0.22.0",
       "date": "2026-12-03",
       "changes": [
