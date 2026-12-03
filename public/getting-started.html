@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Getting Started — Revolution Game</title>
+  <meta name="description" content="New to Revolution Game? How to play, in plain words: the goal, a turn, attacking and dice, cards, and timers.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/preview-banner.js" defer></script>
+  <script src="/js/footer.js" defer></script>
+  <style>
+    main { max-width:46rem; }
+    main > section { margin:0 0 2.2rem; }
+    main h2 { margin-top:0; }
+    .lead { font-size:1.08rem; }
+    .toc { columns:2 14rem; padding-left:1.2rem; margin:0 0 2rem; }
+    .toc li { break-inside:avoid; }
+    .note { border-left:3px solid var(--accent); padding:.2rem 0 .2rem .9rem; color:var(--muted); }
+    .sum { font-variant-numeric:tabular-nums; }
+
+    /* Diagram 1: the four phases of a turn, as steps */
+    .phases { list-style:none; counter-reset:phase; display:grid; grid-template-columns:repeat(4, 1fr); gap:.6rem; padding:0; margin:1rem 0; }
+    .phases li { counter-increment:phase; position:relative; background:var(--panel); border:1px solid var(--line); border-radius:10px;
+                 padding:.8rem .8rem .7rem; }
+    .phases li::before { content:counter(phase); display:inline-grid; place-items:center; width:1.6rem; height:1.6rem; border-radius:50%;
+                         background:var(--accent); color:#fff; font:700 .85rem system-ui, sans-serif; margin-bottom:.4rem; }
+    .phases li:not(:last-child)::after { content:"→"; position:absolute; right:-.62rem; top:50%; translate:0 -50%; color:var(--muted); }
+    .phases strong { display:block; font-family:Georgia, serif; font-size:1.05rem; }
+    .phases span { display:block; color:var(--muted); font-size:.85rem; line-height:1.4; margin-top:.2rem; }
+    @media (max-width:40rem) {
+      .phases { grid-template-columns:1fr; }
+      .phases li:not(:last-child)::after { content:"↓"; right:auto; left:50%; top:auto; bottom:-.95rem; translate:-50% 0; }
+    }
+
+    /* Diagram 2: a worked dice roll */
+    figure.dice { margin:1rem 0; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:1rem; }
+    .duel { display:grid; grid-template-columns:auto auto 1fr; gap:.55rem 1rem; align-items:center; }
+    .duel .head { font:600 .75rem system-ui, sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+    .die { display:inline-grid; place-items:center; width:2.4rem; height:2.4rem; border-radius:7px; font:700 1.15rem system-ui, sans-serif; }
+    .die.att { background:#c8402e; color:#fff; }
+    .die.def { background:#efe6d8; color:#14110f; }
+    .die.unused { opacity:.35; }
+    .duel .result { font-size:.92rem; }
+    .duel .result b.win { color:var(--ok); }
+    figure.dice figcaption { margin-top:.8rem; color:var(--muted); font-size:.9rem; }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <h1>Getting Started</h1>
+  <p class="lead">Never played a game like this? No problem. Here's everything you need for your first game, in plain words.
+    It takes about five minutes to read.</p>
+
+  <nav aria-label="On this page">
+    <ol class="toc">
+      <li><a href="#goal">The goal</a></li>
+      <li><a href="#map">The map</a></li>
+      <li><a href="#turn">Your turn, step by step</a></li>
+      <li><a href="#cards">Cards</a></li>
+      <li><a href="#reinforce">Reinforce</a></li>
+      <li><a href="#attack">Attack and dice</a></li>
+      <li><a href="#fortify">Fortify</a></li>
+      <li><a href="#timers">Turns and timers</a></li>
+      <li><a href="#tips">Tips for your first game</a></li>
+    </ol>
+  </nav>
+
+  <section id="goal" aria-labelledby="goal-h">
+    <h2 id="goal-h">The goal</h2>
+    <p>Each player starts with some countries on a map, with a few troops in each. You win by taking over
+      <strong>every country</strong> on the map. A player who loses their last country is out of the game.</p>
+    <p>Games are played at your own pace: you don't all need to be online at the same time. When it's your turn,
+      the site tells you (by email, phone notification or in your browser; you choose on the preferences page).</p>
+  </section>
+
+  <section id="map" aria-labelledby="map-h">
+    <h2 id="map-h">The map</h2>
+    <ul>
+      <li><strong>Countries</strong> are the shapes on the map. Each one belongs to one player and always has at
+        least 1 troop on it. The number on a country is how many troops are there.</li>
+      <li>Countries that <strong>touch</strong> (share a border, or are joined by a line drawn on the map) are
+        <em>neighbours</em>. You can only attack a neighbour.</li>
+      <li>Countries are grouped into <strong>continents</strong>. If you own <em>every</em> country in a continent,
+        you get extra troops each turn: the continent's <strong>bonus</strong>. Small continents are easier to hold
+        but give smaller bonuses.</li>
+    </ul>
+  </section>
+
+  <section id="turn" aria-labelledby="turn-h">
+    <h2 id="turn-h">Your turn, step by step</h2>
+    <p>Every turn has the same four steps, always in this order. When you're done with a step, press the
+      <strong>Next Phase</strong> button in the bottom right of the turn box.</p>
+    <ol class="phases" aria-label="The four phases of a turn">
+      <li><strong>Cards</strong><span>Trade in a set of 3 cards for extra troops, if you have one.</span></li>
+      <li><strong>Reinforce</strong><span>Place your new troops on your countries. You must place them all.</span></li>
+      <li><strong>Attack</strong><span>Attack neighbouring countries to take them over. Optional.</span></li>
+      <li><strong>Fortify</strong><span>Move troops between your own countries. Optional. Then end your turn.</span></li>
+    </ol>
+  </section>
+
+  <section id="cards" aria-labelledby="cards-h">
+    <h2 id="cards-h">1. Cards</h2>
+    <p>If you take over <strong>at least one country</strong> in your turn, you get a card at the end of your attacks
+      (one card per turn, however many countries you took). Each card shows a country and one of three pictures.</p>
+    <ul>
+      <li>A <strong>set</strong> is 3 cards with the same picture, or 3 cards with all different pictures.</li>
+      <li>Trade a set in at the start of your turn for extra troops. Every time <em>anyone</em> in the game trades
+        a set, the next set is worth more (on most maps 5, then 7, 9, 11…). So waiting can pay off.</li>
+      <li>Bonus: for each card in your set showing a country you own, you get 2 extra troops right on that country.</li>
+      <li>You can hold up to 9 cards. With <strong>10 or more</strong>, you have to trade before you can do anything else.</li>
+    </ul>
+    <p>No set? Just press <strong>Next Phase: Reinforce</strong>.</p>
+  </section>
+
+  <section id="reinforce" aria-labelledby="reinforce-h">
+    <h2 id="reinforce-h">2. Reinforce</h2>
+    <p>At the start of every turn you get new troops. You get:</p>
+    <ul>
+      <li>a few troops just for taking a turn (usually <strong>3</strong>),</li>
+      <li>plus <strong>1 for every 3 countries</strong> you own (rounded down),</li>
+      <li>plus the <strong>bonus</strong> of every continent you own completely,</li>
+      <li>plus anything from cards you traded in.</li>
+    </ul>
+    <p class="note"><strong>Example:</strong> you own 14 countries, including all of a continent worth 2.
+      You get <span class="sum">3 + 4 + 2 = 9</span> troops.</p>
+    <p>Choose how many to place at a time (1, 3, 5 or all), then click your countries to put them there. Spread them however you
+      like. Most players put them where they plan to attack, or on borders that need defending.</p>
+  </section>
+
+  <section id="attack" aria-labelledby="attack-h">
+    <h2 id="attack-h">3. Attack</h2>
+    <p>Click one of your countries with at least 2 troops, then a neighbouring enemy country, and press <strong>Roll 3 dice</strong> (or 2, or 1):
+      that's how many troops attack. One troop always has to stay behind, so to attack with 3 you need 4 on the country.</p>
+    <p>Both sides roll dice. The attacker rolls one die for each attacking troop. The defender rolls 2 dice if they
+      have 2 or more troops there, otherwise 1. Then:</p>
+    <ol>
+      <li>Each side lines up its dice from highest to lowest.</li>
+      <li>The highest dice are compared, then the second-highest (if both sides have one).</li>
+      <li>For each pair, the higher die wins and the other side loses 1 troop. <strong>Ties go to the defender.</strong></li>
+    </ol>
+
+    <figure class="dice">
+      <div class="duel" role="img" aria-label="Example: the attacker rolls 6, 4 and 2. The defender rolls 5 and 4. 6 beats 5, so the defender loses a troop. 4 ties 4, so the attacker loses a troop. The 2 isn't compared.">
+        <span class="head">Attacker</span><span class="head">Defender</span><span class="head">Result</span>
+        <span class="die att">6</span><span class="die def">5</span><span class="result">6 beats 5: <b class="win">defender loses 1</b></span>
+        <span class="die att">4</span><span class="die def">4</span><span class="result">4 ties 4: defender wins, <b>attacker loses 1</b></span>
+        <span class="die att unused">2</span><span></span><span class="result muted">Not compared: the defender only rolled 2 dice</span>
+      </div>
+      <figcaption>Attacking with 3 troops against 2 defenders: each side loses 1 troop this roll.</figcaption>
+    </figure>
+
+    <ul>
+      <li>Keep rolling as long as you like, or stop at any time.</li>
+      <li>When the defender has no troops left, <strong>the country is yours</strong>. Your attacking troops move in
+        (at least as many as the dice you just rolled), and you can choose to move more.</li>
+      <li>There's a limit on attacks per turn (usually <strong>10</strong>). Rolling again on the same pair of
+        countries is still the same attack.</li>
+      <li>Take a player's last country and they're out. You get all their cards.</li>
+    </ul>
+    <p>Done attacking, or don't want to? Press <strong>Next Phase: Fortify</strong>.</p>
+  </section>
+
+  <section id="fortify" aria-labelledby="fortify-h">
+    <h2 id="fortify-h">4. Fortify</h2>
+    <p>Move troops from one of your countries to another, to strengthen a border or bring troops up to the front.
+      One troop always stays behind. Usually you can make <strong>3 moves</strong>, along any path of countries you own;
+      some games only allow moves to a neighbouring country.</p>
+    <p>When you're done, press <strong>End turn</strong>. The next player is told it's their go.</p>
+  </section>
+
+  <section id="timers" aria-labelledby="timers-h">
+    <h2 id="timers-h">Turns and timers</h2>
+    <p>Each game is set up in one of two ways:</p>
+    <ul>
+      <li><strong>Sequential</strong> (the usual): players take turns one at a time, in a fixed order.</li>
+      <li><strong>Non-sequential</strong>: everyone gets one turn each round, in any order. Only one person can play
+        at a time, so the board is locked while someone is playing. If they do nothing for 15 minutes, their turn ends.</li>
+    </ul>
+    <p>Every turn has a <strong>timer</strong> (often 7 days). If it runs out and you haven't done anything, your troops
+      are placed for you and your turn is <strong>skipped</strong>. Skip too many turns in a row (usually 3) and you're
+      taken out of play: your countries stay on the map and still have to be conquered, but you can't win.
+      The game page shows a red countdown for your last 5 minutes.</p>
+    <p class="note">Every game can change these numbers (attacks per turn, timers, card values and more).
+      Each game's <strong>Settings</strong> box shows exactly how that game plays.</p>
+  </section>
+
+  <section id="tips" aria-labelledby="tips-h">
+    <h2 id="tips-h">Tips for your first game</h2>
+    <ul>
+      <li><strong>Start small.</strong> Aim for one small continent you can hold, rather than a few countries everywhere.</li>
+      <li><strong>Attack with more.</strong> Attacking with 3 dice against 1 or 2 defenders gives you the best odds.
+        The <a href="/stats.html">Dice stats</a> page shows the exact chances.</li>
+      <li><strong>Watch your borders.</strong> Troops deep inside your own land do nothing; move them to the edges.</li>
+      <li><strong>Take one country a turn</strong> if you can, to keep earning cards.</li>
+      <li><strong>Catch up quickly.</strong> The game log on each game's page groups everything by turn, and
+        <strong>Replay</strong> shows what happened on the map.</li>
+      <li><strong>Say hello.</strong> Every game has its own chat beside the board.</li>
+    </ul>
+    <p><a class="btn primary big" id="play" href="/login.html">Play now</a></p>
+  </section>
+</main>
+
+<script type="module">
+import { renderNav } from "/js/common.js";
+
+// Public page: the full top bar for logged-in visitors, "Log in" for everyone else.
+renderNav(null, "getting-started");
+fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => {
+  if (!d) return;
+  renderNav(d.player, "getting-started");
+  document.getElementById("play").href = "/menu.html"; // already logged in: straight to the games
+}).catch(() => {});
+</script>
+</body>
+</html>

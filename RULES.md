@@ -355,7 +355,7 @@ One message system for the whole site. Every message belongs to a **channel**:
 | Channel | Who's in it | What's in it |
 |---|---|---|
 | **Game** (one per game) | Everyone seated in the game, plus anyone who has posted in it | Chat about the game. Anyone who can open the game page can read and post: players and spectators, and anyone looking at an open lobby. In "no spectators until finished" games, only players while it's on. |
-| **System** (one per player) | Just that player | Notices: your turn, your draft pick, game started, game over, a new round started, and **admin announcements** (sent to every player). Read-only. |
+| **System** (one per player) | Just that player | Notices: your turn, your draft pick, game started, game over, a new round started, someone joined your game, **admin announcements** and **new versions** (sent to every player), and a **welcome** message when you sign up. Read-only. |
 | **Direct** (one per pair of players) | The two players | Made the first time either one messages the other. Anyone can message anyone. |
 
 - **Messages drawer**, on every logged-in page: a **Messages** button, an envelope icon at the far right of the top bar (on phones, beside the title), with the unread count as a badge on it, opens it. Hovering it (and screen readers) says "Messages".
@@ -370,6 +370,8 @@ One message system for the whole site. Every message belongs to a **channel**:
 - **Direct message alerts:** a new direct message sends an email and/or an ntfy push, as set in the alerts grid. There's **at most one alert per chat until you've read it**. Game chat and System messages don't send alerts (System notices have their own email alerts, above).
 - **Limits:** messages are 1–1000 characters; at most 20 messages a minute per player.
 - **Admin announcement:** on the admin page. Goes to every player's System channel, shown as "Announcement: …".
+- **New versions:** every new version (§13, Version and Changes page) is announced to every player who isn't banned, in their System channel, within an hour of going live: "Revolution Game 0.22.0 is out.", up to 3 highlights from the Changes page (new things first, then improvements, then fixes), "…and N more" if there are more, and a link to the Changes page. Versions released in the same hour share one message. It's an unread message only: no email, ntfy or browser alert. (The first time this ran, only the version then current was announced.)
+- **Welcome:** a new player's first System message welcomes them and links to the **Getting Started** page (`/getting-started.html`), which explains how to play for someone who has never played a game like this. Getting Started is public, and also linked from the homepage and the games menu.
 
 ### 13.2 Sounds
 

@@ -392,6 +392,26 @@ async function login(request: Request, env: AuthEnv) {
   return json(CHECK_EMAIL);
 }
 
+/**
+ * FR-23: a welcome System message for a new player, pointing to Getting Started (RULES.md §13.1).
+ * Written straight to D1: they have no tabs open yet, so there's nothing to push live.
+ */
+async function welcome(env: AuthEnv, playerId: number, name: string, origin: string) {
+  const at = nowIso();
+  const body = `Welcome to Revolution Game, ${name}! New to games like this? Getting Started explains how to play: ${origin}/getting-started.html`;
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO chat_channels (kind, owner_id, created_at) VALUES ('system', ?, ?)").bind(playerId, at),
+    env.DB.prepare(
+      `INSERT OR IGNORE INTO chat_members (channel_id, player_id, joined_at, last_read_id)
+       SELECT id, owner_id, ?2, 0 FROM chat_channels WHERE kind = 'system' AND owner_id = ?1`,
+    ).bind(playerId, at),
+    env.DB.prepare(
+      `INSERT INTO chat_messages (channel_id, author_id, body, created_at)
+       SELECT id, NULL, ?2, ?3 FROM chat_channels WHERE kind = 'system' AND owner_id = ?1`,
+    ).bind(playerId, body, at),
+  ]);
+}
+
 async function verify(request: Request, env: AuthEnv) {
   const body = await readBody(request);
   const email = checkEmail(body.email);
@@ -405,6 +425,7 @@ async function verify(request: Request, env: AuthEnv) {
         .bind(row.name, row.email)
         .first<{ id: number }>();
       playerId = created!.id;
+      await welcome(env, playerId, row.name!, new URL(request.url).origin);
     } catch (err) {
       if (isUniqueError(err, "name")) throw new HttpError(409, "Someone took that name while you were signing up. Please pick another.");
       if (isUniqueError(err, "email")) throw new HttpError(409, "That email already has an account. Log in instead.");

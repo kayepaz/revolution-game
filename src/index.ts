@@ -4,6 +4,7 @@
 import { handlePlayers } from "./activity";
 import changes from "../public/changes.json";
 import { handleAdminGames } from "./admin-games";
+import { announceNewVersion } from "./announce";
 import { handleAuth, json, type AuthEnv } from "./auth";
 import { handleChat } from "./chat";
 import { deleteExpiredLobbies, handleLobby, removeBannedPlayer } from "./lobby";
@@ -32,11 +33,13 @@ export default {
     }
   },
 
-  // Cron triggers (wrangler.jsonc): the daily clean-up, and the hourly usage check.
+  // Cron triggers (wrangler.jsonc): the daily clean-up, and the hourly usage check and new-version announcement.
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
     if (controller.cron === HOURLY_CRON) {
       // Emails the admins when a daily limit passes 80% and 95% (src/usage.ts).
       ctx.waitUntil(checkUsageAndAlert(env).catch((e) => console.error("usage check", e)));
+      // FR-14: tell every player about a new version, within an hour of the deploy (src/announce.ts).
+      ctx.waitUntil(announceNewVersion(env, changes).catch((e) => console.error("version announcement", e)));
     } else {
       // Daily: delete lobbies older than 30 days (RULES.md §4.7) and old usage-alert records.
       ctx.waitUntil(deleteExpiredLobbies(env));

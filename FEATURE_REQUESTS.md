@@ -49,17 +49,6 @@ When a feature is released it's removed from this list and appears on the
 
 ## Requested
 
-### FR-14: Announce each new version to all players
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** Players don't always notice when the game is updated. A message for each new version tells everyone
-  something changed and where to read about it.
-- **Details:**
-  - Every time a new version is released, every player automatically gets a System message, the same way admin
-    announcements are sent. Nobody has to post it by hand.
-  - It gives the new version number and a link to the [Changes page](https://revolutiongame.com/changes.html) to
-    see what's new, for example "Revolution Game 0.15.0 is out. See what's new."
-
 ### FR-15: A brand-new random map for each game
 - **Asked by:** Zenonyx
 - **Status:** Needs design
@@ -75,18 +64,6 @@ When a feature is released it's removed from this list and appears on the
 - **To work out:** how country shapes are made and drawn so the map looks good and is easy to read; how continent
   bonuses are set so they're fair; how to make sure every map is playable (for example every country can be
   reached and no continent is too easy to hold); names for the countries and continents.
-
-### FR-16: Show every setting in the in-game settings box
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** Players should be able to check every rule of a game from inside it. Today the settings box only
-  mentions the adjacent fortifications rule when it's turned on (as "3, adjacent only"), so when it's off there's
-  nothing to say how fortifying works.
-- **Details:**
-  - The settings box always has its own line for fortifying, either **"Adjacent countries only"** or **"Any
-    connected path of your countries"**.
-  - Checked against the full settings list: every other setting is already shown. The only one missing is
-    **Style** (Single / Team), which can only be Single for now; it should be shown once Team games (FR-9) arrive.
 
 ### FR-17: Click your attacking country again to let go of it
 - **Asked by:** Kaye
@@ -146,17 +123,6 @@ When a feature is released it's removed from this list and appears on the
 - **Details:**
   - Each map has a legend listing its continents and how many bonus troops each one is worth when you own all of it.
   - Pointing at a continent's name in the legend highlights that continent on the map.
-
-### FR-23: A Getting Started page for new players
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** Some new players have never played Risk or anything like it. A friendly introduction helps them enjoy
-  their first game instead of feeling lost.
-- **Details:**
-  - A **Getting Started** page that explains the basics in plain words, for someone who has never played a game
-    like this: the goal, the phases of a turn (cards, reinforce, attack, fortify), how attacks and dice work,
-    continents and bonuses, cards, and how turns and timers work.
-  - Easy to find for new players, for example linked from the main menu and after signing up.
 
 ## Planned
 
