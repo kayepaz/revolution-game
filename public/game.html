@@ -75,6 +75,17 @@
     .players li { display:grid; grid-template-columns:auto 1fr auto; gap:.6rem; align-items:center; padding:.5rem 0; border-bottom:1px solid var(--line); font-size:.92rem; }
     .players li:last-child { border-bottom:0; }
     .players .swatch { display:block; }
+    /* FR-22: continent legend under the map; pointing at a continent highlights it */
+    .legend { margin-top:.8rem; }
+    .legend h3 { font-size:.95rem; margin:0 0 .4rem; }
+    .legend ul { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:.4rem; }
+    .legend li { display:flex; align-items:center; gap:.45rem; padding:.3rem .6rem; border:1px solid var(--line); border-radius:99px;
+                 font-size:.85rem; cursor:pointer; background:var(--panel); }
+    .legend li:hover, .legend li:focus-visible, .legend li.pinned { border-color:#ffd84d; }
+    .legend li:focus-visible { outline:2px solid #ffd84d; outline-offset:1px; }
+    .legend .chip { width:.8rem; height:.8rem; border-radius:3px; flex:none; border:1px solid rgba(255,255,255,.35); }
+    .legend .bonus { font-weight:700; }
+    .legend .held { color:var(--muted); font-size:.78rem; }
     .players .stats { color:var(--muted); font-size:.78rem; text-align:right; }
     .players .now { box-shadow:inset 3px 0 0 var(--accent); padding-left:.4rem; }
     .players .out { opacity:.55; }
@@ -153,6 +164,10 @@
       <div>
         <div class="notice" id="notice" hidden></div>
         <div class="board" id="board"><div class="tip" id="tip" hidden></div></div>
+        <section class="legend" id="legend-panel" aria-labelledby="legend-h">
+          <h3 id="legend-h">Continents <span class="muted small">· bonus troops each turn for owning all of one</span></h3>
+          <ul id="legend"></ul>
+        </section>
         <section class="panel" id="log-panel" style="margin-top:1.2rem">
           <div class="log-head">
             <h3>Game log</h3>

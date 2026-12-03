@@ -2,6 +2,14 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.24.0",
+      "date": "2026-12-03",
+      "changes": [
+        { "type": "new", "text": "A continent legend under every map: each continent's bonus, and who holds it. Point at one to see it on the map, or click it to keep it highlighted." },
+        { "type": "fixed", "text": "On the Shapes map, the dotted line to Yellow Rubber Ducky started where three countries meet, so it wasn't clear which one it came from; it now clearly starts from Deep Purple." }
+      ]
+    },
+    {
       "version": "0.23.0",
       "date": "2026-12-03",
       "changes": [

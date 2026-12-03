@@ -4,7 +4,7 @@
 <rect width="1520" height="922" fill="url(#sea)"/>
 <g class="connectors" stroke="#2b2a33" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 6" opacity="0.75" fill="none">
 <line x1="186.0" y1="706.0" x2="282.0" y2="746.0" data-a="1" data-b="5"/>
-<line x1="744.0" y1="678.0" x2="910.0" y2="632.0" data-a="8" data-b="16"/>
+<line x1="736.0" y1="722.0" x2="910.0" y2="632.0" data-a="8" data-b="16"/>
 <line x1="854.0" y1="548.0" x2="910.0" y2="568.0" data-a="10" data-b="17"/>
 <line x1="770.0" y1="412.0" x2="842.0" y2="372.0" data-a="10" data-b="38"/>
 <line x1="408.0" y1="468.0" x2="408.0" y2="458.0" data-a="12" data-b="14"/>

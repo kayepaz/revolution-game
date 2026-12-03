@@ -65,7 +65,22 @@ export async function startPlay(id, g) {
     if (!el) return;
     const cs = countriesOf(el);
     logPinned = logPinned.join() === cs.join() ? [] : cs;
-    renderBoard();
+    syncLegendPins(); renderBoard();
+  });
+  // FR-22: point at (or tap) a continent in the legend to see it on the map.
+  $("legend").addEventListener("mouseover", (e) => setLogHover(e.target.closest("[data-c]")));
+  $("legend").addEventListener("mouseleave", () => setLogHover(null));
+  $("legend").addEventListener("focusin", (e) => setLogHover(e.target.closest("[data-c]")));
+  $("legend").addEventListener("focusout", () => setLogHover(null));
+  const pinLegend = (el) => {
+    const cs = countriesOf(el);
+    logPinned = logPinned.join() === cs.join() ? [] : cs;
+    syncLegendPins(); renderBoard();
+  };
+  $("legend").addEventListener("click", (e) => { const el = e.target.closest("li[data-c]"); if (el) pinLegend(el); });
+  $("legend").addEventListener("keydown", (e) => {
+    const el = e.target.closest("li[data-c]");
+    if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pinLegend(el); }
   });
   $("log").addEventListener("toggle", (e) => { if (e.target.dataset.key) logOpen.set(e.target.dataset.key, e.target.open); }, true);
   $("resign").addEventListener("click", async () => {
@@ -244,6 +259,7 @@ function render() {
   renderHand();
   renderPlayers();
   renderLog();
+  renderLegend();
   tick();
 
   const finished = board.stage === "finished";
@@ -710,6 +726,31 @@ function setLogHover(el) {
   logHover = cs;
   renderBoard();
 }
+
+/** FR-22: the map's continents and their bonuses, with who holds each one (when the fog lets you see it). */
+function renderLegend() {
+  const colourOf = new Map(map.countries.map((c) => [c.id, c.color]));
+  const html = [...map.continents].sort((a, b) => b.bonus - a.bonus || a.name.localeCompare(b.name)).map((ct) => {
+    const owners = new Set(ct.countries.map((id) => board.countries[id]?.owner ?? null));
+    const holder = owners.size === 1 && !owners.has(null) ? byId.get([...owners][0]) : null;
+    return `<li role="button" tabindex="0" data-c="${ct.countries.join(",")}" aria-pressed="false"
+      title="${esc(ct.name)}: ${ct.countries.length} countries">
+      <span class="chip" style="background:${colourOf.get(ct.countries[0]) ?? "#888"}" aria-hidden="true"></span>
+      <span>${esc(ct.name)}</span> <span class="bonus">+${ct.bonus}</span>${holder ? ` <span class="held">· ${esc(holder.name)}</span>` : ""}</li>`;
+  }).join("");
+  // Only rebuild when something changed (a new holder), so keyboard focus stays put.
+  if (html !== legendHtml) { $("legend").innerHTML = legendHtml = html; }
+  syncLegendPins();
+}
+
+/** The continent pinned by a click (or Enter) stays highlighted, and says so. */
+function syncLegendPins() {
+  for (const li of $("legend").children) {
+    const on = li.dataset.c === logPinned.join(",");
+    li.classList.toggle("pinned", on); li.setAttribute("aria-pressed", on);
+  }
+}
+let legendHtml = "";
 
 function renderLog() {
   // Replay since my last turn: for players, once the game is under way.

@@ -24,6 +24,10 @@ One JSON + one SVG per map, rebuilt from the 2001 artwork and `revolution.mdb`.
 
 Paths are hard-coded to the working folders, so adjust them before rerunning.
 
+## Manual fixes after generating
+
+- **Shapes, Deep Purple ↔ Yellow Rubber Ducky** (FR-18): the generated line started exactly where Deep Purple, Blue Moon and Purple Star meet, so it was unclear which one it belonged to. Its start was moved to (736, 722), inside Deep Purple's edge and about 35 units from the other two, in both `shapes.json` and `shapes.svg`. Re-apply this if the maps are regenerated.
+
 ## Data issues found in the legacy DB
 
 - **One-way adjacencies** (made two-way in the JSON, per RULES.md): Henon Harga Unisable→Pazdokeen and Aroly→Klinc; Shapes Purple Heart→Purple People Eater; US Arkansas→Texas and Oregon→California.
