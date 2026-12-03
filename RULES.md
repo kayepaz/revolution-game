@@ -26,6 +26,7 @@ Each player account has:
 | ntfy topic | Optional. Alerts are pushed to this ntfy topic (§13), on ntfy.sh or the player's own ntfy server |
 | ntfy server and token | Optional: the player's own ntfy server, and an access token for it, stored encrypted (§13) |
 | Alert settings | On/off for each alert type and method: email, ntfy or browser (§13). All on by default |
+| Map colours | A colour palette, and patterns and shapes on or off (§13.3). Default palette, no patterns, to start |
 | Admin | Yes/no. Admins can rename and ban accounts (§2.4) |
 | Banned | Date and reason, if banned |
 | Last login date | Updated on each login |
@@ -345,7 +346,7 @@ Players can see how many cards each opponent holds, but **not the card types or 
   - A **grid** of every alert type (my turn, game started, game ended, someone joined my game, direct message, about to time out) against every method (email, ntfy, browser), with a checkbox in each cell. All on by default. Each method only carries the alerts turned on for it.
   - **Browser** alerts are notifications shown by the site itself, so they pop up while any Revolution Game page is open in a tab (even in the background), but not when the site is closed. Each browser has to allow them once (a button under the grid). With several tabs open, each alert shows once; nothing pops up in the tab you're looking at. They're not affected by "don't alert me while I'm active".
   - Below the grid, settings for all alerts: "don't alert me while I'm active" (email and ntfy only) and how many minutes before a timeout the inactivity alert comes.
-- **Preferences page:** name (read-only), change email (§2.3), alerts (above), blocked players, sound pack (§13.2).
+- **Preferences page:** name (read-only), change email (§2.3), alerts (above), blocked players, map colours (§13.3), sound pack (§13.2).
 - **Player stats:** games played, wins, losses, plus a leaderboard *(leaderboard not built yet)*. The leaderboard ranks players by an **Elo-style rating**, so beating stronger players counts for more; how it works for games of 3–10 players is still to be designed.
 
 ### 13.1 Messages and chat
@@ -385,6 +386,14 @@ One message system for the whole site. Every message belongs to a **channel**:
 - **Replays** (§13) play sounds too, in the player's pack, as each step shows: the **last roll** of each attack, a **click** for placing or moving troops, and a **card** sound for an earned card or a knocked-out player's hand. Rolls are heard from the attacker's side, except attacks on you, which are heard from yours (so 0–2 for you sounds bad). No turn or message sounds in a replay.
 - No message sound for a chat you're looking at (the open drawer chat, or the game chat beside the board), or for your own messages.
 - Browsers may block sound until the player has clicked somewhere on the page; until then sounds are skipped.
+
+### 13.3 Map colours
+
+- Each player is shown in one of ten colours, by turn order. Players choose the **palette** those colours come from on the preferences page, for **all their games**. It's saved with their account, and **only changes what they see**: everyone else sees their own choice.
+- Palettes: **Default** (every player starts with it), **Protanopia** and **Deuteranopia** (the two red-green types), **Tritanopia** (blue-yellow), and **No colour** (ten greys). The colour-blind palettes were picked by simulating each type so that all ten colours stay as far apart as possible, for normal vision too, and stand out from every map's sea (`public/js/board.js` has the colours and how they were chosen).
+- **Patterns and shapes** (on/off, off to start; always on with No colour): each player's countries get a pattern over their colour (plain, stripes both ways, horizontal or vertical stripes, dots, grid, crosshatch, checks, zigzag), and their troop badges a shape (circle, square, diamond, triangle, hexagon, pentagon, upside-down triangle, plus, pill, star), in the same order as the colours. The player list on the game page shows each player's colour, pattern and shape.
+- Troop numbers are black or white, whichever reads better on the badge's colour.
+- The preferences page shows each palette as a strip of all ten players (country tile and troop badge), with patterns and shapes when they're on, and saves as soon as a choice changes.
 
 ---
 

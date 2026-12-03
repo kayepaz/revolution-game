@@ -124,22 +124,6 @@ When a feature is released it's removed from this list and appears on the
   - Each map has a legend listing its continents and how many bonus troops each one is worth when you own all of it.
   - Pointing at a continent's name in the legend highlights that continent on the map.
 
-### FR-24: Colour palettes for colour blindness
-- **Asked by:** Zenonyx
-- **Status:** Requested
-- **Why:** Players with colour blindness can find it hard to tell some players' colours apart on the map, for
-  example red, green and orange. A palette made for their type of colour blindness makes every game easier to read.
-- **Details:**
-  - On the preferences page, a player can choose a colour palette for the players' colours in **all their games**.
-  - The current colours are the **Default** palette, and every player starts with it.
-  - The other palettes are made for the different types of colour blindness (for example red-green types
-    like protanopia and deuteranopia, blue-yellow types like tritanopia, and seeing no colour at all).
-  - Each palette has a visual example when choosing, for example a row of all ten player colours or a small
-    sample map, so players can see which one works best for them.
-  - The palette only changes what that player sees; everyone else keeps their own choice.
-- **To work out:** how to keep up to 10 players apart for someone who sees no colour at all (colour alone isn't
-  enough, so this may need patterns or symbols as well).
-
 ## Planned
 
 ### FR-3: Quick tournaments with weekly winners and prizes

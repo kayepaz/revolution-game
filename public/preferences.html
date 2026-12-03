@@ -30,6 +30,13 @@
     .check { display:flex; gap:.7rem; align-items:flex-start; margin:.7rem 0; font:1rem/1.4 system-ui, sans-serif; cursor:pointer; }
     .check input { width:1.15rem; height:1.15rem; margin-top:.1rem; accent-color:var(--accent); }
     .check small { display:block; color:var(--muted); font-size:.82rem; }
+    /* FR-24: palette choices, each with a preview of all ten players */
+    fieldset.palettes { border:0; padding:0; margin:.6rem 0 1rem; display:grid; gap:.5rem; }
+    .palette { display:grid; grid-template-columns:auto 1fr; gap:.2rem .7rem; align-items:center; padding:.6rem .8rem;
+               border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+    .palette:has(input:checked) { border-color:var(--accent); background:#1f1a16; }
+    .palette small { color:var(--muted); font-size:.82rem; }
+    .palette svg { grid-column:2; max-width:100%; height:auto; }
     /* Own ntfy server: tucked away, since most players use ntfy.sh */
     #own-server { margin:.4rem 0 .8rem; padding:.2rem .9rem .4rem; border:1px solid var(--line); border-radius:8px; }
     #own-server summary { cursor:pointer; padding:.4rem 0; color:var(--muted); }
@@ -157,6 +164,21 @@
     <p class="msg" id="msg-blocks" role="status"></p>
   </section>
 
+
+  <section id="colours" aria-labelledby="colours-h">
+    <h2 id="colours-h">Map colours</h2>
+    <p class="hint">The colours of the players on the map, in all your games. Only you see your choice; everyone else
+      sees their own. The palettes for colour blindness keep the ten player colours as far apart as possible for that
+      type. With many players some can still look alike, so add patterns and shapes too.</p>
+    <fieldset class="palettes">
+      <legend class="visually-hidden">Colour palette</legend>
+      <div id="palettes"></div>
+    </fieldset>
+    <label class="check"><input type="checkbox" id="patterns">
+      <span>Add patterns and shapes<small>Each player's countries get a pattern (stripes, dots, checks…) and their troop
+        badges a shape (square, diamond, triangle…). Always on with No colour.</small></span></label>
+    <p class="msg" id="msg-colours" role="status"></p>
+  </section>
 
   <section id="sounds">
     <h2>Sounds</h2>
@@ -314,6 +336,56 @@ api("/api/me").then((r) => {
   import("/js/common.js").then((m) => m.renderNav(r.player, "preferences"));
 })
   .catch(() => { location.href = "/login.html"; });
+</script>
+<script type="module">
+// FR-24: map colours, saved with the account (RULES.md §13.3).
+import { PALETTES, badgeShape, inkOn, patternDefs } from "/js/board.js";
+const $ = (id) => document.getElementById(id);
+let current = { palette: "default", patterns: false };
+
+/** All ten players on a strip of sea: a country tile in their colour (and pattern) with a troop badge on it. */
+function preview(key, patterns) {
+  const colours = PALETTES[key].colours, on = patterns || key === "mono", W = 300, w = W / 10;
+  const tiles = colours.map((c, i) => {
+    const x = i * w + 1.5, cx = x + (w - 3) / 2;
+    return `<rect x="${x}" y="4" width="${w - 3}" height="34" rx="4" fill="${c}" stroke="#fff" stroke-width="1"/>` +
+      (on && i ? `<rect x="${x}" y="4" width="${w - 3}" height="34" rx="4" fill="url(#pv-${key}${i})"/>` : "") +
+      `${badgeShape(i, cx, 21, 8, c, on)}<text x="${cx}" y="${21 + 8 * 0.38}" font-size="8.4" font-weight="800" text-anchor="middle" fill="${inkOn(c)}">${i + 1}</text>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} 42" width="${W * 1.5}" aria-hidden="true" font-family="system-ui,sans-serif">
+    <defs>${on ? patternDefs(`pv-${key}`, 6, colours) : ""}</defs><rect width="${W}" height="42" rx="6" fill="#e3eef5"/>${tiles}</svg>`;
+}
+
+function render() {
+  $("palettes").innerHTML = Object.entries(PALETTES).map(([key, p]) => `<label class="palette">
+    <input type="radio" name="palette" value="${key}"${key === current.palette ? " checked" : ""}>
+    <span><strong>${p.name}</strong>${p.note ? ` <small>(${p.note})</small>` : ""}</span>
+    ${preview(key, current.patterns)}</label>`).join("");
+  $("patterns").checked = current.patterns || current.palette === "mono";
+  $("patterns").disabled = current.palette === "mono";
+}
+
+async function save(change) {
+  const before = current;
+  current = { ...current, ...change }; render();
+  try {
+    const res = await fetch("/api/me/preferences", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(change) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}).`);
+    current = { palette: data.player.palette, patterns: data.player.patterns }; render();
+    $("msg-colours").textContent = "Saved."; $("msg-colours").className = "msg ok";
+  } catch (e) {
+    current = before; render();
+    $("msg-colours").textContent = e.message; $("msg-colours").className = "msg error";
+  }
+}
+
+$("palettes").onchange = (e) => { if (e.target.name === "palette") save({ palette: e.target.value }); };
+$("patterns").onchange = (e) => save({ patterns: e.target.checked });
+fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => {
+  if (d) current = { palette: d.player.palette ?? "default", patterns: !!d.player.patterns };
+  render();
+}).catch(render);
 </script>
 <script type="module">
 import { PACKS, getPack, setPack, play } from "/js/sound.js";
