@@ -1,0 +1,73 @@
+# Deletes Cloudflare Previews that are no longer needed (INFRASTRUCTURE.md → Previews).
+# Each Preview gets its own Durable Object namespaces (GameRoom and ChatHub), and the Workers Free plan
+# allows 100 per account, so old Previews have to go or new ones fail to deploy.
+#   - When a pull request is closed or merged: delete that branch's Preview.
+#   - Run by hand (Actions → Delete Previews → Run workflow): delete the Previews of every closed pull request
+#     and every branch without an open pull request. Previews of open pull requests are kept.
+name: Delete Previews
+
+on:
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: delete-previews
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      # Passed through the environment, never pasted into the script, because branch names come from contributors.
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+    steps:
+      - name: Check the secrets are set
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID aren't set in this repo's Actions secrets, so no Previews were deleted. See INFRASTRUCTURE.md → Previews."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v7
+        if: env.SKIP != '1'
+      - uses: actions/setup-node@v7
+        if: env.SKIP != '1'
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+        if: env.SKIP != '1'
+      - name: Which Previews
+        if: env.SKIP != '1'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            printf '%s\n' "$HEAD_REF" > branches.txt
+          else
+            gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].head.ref' | sort -u > open.txt
+            { gh api --paginate "repos/$REPO/pulls?state=closed&per_page=100" --jq '.[].head.ref'
+              gh api --paginate "repos/$REPO/branches?per_page=100" --jq '.[].name'; } \
+              | grep -vx 'main' | sort -u | comm -23 - open.txt > branches.txt
+          fi
+          echo "$(wc -l < branches.txt) branch(es) to clean up"
+      - name: Delete
+        if: env.SKIP != '1'
+        run: |
+          deleted=0
+          while IFS= read -r branch; do
+            [ -n "$branch" ] || continue
+            # A Preview is named after its branch, made URL-safe: feature/log-replay -> feature-log-replay.
+            name=$(printf '%s' "$branch" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9-]/-/g')
+            if npx wrangler preview delete --name "$name" --skip-confirmation > out.txt 2>&1; then
+              echo "Deleted the Preview for $branch"; deleted=$((deleted + 1))
+            else
+              echo "No Preview deleted for $branch: $(grep -m1 -E 'ERROR|not found|No Preview' out.txt || tail -n 1 out.txt)"
+            fi
+          done < branches.txt
+          echo "Deleted $deleted Preview(s)." | tee -a "$GITHUB_STEP_SUMMARY"
