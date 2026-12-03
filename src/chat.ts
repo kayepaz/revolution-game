@@ -271,8 +271,12 @@ async function ensureSystemChannel(env: ChatEnv, playerId: number, at: string) {
 async function announce(env: ChatEnv, me: Player, request: Request) {
   if (me.is_admin !== 1) throw new HttpError(403, "Admins only.");
   const text = checkBody((await readBody(request)).body);
+  return json({ ok: true, sent: await postToEveryone(env, `Announcement: ${text}`) });
+}
+
+/** A System message to every player who isn't banned: admin announcements, and new versions (FR-14). Returns how many. */
+export async function postToEveryone(env: ChatEnv, body: string): Promise<number> {
   const at = nowIso();
-  const body = `Announcement: ${text}`;
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR IGNORE INTO chat_channels (kind, owner_id, created_at) SELECT 'system', id, ? FROM players WHERE banned_at IS NULL`,
@@ -291,7 +295,7 @@ async function announce(env: ChatEnv, me: Player, request: Request) {
     "SELECT id FROM chat_messages WHERE author_id IS NULL AND created_at = ? AND body = ? AND game_id IS NULL",
   ).bind(at, body).all<{ id: number }>();
   await deliver(env, results.map((r) => r.id), "message");
-  return json({ ok: true, sent: results.length });
+  return results.length;
 }
 
 // ---------------------------------------------------------------- reading

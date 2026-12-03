@@ -2,6 +2,15 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.22.0",
+      "date": "2026-12-03",
+      "changes": [
+        { "type": "new", "text": "Getting Started: a friendly guide to playing, for anyone who has never played a game like this. Find it on the homepage and the games menu." },
+        { "type": "new", "text": "News of each new version, like this one, now arrives in your Messages, with a link to what's changed." },
+        { "type": "improved", "text": "A game's settings box now always says how fortifying works: between adjacent countries only, or along any connected path of your countries." }
+      ]
+    },
+    {
       "version": "0.21.0",
       "date": "2026-12-01",
       "changes": [

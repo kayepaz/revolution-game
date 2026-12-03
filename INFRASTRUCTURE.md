@@ -15,7 +15,7 @@ Everything runs on one Cloudflare account. Code deploys automatically from this 
 | Activity and settings | `players.last_active_at`, D1 table `settings` (migration 0008) | players are active for `settings.active_minutes` (default 15, set on the admin page) after their last real action (`src/activity.ts`). The GameRoom alarm also fires for in-game inactivity alerts |
 | Dice stats | D1 tables `dice_faces` and `dice_rolls` (running totals) | each game adds its rolls after every attack phase; public at `/api/stats/dice` |
 | Daily clean-up | Cron Trigger, 11:17 UTC | deletes lobbies older than 30 days, and usage-alert records older than 7 days |
-| Usage check | Cron Trigger, hourly at :41 | reads Cloudflare usage and emails the admins at 80% and 95% of a free-plan limit (see [Daily limits](#daily-limits)) |
+| Usage check and new versions | Cron Trigger, hourly at :41 | reads Cloudflare usage and emails the admins at 80% and 95% of a free-plan limit (see [Daily limits](#daily-limits)); and announces a new version to every player (`src/announce.ts`, remembered in `settings.announced_version`). Production only: Cron Triggers don't run on Previews |
 | Login codes and alerts by email | Email Service (Email Sending), bound as `EMAIL` | sends from `noreply@revolutiongame.com` |
 | Map viewer (dev preview) | GitHub Pages | https://kayepaz.github.io/revolution-game/viewer/ |
 

@@ -134,6 +134,8 @@ export function setValues(c) {
 export function allSettings(c, mapName) {
   return [
     ["Map", mapName],
+    // Style (§3): only Single exists until Team games (FR-9), so it's shown only when it says something.
+    ...(c.style && c.style !== "single" ? [["Style", c.style === "team" ? "Team" : c.style]] : []),
     ["Players", c.minPlayers === c.maxPlayers ? `${c.maxPlayers}` : `${c.minPlayers}–${c.maxPlayers}`],
     ["Turn mode", c.turnMode === "sequential" ? "Sequential (one at a time)" : "Non-sequential (everyone each round)"],
     [c.turnMode === "sequential" ? "Skip timer" : "Turn timer", duration(c.turnMode === "sequential" ? c.skipTimerDays : c.turnTimerDays)],
@@ -141,7 +143,8 @@ export function allSettings(c, mapName) {
     ["Dice", DICE[c.dice]],
     ["Countries", c.assignment === "deal" ? "Random deal" : "Players pick (snake draft)"],
     ["Attacks per turn", c.attacksPerTurn],
-    ["Fortifications per turn", `${c.fortificationsPerTurn}${c.adjacentFortifyOnly ? ", adjacent only" : ""}`],
+    ["Fortifications per turn", c.fortificationsPerTurn],
+    ["Fortifying", c.adjacentFortifyOnly ? "Adjacent countries only" : "Any connected path of your countries"],
     ["Min reinforcements", c.minReinforcements],
     ["Starting troops", `${c.startingTroops} per country`],
     ["Card sets worth", setValues(c)],
