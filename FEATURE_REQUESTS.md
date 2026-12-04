@@ -76,15 +76,6 @@ When a feature is released it's removed from this list and appears on the
   - Clicking the selected attacking country again lets go of it: the highlighting goes away and you can pick any
     country to attack from. This is how fortifying already works.
 
-### FR-18: Clearer sea line to Yellow Rubber Ducky on the Shapes map
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** On the Shapes map, the dotted line to **Yellow Rubber Ducky** starts exactly at the corner where
-  **Deep Purple**, **Blue Moon** and **Purple Star** meet, so you can't tell which of the three it connects to.
-- **Details:** Checked against the map data: the link is correct, it's **Deep Purple ↔ Yellow Rubber Ducky**. Only
-  the drawing needs fixing: start the line clearly inside Deep Purple's edge, away from the corner, so it plainly
-  belongs to Deep Purple.
-
 ### FR-19: Option to cash cards mid-turn after knocking a player out
 - **Asked by:** Kaye
 - **Status:** Requested
@@ -114,15 +105,6 @@ When a feature is released it's removed from this list and appears on the
   - When a game is won, an animation plays over the map, such as fireworks.
   - A victory sound plays, in each sound pack (Bells and War), with the mute button respected as for other sounds.
   - Players who weren't watching when it happened see it the first time they open the finished game.
-
-### FR-22: Continent legend on every map
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** Continent bonuses are a big part of strategy, but today you only see them in the reinforcement
-  breakdown once you own a continent.
-- **Details:**
-  - Each map has a legend listing its continents and how many bonus troops each one is worth when you own all of it.
-  - Pointing at a continent's name in the legend highlights that continent on the map.
 
 ## Planned
 
