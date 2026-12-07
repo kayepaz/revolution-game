@@ -76,6 +76,10 @@ function onLive(data) {
     if (drawer.isReading(c.id)) markRead(c.id); else { c.unread = (c.unread ?? 0) + 1; }
     messageSound(data.message, c, data.notice);
     browserAlert(data.message, c, data.notice);
+    // A notice about a game (your turn, started, ended, someone joined…): pages that list games refresh them.
+    if (data.message.author === null && data.message.gameId) {
+      dispatchEvent(new CustomEvent("rg:game-notice", { detail: { gameId: data.message.gameId, notice: data.notice } }));
+    }
   }
   changed();
 }

@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.24.2",
+      "date": "2026-12-07",
+      "changes": [
+        { "type": "fixed", "text": "Coming back to the games menu after a while showed your games as they were, until it caught up later; it now updates straight away, and as soon as it's your turn." }
+      ]
+    },
+    {
       "version": "0.24.1",
       "date": "2026-12-06",
       "changes": [
