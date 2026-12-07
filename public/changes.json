@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.24.3",
+      "date": "2026-12-07",
+      "changes": [
+        { "type": "fixed", "text": "With a colour-blind or No colour palette, each player's countries were slightly different shades, which could make one player look like two; every country a player owns is now exactly their colour." }
+      ]
+    },
+    {
       "version": "0.24.2",
       "date": "2026-12-07",
       "changes": [
