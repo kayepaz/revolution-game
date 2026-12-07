@@ -154,7 +154,10 @@ export function boardSvg(map, board) {
   s += `<g filter="url(#sh)" stroke="${t.bd}" stroke-width="${t.bw}" stroke-linejoin="round">` + map.countries.map((c) => {
     const st = board.countries[c.id];
     const owner = st ? st.owner : null;
-    const fill = owner === null ? mix(FOGGED, c.color, 0.7) : mix(colour(owner), c.color, 0.8);
+    // Default: a touch of each country's own map colour, so neighbouring countries stand apart.
+    // Any other palette (FR-24): the player's exact colour on every country they own, so it always matches.
+    const flat = look.palette !== "default";
+    const fill = owner === null ? (flat ? FOGGED : mix(FOGGED, c.color, 0.7)) : flat ? colour(owner) : mix(colour(owner), c.color, 0.8);
     return `<path class="c" data-id="${c.id}" fill="${fill}" fill-rule="evenodd" d="${c.path}"/>`;
   }).join("") + "</g>";
   // FR-24: each player's pattern over their countries (on top, but clicks go through to the country).
