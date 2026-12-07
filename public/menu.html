@@ -84,7 +84,21 @@ $("open").addEventListener("click", async (e) => {
 const me = await initPage("menu");
 $("hello").textContent = `Welcome, ${me.name}`;
 await load().catch((err) => say("msg", err.message, "error"));
-setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 30000);
+
+// Keep the games up to date, like the Messages count (RULES.md §13, Whose turn):
+// - straight away when a notice about one of your games arrives (your turn, started, ended, someone joined);
+// - as soon as you come back to the tab (a hidden tab doesn't refresh, so it may be out of date);
+// - and every 30 seconds while you're looking, for changes in other players' turns.
+let stale = false, lastLoad = Date.now();
+const refresh = () => {
+  if (document.hidden) { stale = true; return; }
+  stale = false; lastLoad = Date.now();
+  load().catch(() => {});
+};
+addEventListener("rg:game-notice", refresh);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (stale || Date.now() - lastLoad > 5000)) refresh(); });
+addEventListener("pageshow", (e) => { if (e.persisted) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); else stale = true; }, 30000);
 </script>
 </body>
 </html>
