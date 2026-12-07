@@ -92,7 +92,7 @@ async function load() {
   const r = await api("/api/players");
   players = r.players;
   const n = players.filter((p) => p.active).length;
-  $("intro").textContent = `${players.length} player${players.length === 1 ? "" : "s"}, ${n} active now (did something in the last ${r.activeMinutes} minutes). Click a name to send a message.`;
+  $("intro").textContent = `${players.length} player${players.length === 1 ? "" : "s"}, ${n} active now (loaded a page, made a move or sent a message in the last ${r.activeMinutes} minutes). Click a name to send a message.`;
   render();
 }
 

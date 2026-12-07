@@ -565,7 +565,7 @@ async function savePreferences(request: Request, env: AuthEnv) {
   return json({ ok: true, player: publicPlayer(updated) });
 }
 
-/** POST /api/me/active — the page saw a real action (load, click, key press). */
+/** POST /api/me/active — a page was loaded (§2.5). */
 async function markActive(request: Request, env: AuthEnv) {
   const player = await requirePlayer(request, env);
   await touch(env, player.id);
