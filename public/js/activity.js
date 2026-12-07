@@ -1,20 +1,14 @@
-// Tells the server the player is really here (RULES.md §2.5): on page load, and on
-// clicks, key presses, taps and scrolling, at most once a minute. Background polling
-// and the chat connection don't count, so a tab left open on its own goes inactive.
-
-const EVERY_MS = 60_000;
-let last = 0;
+// Tells the server the player is really here (RULES.md §2.5): when a page loads, including
+// coming back to one with Back or Forward. Clicking, scrolling or switching back to a tab
+// that's already open doesn't count, so a page left open goes inactive after a while.
+// (Making a move and sending a message also count; the server records those itself.)
 
 function ping() {
-  if (document.hidden || Date.now() - last < EVERY_MS) return;
-  last = Date.now();
   fetch("/api/me/active", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", keepalive: true }).catch(() => {});
 }
 
 export function trackActivity() {
   ping();
-  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart", "scroll"]) {
-    addEventListener(ev, ping, { passive: true, capture: true });
-  }
-  document.addEventListener("visibilitychange", ping);
+  // A page restored from the back/forward cache doesn't run its scripts again, but it is a page load.
+  addEventListener("pageshow", (e) => { if (e.persisted) ping(); });
 }

@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.24.1",
+      "date": "2026-12-06",
+      "changes": [
+        { "type": "improved", "text": "\"Active\" now means you loaded a page, made a move or sent a message in the last 15 minutes. Leaving a page open or switching back to it no longer counts, so \"Don't alert me while I'm active\" alerts you once you step away." }
+      ]
+    },
+    {
       "version": "0.24.0",
       "date": "2026-12-03",
       "changes": [
