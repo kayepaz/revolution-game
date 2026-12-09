@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-25
+**Next number:** FR-26
 
 ### Template
 
@@ -105,6 +105,24 @@ When a feature is released it's removed from this list and appears on the
   - When a game is won, an animation plays over the map, such as fireworks.
   - A victory sound plays, in each sound pack (Bells and War), with the mute button respected as for other sounds.
   - Players who weren't watching when it happened see it the first time they open the finished game.
+
+### FR-25: Spies to gather intel in fog-of-war games
+- **Asked by:** Richard
+- **Status:** Requested
+- **Why:** Adds some intelligence-gathering flavour to fog of war, without being anything too complicated. Players
+  can learn about enemy territory over time instead of only seeing what's next to them.
+- **Details:**
+  - Each turn you can assign a spy to a country (region).
+  - The longer the spy stays, the more intel it gathers, for example:
+    - **After 1 turn:** shows the troop count in the country the spy is in.
+    - **After 3 turns:** also shows the troop counts in the countries next to it.
+    - And so on, building up the longer it stays.
+  - Only matters in games with fog of war (Troops hidden or Full fog), since otherwise everyone already sees
+    every troop count.
+- **To work out:** how many spies each player gets; whether a spy can be in any country or only enemy ones;
+  what happens to a spy when its country changes owner, or when the spy is moved (does its intel start again?);
+  whether other players can find out about, or catch, a spy; what more a spy reveals after longer stays; and in
+  Full fog, whether a spy also shows who owns the countries.
 
 ## Planned
 
