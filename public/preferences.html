@@ -37,6 +37,8 @@
     .palette:has(input:checked) { border-color:var(--accent); background:#1f1a16; }
     .palette small { color:var(--muted); font-size:.82rem; }
     .palette svg { grid-column:2; max-width:100%; height:auto; }
+    .ntfy-problem { margin:.2rem 0 .8rem; padding:.6rem .8rem; border:1px solid #c8402e; border-left-width:4px; border-radius:6px;
+                    background:#2a1513; font-size:.9rem; line-height:1.45; }
     /* Own ntfy server: tucked away, since most players use ntfy.sh */
     #own-server { margin:.4rem 0 .8rem; padding:.2rem .9rem .4rem; border:1px solid var(--line); border-radius:8px; }
     #own-server summary { cursor:pointer; padding:.4rem 0; color:var(--muted); }
@@ -110,6 +112,7 @@
         topic in the app. <strong>Anyone who knows your topic can read your alerts</strong>, so use a hard-to-guess one.
         Leave it empty for no ntfy alerts.</p>
 
+      <div class="ntfy-problem" id="ntfy-problem" role="status" hidden></div>
       <details id="own-server">
         <summary>Use your own ntfy server</summary>
         <label for="ntfy-server">Server address</label>
@@ -242,6 +245,16 @@ function show(p) {
   $("current-email").textContent = `(now ${p.email})`;
   $("alert-email").textContent = p.email;
   $("topic").value = p.ntfyTopic || "";
+  // The last ntfy alert didn't go through (and none has since): say so, so missed turns don't go unnoticed.
+  const prob = p.ntfyTopic ? p.ntfyProblem : null;
+  $("ntfy-problem").hidden = !prob;
+  if (prob) {
+    const when = new Date(prob.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    $("ntfy-problem").innerHTML = `<strong>Your last ntfy alert didn't arrive</strong> (${escHtml(when)}): ${escHtml(prob.reason)}.` +
+      (/\(HTTP 429\)/.test(prob.reason) ? ` ntfy.sh limits messages from servers shared by many sites, like ours. A free ntfy.sh account
+        with an access token (under "Use your own ntfy server", leaving the address empty) gets your alerts their own allowance.` : "") +
+      ` Alerts are still in your Messages. This goes away once an alert gets through, or when you send a test that works.`;
+  }
   $("ntfy-server").value = p.ntfyServer || "";
   $("ntfy-token").value = ""; $("token-remove").checked = false;
   $("ntfy-token").placeholder = p.ntfyHasToken ? "A token is saved. Type a new one to replace it." : "";
@@ -325,8 +338,10 @@ $("random-topic").onclick = () => {
 $("test").onclick = (e) => busy(e.target, "msg-alerts", async () => {
   if (($("topic").value.trim() || null) !== (me.ntfyTopic || null) || $("ntfy-server").value.trim().replace(/\/+$/, "") !== (me.ntfyServer || "")
       || Object.keys(ntfyTokenChange()).length) throw new Error("Save your ntfy settings first, then send a test.");
-  const r = await api("/api/me/ntfy/test", {});
-  say("msg-alerts", r.message, "ok");
+  // Either way, the result now shows (or clears) the "last ntfy alert didn't arrive" note.
+  const refresh = () => api("/api/me").then((m) => { me = m.player; show(me); }).catch(() => {});
+  try { const r = await api("/api/me/ntfy/test", {}); await refresh(); say("msg-alerts", r.message, "ok"); }
+  catch (err) { await refresh(); throw err; }
 });
 
 

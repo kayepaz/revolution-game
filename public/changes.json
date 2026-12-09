@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.24.4",
+      "date": "2026-12-09",
+      "changes": [
+        { "type": "fixed", "text": "When ntfy turned an alert away (for example because it was limiting messages), the alert was silently lost; it's now retried, and if it still doesn't arrive your preferences page says so and why." }
+      ]
+    },
+    {
       "version": "0.24.3",
       "date": "2026-12-07",
       "changes": [

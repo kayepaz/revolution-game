@@ -3,7 +3,7 @@
 import { activeSince } from "./activity";
 import { sendEmail, type EmailEnv } from "./email";
 import type { Alert } from "./engine/turns";
-import { ntfyPublish, type NtfyEnv } from "./ntfy";
+import { ntfySend, type NtfyEnv } from "./ntfy";
 
 export interface AlertEnv extends EmailEnv, NtfyEnv {
   DB: D1Database;
@@ -82,7 +82,7 @@ ${texts.map((t) => `<p>${escape(t)}</p>`).join("")}
       }
       texts = textsFor("ntfy");
       if (r.ntfy_topic && texts.length) {
-        jobs.push(ntfyPublish(env, r, { Title: "Revolution Game", Tags: "crossed_swords", Click: link }, texts.join("\n")));
+        jobs.push(ntfySend(env, r, { Title: "Revolution Game", Tags: "crossed_swords", Click: link }, texts.join("\n")));
       }
       const out = await Promise.allSettled(jobs);
       for (const o of out) if (o.status === "rejected") console.error("alert failed", r.id, String(o.reason));
@@ -97,8 +97,8 @@ ${texts.map((t) => `<p>${escape(t)}</p>`).join("")}
  * on the game page (public/js/play.js).
  */
 export async function sendInactivityAlert(env: AlertEnv, gameId: string, playerId: number, text: string) {
-  const r = await env.DB.prepare("SELECT email, ntfy_topic, ntfy_server, ntfy_token_enc, banned_at, alert_email_inactivity, alert_ntfy_inactivity FROM players WHERE id = ?")
-    .bind(playerId).first<{ email: string; ntfy_topic: string | null; ntfy_server: string | null; ntfy_token_enc: string | null; banned_at: string | null; alert_email_inactivity: number; alert_ntfy_inactivity: number }>();
+  const r = await env.DB.prepare("SELECT id, email, ntfy_topic, ntfy_server, ntfy_token_enc, banned_at, alert_email_inactivity, alert_ntfy_inactivity FROM players WHERE id = ?")
+    .bind(playerId).first<{ id: number; email: string; ntfy_topic: string | null; ntfy_server: string | null; ntfy_token_enc: string | null; banned_at: string | null; alert_email_inactivity: number; alert_ntfy_inactivity: number }>();
   if (!r || r.banned_at) return;
   const link = `${SITE_URL}/game.html?id=${gameId}`;
   const html = `<!doctype html><html><body style="font-family:Georgia,serif;color:#222;max-width:32rem">
@@ -111,7 +111,7 @@ export async function sendInactivityAlert(env: AlertEnv, gameId: string, playerI
     sendEmail(env, r.email, text, `${text}\n\nBack to the game: ${link}\n\nChange or turn off this alert on your preferences page: ${SITE_URL}/preferences.html`, html),
   );
   if (r.ntfy_topic && r.alert_ntfy_inactivity === 1) {
-    jobs.push(ntfyPublish(env, r, { Title: "Revolution Game", Tags: "hourglass", Priority: "high", Click: link }, text));
+    jobs.push(ntfySend(env, r, { Title: "Revolution Game", Tags: "hourglass", Priority: "high", Click: link }, text));
   }
   for (const o of await Promise.allSettled(jobs)) if (o.status === "rejected") console.error("inactivity alert failed", playerId, String(o.reason));
 }

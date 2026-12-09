@@ -4,7 +4,7 @@
 import { activeMinutes, forgetSettingsCache, touch } from "./activity";
 import { codeEmail, EmailError, sendEmail, type EmailEnv } from "./email";
 import { isLimitError, limitResponse } from "./limits";
-import { checkNtfyServer, checkNtfyToken, DEFAULT_NTFY_SERVER, encryptNtfyToken, NtfyError, ntfyPublish, ntfyTokensEnabled, type NtfyEnv } from "./ntfy";
+import { checkNtfyServer, checkNtfyToken, encryptNtfyToken, NtfyError, NtfyFailure, ntfySend, type NtfyEnv } from "./ntfy";
 import { usageReport, type UsageEnv } from "./usage";
 
 export interface AuthEnv extends EmailEnv, UsageEnv, NtfyEnv {
@@ -124,6 +124,10 @@ export interface Player {
   /** Own ntfy server (null = ntfy.sh) and its access token, encrypted (src/ntfy.ts). */
   ntfy_server: string | null;
   ntfy_token_enc: string | null;
+  /** How the last ntfy alert went (§13): when it last got through, and the last failure. */
+  ntfy_last_ok_at: string | null;
+  ntfy_last_error: string | null;
+  ntfy_last_error_at: string | null;
   is_admin: number;
   banned_at: string | null;
   ban_reason: string | null;
@@ -157,7 +161,7 @@ export interface Player {
 export const PALETTES = ["default", "protanopia", "deuteranopia", "tritanopia", "mono"];
 
 const PLAYER_COLS =
-  "p.id, p.name, p.email, p.ntfy_topic, p.ntfy_server, p.ntfy_token_enc, p.is_admin, p.banned_at, p.ban_reason, " +
+  "p.id, p.name, p.email, p.ntfy_topic, p.ntfy_server, p.ntfy_token_enc, p.ntfy_last_ok_at, p.ntfy_last_error, p.ntfy_last_error_at, p.is_admin, p.banned_at, p.ban_reason, " +
   "p.alert_email_turn, p.alert_email_game_start, p.alert_email_game_end, p.alert_dm, " +
   "p.alert_ntfy_turn, p.alert_ntfy_game_start, p.alert_ntfy_game_end, p.alert_ntfy_dm, p.alert_email_inactivity, p.alert_ntfy_inactivity, " +
   "p.alert_browser_turn, p.alert_browser_game_start, p.alert_browser_game_end, p.alert_browser_dm, p.alert_browser_inactivity, " +
@@ -189,6 +193,9 @@ export const publicPlayer = (p: Player) => ({
   /** "" = ntfy.sh. The access token itself never leaves the server: only whether there is one. */
   ntfyServer: p.ntfy_server ?? "",
   ntfyHasToken: !!p.ntfy_token_enc,
+  /** The last ntfy alert failed (and nothing has got through since): when, and why. */
+  ntfyProblem: p.ntfy_last_error_at && (!p.ntfy_last_ok_at || p.ntfy_last_error_at > p.ntfy_last_ok_at)
+    ? { at: p.ntfy_last_error_at, reason: p.ntfy_last_error } : null,
   isAdmin: p.is_admin === 1,
   emailAlerts: {
     turn: p.alert_email_turn === 1,
@@ -557,7 +564,11 @@ async function savePreferences(request: Request, env: AuthEnv) {
     else updated.inactivity_alert_minutes = m;
   }
 
-  const cols = ["ntfy_topic", "ntfy_server", "ntfy_token_enc", "alert_quiet_when_active", "inactivity_alert_minutes", "palette", "patterns",
+  // New ntfy settings: an old failure no longer says anything about them.
+  if (["ntfy_topic", "ntfy_server", "ntfy_token_enc"].some((k) => k in updated && (updated as Record<string, unknown>)[k] !== (player as unknown as Record<string, unknown>)[k])) {
+    updated.ntfy_last_error = null; updated.ntfy_last_error_at = null;
+  }
+  const cols = ["ntfy_last_error", "ntfy_last_error_at", "ntfy_topic", "ntfy_server", "ntfy_token_enc", "alert_quiet_when_active", "inactivity_alert_minutes", "palette", "patterns",
     ...Object.values(ALERT_GRID).flatMap((c) => ALERT_METHODS.map((m) => c[m]))] as (keyof Player)[];
   await env.DB.prepare(`UPDATE players SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`)
     .bind(...cols.map((c) => updated[c]), player.id)
@@ -580,22 +591,15 @@ async function ntfyTest(request: Request, env: AuthEnv) {
   }
   await env.DB.prepare("UPDATE players SET ntfy_test_at = ? WHERE id = ?").bind(nowIso(), player.id).run();
 
-  let res: Response;
+  // The same path as real alerts (retry and all), so the test shows what alerts will do.
   try {
-    res = await ntfyPublish(env, player,
+    await ntfySend(env, player,
       { Title: "Revolution Game", Tags: "crossed_swords", Click: "https://revolutiongame.com/preferences.html" },
       `Test alert for ${player.name}. Turn alerts will arrive like this.`);
-  } catch {
-    if (player.ntfy_token_enc && !ntfyTokensEnabled(env)) throw new HttpError(503, "Your access token can't be used right now. Ask an admin.");
-    throw new HttpError(502, `Couldn't reach ${player.ntfy_server ?? DEFAULT_NTFY_SERVER}. Check the address, or try again in a minute.`);
+  } catch (err) {
+    if (err instanceof NtfyFailure) throw new HttpError(502, `The test didn't go through: ${err.reason}.`);
+    throw err;
   }
-  if (res.status === 401 || res.status === 403) {
-    throw new HttpError(502, player.ntfy_token_enc
-      ? `Your ntfy server turned down the access token (HTTP ${res.status}). Check that it can write to this topic.`
-      : `Your ntfy server needs an access token to post to this topic (HTTP ${res.status}).`);
-  }
-  if (res.status >= 300 && res.status < 400) throw new HttpError(502, "That ntfy server address redirects somewhere else. Use the address it redirects to.");
-  if (!res.ok) throw new HttpError(502, `ntfy refused the test (HTTP ${res.status}).`);
   return json({ ok: true, message: "Test sent. Check the ntfy app." });
 }
 

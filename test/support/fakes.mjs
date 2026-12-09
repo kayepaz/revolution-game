@@ -67,7 +67,7 @@ export async function fakeWorld({ betaPassword = "beta" } = {}) {
   const emails = [], pushes = [], alarms = new Map(), pending = [], rooms = new Map();
   // live.get(gameId): fake sockets on a game page; hubPushes: what each player's open tabs were sent.
   const live = new Map(), hubPushes = [];
-  const env = { DB, EMAIL: { send: async (m) => { emails.push(m); return { messageId: "x" }; } }, BETA_PASSWORD: betaPassword };
+  const env = { DB, EMAIL: { send: async (m) => { emails.push(m); return { messageId: "x" }; } }, BETA_PASSWORD: betaPassword, NTFY_RETRY_MS: "0" };
   env.GAME = {
     idFromName: (n) => n,
     get: (n) => ({
@@ -95,7 +95,14 @@ export async function fakeWorld({ betaPassword = "beta" } = {}) {
     return got;
   };
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async (u, o) => { pushes.push({ url: String(u), body: o?.body, headers: o?.headers }); return new Response("{}"); };
+  // ntfyReplies: HTTP statuses the next ntfy requests get, in order (0 = no answer); 200 once it's empty.
+  const ntfyReplies = [];
+  globalThis.fetch = async (u, o) => {
+    pushes.push({ url: String(u), body: o?.body, headers: o?.headers });
+    const status = ntfyReplies.length ? ntfyReplies.shift() : 200;
+    if (status === 0) throw new TypeError("fetch failed");
+    return new Response("{}", { status });
+  };
 
   let clock = Date.parse("2026-12-01T12:00:00Z");
   const realNow = Date.now;
@@ -133,7 +140,7 @@ export async function fakeWorld({ betaPassword = "beta" } = {}) {
   }
   const restore = () => { Date.now = realNow; globalThis.fetch = realFetch; };
   return {
-    worker, env, sql, emails, pushes, alarms, rooms, hubPushes, watch, player, call, settle, fireAlarm, restore,
+    worker, env, sql, emails, pushes, ntfyReplies, alarms, rooms, hubPushes, watch, player, call, settle, fireAlarm, restore,
     get now() { return clock; }, set now(v) { clock = v; },
   };
 }

@@ -16,7 +16,7 @@ import { activeSince, touch } from "./activity";
 import { SITE_URL } from "./alerts";
 import type { GameConfig } from "./config";
 import { sendEmail } from "./email";
-import { ntfyPublish } from "./ntfy";
+import { ntfySend } from "./ntfy";
 import { loadGame, seatsFor } from "./lobby";
 
 export interface ChatEnv extends AuthEnv {
@@ -447,7 +447,7 @@ async function alertDirect(env: ChatEnv, me: Player, channelId: number, body: st
   const jobs: Promise<unknown>[] = [];
   if (byEmail) jobs.push(sendEmail(env, r.email, subject, text, html));
   if (byNtfy) {
-    jobs.push(ntfyPublish(env, r, { Title: subject, Tags: "speech_balloon", Click: link }, preview));
+    jobs.push(ntfySend(env, r, { Title: subject, Tags: "speech_balloon", Click: link }, preview));
   }
   for (const o of await Promise.allSettled(jobs)) if (o.status === "rejected") console.error("dm alert failed", r.id, String(o.reason));
 }

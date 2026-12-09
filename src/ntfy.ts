@@ -1,5 +1,5 @@
 // ntfy push alerts (RULES.md §13): ntfy.sh by default, or the player's own ntfy server,
-// with an optional access token for servers that need one. Every ntfy message goes through ntfyPublish.
+// with an optional access token for servers that need one. Every ntfy message goes through ntfySend (which uses ntfyPublish).
 
 /** A setting the player typed that can't be used; auth.ts turns it into a 400 (or the given status). */
 export class NtfyError extends Error {
@@ -11,6 +11,8 @@ export const DEFAULT_NTFY_SERVER = "https://ntfy.sh";
 export interface NtfyEnv {
   /** Cloudflare secret: any long random text. Access tokens are encrypted with a key made from it. */
   NTFY_KEY?: string;
+  /** Tests only: how long to wait before retrying a failed ntfy message (default 3 s). */
+  NTFY_RETRY_MS?: string;
 }
 
 /** What a player has saved for ntfy. */
@@ -111,4 +113,56 @@ export async function ntfyPublish(env: NtfyEnv, to: NtfyTarget, headers: Record<
   }
   // No redirects: the token is only for the server the player named.
   return fetch(`${to.ntfy_server ?? DEFAULT_NTFY_SERVER}/${to.ntfy_topic}`, { method: "POST", headers: h, body, redirect: "manual" });
+}
+
+/** Why an ntfy message didn't go through, in words a player understands. status 0 = never reached the server. */
+export function ntfyProblem(status: number, hasToken: boolean, server: string | null): string {
+  const where = server ?? "ntfy.sh";
+  if (status === 0) return `couldn't reach ${where}`;
+  if (status === 429) return `${where} is limiting messages from Revolution Game's server (too many requests). An ntfy access token avoids this`;
+  if (status === 401 || status === 403) {
+    return hasToken ? `${where} turned down your access token (it can't post to this topic)` : `${where} needs an access token to post to this topic`;
+  }
+  if (status >= 300 && status < 400) return `${where} redirects somewhere else`;
+  if (status >= 500) return `${where} had a problem`;
+  return `${where} refused it`;
+}
+
+export class NtfyFailure extends Error {
+  constructor(readonly status: number, readonly reason: string) { super(`ntfy failed (HTTP ${status}): ${reason}`); }
+}
+
+/**
+ * Send one ntfy message to a player and keep track of how it went (RULES.md §13):
+ * a refused message (any answer but 2xx) is a failure, not a success. Too many requests (429),
+ * a server error (5xx) or no answer at all is retried once after a short wait (Retry-After, at most 10 s).
+ * The result is saved on the player (shown on their preferences page); a failure also throws, so callers log it.
+ */
+export async function ntfySend(env: NtfyEnv & { DB: D1Database }, to: NtfyTarget & { id: number },
+  headers: Record<string, string>, body: string): Promise<void> {
+  const attempt = async (): Promise<{ status: number; retryAfter: number | null; tokenBroken?: boolean }> => {
+    try {
+      const res = await ntfyPublish(env, to, headers, body);
+      const ra = Number(res.headers.get("Retry-After"));
+      return { status: res.status, retryAfter: Number.isFinite(ra) && ra > 0 ? ra : null };
+    } catch (err) {
+      return { status: 0, retryAfter: null, tokenBroken: /decrypt/.test(String(err)) };
+    }
+  };
+  let r = await attempt();
+  const ok = (x: typeof r) => x.status >= 200 && x.status < 300;
+  if (!ok(r) && !r.tokenBroken && (r.status === 0 || r.status === 429 || r.status >= 500)) {
+    const wait = env.NTFY_RETRY_MS !== undefined ? Number(env.NTFY_RETRY_MS) : Math.min((r.retryAfter ?? 3) * 1000, 10_000);
+    await new Promise((done) => setTimeout(done, wait));
+    r = await attempt();
+  }
+  const at = new Date().toISOString();
+  if (ok(r)) {
+    await env.DB.prepare("UPDATE players SET ntfy_last_ok_at = ? WHERE id = ?").bind(at, to.id).run();
+    return;
+  }
+  const reason = r.tokenBroken ? "your access token can't be used right now (ask an admin)" : ntfyProblem(r.status, !!to.ntfy_token_enc, to.ntfy_server);
+  const shown = r.status ? `${reason} (HTTP ${r.status})` : reason;
+  await env.DB.prepare("UPDATE players SET ntfy_last_error = ?, ntfy_last_error_at = ? WHERE id = ?").bind(shown, at, to.id).run();
+  throw new NtfyFailure(r.status, shown);
 }
