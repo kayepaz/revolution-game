@@ -108,7 +108,7 @@ When a feature is released it's removed from this list and appears on the
 
 ### FR-25: Spies to gather intel in fog-of-war games
 - **Asked by:** Richard
-- **Status:** Requested
+- **Status:** Needs design
 - **Why:** Adds some intelligence-gathering flavour to fog of war, without being anything too complicated. Players
   can learn about enemy territory over time instead of only seeing what's next to them.
 - **Details:**
