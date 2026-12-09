@@ -66,5 +66,58 @@ test("own ntfy server: address checks, encrypted token, where alerts go", async 
   sql.prepare("UPDATE players SET ntfy_test_at = NULL WHERE id = ?").run(kaye);
   pushes.length = 0;
   r = await call("Kaye", "POST", "/api/me/ntfy/test", {});
-  ok(r[0] === 503 && pushes.length === 0, "no NTFY_KEY: the saved token isn't sent anywhere");
+  ok(r[0] === 502 && /access token can't be used/.test(r[1].error) && pushes.length === 0, "no NTFY_KEY: the saved token isn't sent anywhere");
+});
+
+test("ntfy failures are noticed, retried once, and shown to the player", async (t) => {
+  const w = await fakeWorld();
+  t.after(w.restore);
+  const { call, pushes, ntfyReplies, settle, sql } = w;
+  const kaye = await w.player("Kaye", { ntfy_topic: "kaye-alerts" });
+  await w.player("Mark", { ntfy_topic: "mark-alerts" });
+  const g = (await call("Kaye", "POST", "/api/games", { name: "Busy Day", map: 3, minPlayers: 2, maxPlayers: 2 }))[1].game.id;
+  const me = async () => (await call("Kaye", "GET", "/api/me"))[1].player;
+  const row = () => sql.prepare("SELECT ntfy_last_ok_at, ntfy_last_error, ntfy_last_error_at FROM players WHERE id = ?").get(kaye);
+
+  // A 429 then success: retried once, delivered, no problem shown.
+  ntfyReplies.push(429);
+  pushes.length = 0;
+  await call("Mark", "POST", `/api/games/${g}/join`); await settle();
+  const toKaye = () => pushes.filter((p) => p.url.endsWith("/kaye-alerts"));
+  // (Mark filling the second seat also starts the game, so Kaye gets the join alert, then the start alert.)
+  ok(toKaye().length === 3 && /Mark joined/.test(toKaye()[0].body) && toKaye()[0].body === toKaye()[1].body, "429 → the same alert retried once");
+  ok(row().ntfy_last_ok_at && !row().ntfy_last_error, "delivered");
+  ok((await me()).ntfyProblem === null, "nothing to show");
+
+  // Refused twice: recorded, shown on the preferences page, not counted as delivered.
+  ntfyReplies.push(429, 429);
+  pushes.length = 0;
+  let r = await call("Kaye", "POST", "/api/me/ntfy/test", {});
+  ok(r[0] === 502 && /didn't go through: ntfy\.sh is limiting messages.*\(HTTP 429\)/.test(r[1].error), `test reports it: ${r[1].error}`);
+  ok(toKaye().length === 2, "tried twice");
+  let p = await me();
+  ok(p.ntfyProblem && /\(HTTP 429\)/.test(p.ntfyProblem.reason) && p.ntfyProblem.at, "the problem is on the player");
+
+  // 403 isn't retried; no answer at all is.
+  ntfyReplies.push(403);
+  pushes.length = 0;
+  sql.prepare("UPDATE players SET ntfy_test_at = NULL WHERE id = ?").run(kaye);
+  r = await call("Kaye", "POST", "/api/me/ntfy/test", {});
+  ok(r[0] === 502 && /needs an access token/.test(r[1].error) && toKaye().length === 1, "403: not retried, says a token is needed");
+  ntfyReplies.push(0, 0);
+  pushes.length = 0;
+  sql.prepare("UPDATE players SET ntfy_test_at = NULL WHERE id = ?").run(kaye);
+  r = await call("Kaye", "POST", "/api/me/ntfy/test", {});
+  ok(r[0] === 502 && /couldn't reach ntfy\.sh/.test(r[1].error) && toKaye().length === 2, "no answer: retried, then reported");
+
+  // A later success clears it; so does changing the ntfy settings.
+  sql.prepare("UPDATE players SET ntfy_test_at = NULL WHERE id = ?").run(kaye);
+  r = await call("Kaye", "POST", "/api/me/ntfy/test", {});
+  ok(r[0] === 200 && (await me()).ntfyProblem === null, "a working test clears the note");
+  ntfyReplies.push(500, 500);
+  sql.prepare("UPDATE players SET ntfy_test_at = NULL WHERE id = ?").run(kaye);
+  await call("Kaye", "POST", "/api/me/ntfy/test", {});
+  ok((await me()).ntfyProblem !== null, "failing again");
+  r = await call("Kaye", "POST", "/api/me/preferences", { ntfyTopic: "kaye-new-topic" });
+  ok(r[1].player.ntfyProblem === null, "a new topic starts with a clean slate");
 });
