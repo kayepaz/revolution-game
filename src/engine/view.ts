@@ -64,7 +64,8 @@ export function viewFor(state: GameState, viewer: Viewer) {
       status: p.status,
       passiveReason: p.passiveReason ?? null,
       consecutiveSkips: p.consecutiveSkips,
-      cardCount: p.hand.length, // §12.2: counts only
+      // §12.2: counts only, and in full fog not even that for other players (until the game ends).
+      cardCount: fog === "full" && p.id !== viewer.playerId ? null : p.hand.length,
       isMe: p.id === viewer.playerId,
     })),
     countries,

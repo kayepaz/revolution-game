@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.24.5",
+      "date": "2026-12-10",
+      "changes": [
+        { "type": "improved", "text": "In full fog games, the turn order box now says how many of each player's countries you can see (\"visible countries\"), and no longer shows how many cards other players hold." }
+      ]
+    },
+    {
       "version": "0.24.4",
       "date": "2026-12-09",
       "changes": [

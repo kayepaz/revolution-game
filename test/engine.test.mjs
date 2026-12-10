@@ -282,3 +282,19 @@ test("snake draft (§4.2)", () => {
   ok(s.stage === 'playing' && s.turn.player === order[0] && s.turn.phase === 'cards' && counts.reduce((x, y) => x + y) === 42, `draft done (${counts.join('/')}), first turn begins`);
   ok(Object.values(s.countries).every((c) => c.troops === s.config.startingTroops), 'each picked country got starting troops');
 });
+
+test("full fog hides other players' card counts (§12.2)", () => {
+  for (const [fog, hidden] of [["full", true], ["troops", false], ["off", false]]) {
+    const { s } = game({ fog, startingCards: 2 });
+    const [me, other] = s.turnOrder;
+    const v = viewFor(s, { playerId: me });
+    const card = (id) => v.players.find((p) => p.id === id).cardCount;
+    ok(card(me) === 2, `${fog}: you always see your own count`);
+    ok(hidden ? card(other) === null : card(other) === 2, `${fog}: other players' counts ${hidden ? "hidden" : "shown"}`);
+    ok(viewFor(s, { playerId: null }).players.every((p) => (hidden ? p.cardCount === null : p.cardCount === 2)), `${fog}: spectators the same`);
+    if (hidden) {
+      s.stage = "finished";
+      ok(viewFor(s, { playerId: me }).players.every((p) => p.cardCount === 2), "full fog: counts come back when the game ends");
+    }
+  }
+});

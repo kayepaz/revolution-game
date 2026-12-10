@@ -56,7 +56,7 @@ test("settings, game setup on every map, and what each player sees", () => {
   const mine=Object.entries(fs1.countries).filter(([,c])=>c.owner===11).map(([k])=>+k);
   const hidden=Object.entries(v.countries).filter(([,c])=>c.troops===null);
   ok(mine.every(id=>v.countries[id].troops===4||v.countries[id].troops===3) && hidden.length>0 && hidden.every(([,c])=>c.owner===null),'full fog hides far countries (owner and troops)');
-  ok(v.players.every(p=>/^Player \d$/.test(p.name)) && v.myHand.length===1 && !('hand' in v.players[0]) && v.players.every(p=>p.cardCount===1),'anonymous names, own hand only, others as counts');
+  ok(v.players.every(p=>/^Player \d$/.test(p.name)) && v.myHand.length===1 && !('hand' in v.players[0]) && v.players.every(p=>p.cardCount===(p.isMe?1:null)),'anonymous names, own hand only, no counts for others in full fog');
   const spec=viewFor(fs1,{playerId:null}); ok(Object.values(spec.countries).every(c=>c.troops===null) && spec.myHand===null,'spectator in fog sees nothing');
   const th=viewFor(createInitialState('t',validateConfig({map:3,fog:'troops',minPlayers:3,maxPlayers:3}),lobby),{playerId:12});
   ok(Object.values(th.countries).every(c=>c.owner!==null) && Object.values(th.countries).some(c=>c.troops===null),'troops-hidden: owners shown, far troops hidden');
