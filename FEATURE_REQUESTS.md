@@ -65,17 +65,6 @@ When a feature is released it's removed from this list and appears on the
   bonuses are set so they're fair; how to make sure every map is playable (for example every country can be
   reached and no continent is too easy to hold); names for the countries and continents.
 
-### FR-17: Click your attacking country again to let go of it
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** If you click the wrong country to attack from, it isn't obvious how to undo it.
-- **Details:**
-  - Today you can already switch by clicking a different one of your countries (it becomes the new attacking
-    country), and once you've picked a target there's a **Change** button. But clicking the selected country again
-    does nothing.
-  - Clicking the selected attacking country again lets go of it: the highlighting goes away and you can pick any
-    country to attack from. This is how fortifying already works.
-
 ### FR-19: Option to cash cards mid-turn after knocking a player out
 - **Asked by:** Kaye
 - **Status:** Requested
@@ -89,22 +78,6 @@ When a feature is released it's removed from this list and appears on the
     When it's on, after taking a knocked-out player's cards you may cash any sets you hold, place those troops
     straight away, and carry on attacking.
   - Shown on the create-game page and in the game's settings box.
-
-### FR-20: Show error messages in red
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** Messages saying you can't do something are easy to miss when they look like ordinary text.
-- **Details:** Every message that says something can't be done or went wrong is shown in red, for example
-  "No attacks left this turn.", which is currently small grey text.
-
-### FR-21: A celebration when a game is won
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** Winning a game can take days or weeks. The ending should feel like a big moment, not just a line of text.
-- **Details:**
-  - When a game is won, an animation plays over the map, such as fireworks.
-  - A victory sound plays, in each sound pack (Bells and War), with the mute button respected as for other sounds.
-  - Players who weren't watching when it happened see it the first time they open the finished game.
 
 ### FR-25: Spies to gather intel in fog-of-war games
 - **Asked by:** Richard

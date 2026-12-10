@@ -9,6 +9,7 @@
 #   message   a new message
 #   card      you got a card
 #   click     you selected a country (a tiny, quiet tick)
+#   victory   a game was won (FR-21): plays with the celebration over the map
 import os, subprocess, sys, tempfile, wave
 import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
@@ -183,6 +184,26 @@ def war_click():
         return attack(x * amp, 0.0005)
     return tick(place(snap(1.0), snap(0.55), 0.028), 0.2)
 
+# ---------------------------------------------------------------- victory (FR-21)
+# Built last, after the clicks, so the other sounds' files stay exactly as they were.
+
+def bells_victory():
+    """A rising peal that lands on a full, ringing chord."""
+    run = seq([C5, E5, G5, C6, E6, G6], 0.11, decay=0.5)
+    chord = sum(bell(f, dur=3.0, amp=a, decay=1.1) for f, a in [(C5, .8), (E5, .7), (G5, .7), (C6, 1.0), (E6, .55), (G6, .45), (C7, .3)])
+    sparkle = seq([(C7, .35), (G6, .3), (E6, .3), (C7, .4)], 0.07, bright=0.5, decay=0.15)
+    x = place(place(run, chord, 0.72), sparkle, 1.0)
+    return finish(reverb(x, 1.2, 0.35, 0.25, 6000), 0.11)
+
+def war_victory():
+    """A bugle fanfare on the natural notes, then a three-volley salute in the distance."""
+    fanfare = bugle([(G4, 0.14), (C5, 0.14), (E5, 0.14), (G5, 0.3), (E5, 0.14), (G5, 0.75)])
+    x = place(silence(0.01), fanfare, 0.0)
+    for i, at in enumerate([1.85, 2.45, 3.05]):
+        x = place(x, gunshot(0.55, far=True), at)
+        x = place(x, gunshot(0.5, far=True), at + 0.03)
+    return finish(x, 0.1)
+
 # ---------------------------------------------------------------- output
 
 def write_mp3(x, path):
@@ -199,6 +220,8 @@ if __name__ == "__main__":
     packs = {"bells": bells(), "war": war()}
     packs["bells"]["click"] = bells_click()
     packs["war"]["click"] = war_click()
+    packs["bells"]["victory"] = bells_victory()
+    packs["war"]["victory"] = war_victory()
     for pack, sounds in packs.items():
         os.makedirs(os.path.join(out, pack), exist_ok=True)
         for name, x in sounds.items():
