@@ -307,12 +307,12 @@ Each player is dealt *starting cards* at random from the deck when the game star
 |---|---|
 | Off (default) | Owner and troop count of every country |
 | Troops hidden | Owner of every country. Troop counts only on countries they own and countries adjacent to them |
-| Full fog | Owner and troop count only on countries they own and countries adjacent to them. All other countries show neither |
+| Full fog | Owner and troop count only on countries they own and countries adjacent to them. All other countries show neither. The turn order box shows each player's **visible countries** (how many of their countries you can see) and no card counts |
 
 - Game log entries (§13) are filtered to what the viewer is allowed to see. With fog on, a player sees an entry if it's about them, or about a country they can currently see. When another player cashes a set, they see the value but not which cards. When the game ends, the fog lifts for everyone.
 
 ### 12.2 Cards
-Players can see how many cards each opponent holds, but **not the card types or countries**.
+Players can see how many cards each opponent holds, but **not the card types or countries**. In **full fog** games they can't see opponents' card counts either, until the game ends.
 
 ### 12.3 Spectators
 - Any logged-in player can spectate any game, unless *Do not allow spectators until finished* is checked. Then spectating is only possible once the game has finished.

@@ -523,6 +523,11 @@ function renderPlayers() {
     if (c.troops !== null) troops[c.owner] = (troops[c.owner] ?? 0) + c.troops;
   }
   const tt = t(), nonseq = game.config.turnMode === "nonsequential";
+  // Full fog (§12.1): you only know about the countries you can see, and nobody's cards.
+  const fullFog = board.fog === "full";
+  const playerStats = (pid, p) => fullFog
+    ? `${owned[pid] ?? 0} visible ${(owned[pid] ?? 0) === 1 ? "country" : "countries"}`
+    : `${owned[pid] ?? 0} countries${board.fog === "off" ? ` · ${troops[pid] ?? 0} troops` : ""} · ${p.cardCount} cards`;
   $("players").innerHTML = board.turnOrder.map((pid) => {
     const p = byId.get(pid);
     const now = pid === tt.player && board.stage !== "finished";
@@ -530,7 +535,7 @@ function renderPlayers() {
       board.winner === pid ? "winner" : nonseq && board.stage === "playing" && tt.played.includes(pid) ? "played" : now ? (board.stage === "draft" ? "picking" : "playing") : "";
     return `<li class="${now ? "now" : ""} ${p.status !== "active" ? "out" : ""}">${swatchSvg(slot(pid), { label: `${p.name}'s colour` })}
       <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${tag ? ` <span class="tag">· ${tag}</span>` : ""}</span>
-      <span class="stats">${owned[pid] ?? 0} countries${board.fog === "off" ? ` · ${troops[pid] ?? 0} troops` : ""} · ${p.cardCount} cards</span></li>`;
+      <span class="stats">${playerStats(pid, p)}</span></li>`;
   }).join("");
   $("turn-info").textContent = board.stage === "draft" ? `Draft · dice 1D${board.diceSides}` : `Round ${tt.round} · dice 1D${board.diceSides}`;
 }
