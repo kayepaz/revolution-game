@@ -2,6 +2,15 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.25.0",
+      "date": "2026-12-10",
+      "changes": [
+        { "type": "new", "text": "Winning a game is now celebrated: fireworks over the map, a banner with the winner and a victory sound in both sound packs. Everyone who opens the game sees it once, and finished games have a Celebrate again button." },
+        { "type": "improved", "text": "Clicking the country you're attacking from again now lets go of it, as it already did when fortifying." },
+        { "type": "improved", "text": "Messages saying you can't do something, like \"No attacks left this turn\", are now shown in red so they're easier to notice." }
+      ]
+    },
+    {
       "version": "0.24.5",
       "date": "2026-12-10",
       "changes": [

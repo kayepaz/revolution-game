@@ -126,6 +126,17 @@
     details summary { cursor:pointer; color:var(--muted); }
     .notice { border-left:3px solid var(--warn); padding:.6rem .9rem; background:#211b14; border-radius:0 8px 8px 0; font-size:.9rem; margin-bottom:1rem; }
     .notice.win { border-color:var(--ok); background:#18201a; font-size:1.05rem; }
+
+    /* FR-21: the celebration over the map when a game is won (celebrate.js) */
+    .celebration { position:absolute; inset:0; z-index:4; display:grid; place-items:center; cursor:pointer;
+                   background:#0f0d0ba6; transition:opacity .6s ease-out; }
+    .celebration.entering { animation:celebration-in .4s ease-out; }
+    .celebration.closing { opacity:0; }
+    .celebration canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    .celebration-banner { position:relative; text-align:center; background:#14110fd9; border:1px solid var(--ok);
+                          border-radius:12px; padding:1rem 1.6rem 1.1rem; box-shadow:0 6px 30px #000a; }
+    .celebration-title { margin:0 0 .7rem; font:700 clamp(1.6rem, 5vw, 2.8rem)/1.1 Georgia, "Times New Roman", serif; color:#ffd25e; }
+    @keyframes celebration-in { from { opacity:0; } }
   </style>
   <script src="/js/preview-banner.js" defer></script>
   <script src="/js/footer.js" defer></script>

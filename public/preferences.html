@@ -407,7 +407,7 @@ import { PACKS, getPack, setPack, play } from "/js/sound.js";
 const $ = (id) => document.getElementById(id);
 const blurbs = { bells: "Short, quiet chimes", war: "Gunfire, shells and bugles", off: "No sounds" };
 const samples = [["turn", "Your turn"], ["message", "Message"], ["card", "Card"],
-  ["roll-2-0", "Roll 2–0"], ["roll-1-0", "1–0"], ["roll-1-1", "1–1"], ["roll-0-1", "0–1"], ["roll-0-2", "0–2"], ["click", "Select"]];
+  ["roll-2-0", "Roll 2–0"], ["roll-1-0", "1–0"], ["roll-1-1", "1–1"], ["roll-0-1", "0–1"], ["roll-0-2", "0–2"], ["click", "Select"], ["victory", "Victory"]];
 function show() {
   const now = getPack();
   $("packs").innerHTML = Object.entries(PACKS).map(([id, name]) => `<label class="check"><input type="radio" name="pack" value="${id}"${id === now ? " checked" : ""}>

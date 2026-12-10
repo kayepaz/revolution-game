@@ -1,6 +1,6 @@
 /* Shared styles for the logged-in pages (menu, create, game). */
 :root { color-scheme: dark; --bg:#14110f; --fg:#efe6d8; --muted:#a89f92; --accent:#c8402e; --line:#2e2924;
-        --ok:#7fa86a; --panel:#1a1613; --field:#1d1916; --warn:#e0a64a; }
+        --ok:#7fa86a; --panel:#1a1613; --field:#1d1916; --warn:#e0a64a; --error:#ff8a78; }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color:var(--fg); text-decoration-color:var(--accent); text-underline-offset:.2em; }
@@ -31,7 +31,10 @@ main.narrow { max-width:46rem; }
 
 /* Messages */
 .msg { min-height:1.3em; font-size:.9rem; margin:.5rem 0; }
-.msg.error { color:#ff8a78; } .msg.ok { color:var(--ok); }
+.msg.error { color:var(--error); }
+.msg.ok { color:var(--ok); }
+/* FR-20: every "can't do that" message is red, like errors. */
+.cant { color:var(--error); }
 
 /* Badges */
 .badge { display:inline-block; font:600 .72rem/1 system-ui, sans-serif; padding:.3rem .5rem; border-radius:99px; border:1px solid var(--line);

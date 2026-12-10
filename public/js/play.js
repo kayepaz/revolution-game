@@ -7,6 +7,7 @@ import { boardSvg, colourFor, loadMap, setLook, slotFor, swatchSvg } from "/js/b
 import { attachZoom } from "/js/zoom.js";
 import { notify } from "/js/notify.js";
 import { play, preload, rollSound } from "/js/sound.js";
+import { celebrate, celebrationEl } from "/js/celebrate.js";
 
 let gameId, game, map, board;
 let names = {}, neighbours = {}, byId = new Map(), colour = () => "#888", slot = () => 0;
@@ -17,6 +18,8 @@ let wasWaiting = null, handSize = null; // for the turn and card sounds
 let logHover = [], logPinned = [], logKey = "", logOpen = new Map();
 // FR-2: the "replay since my last turn" animation, when it's running.
 let replay = null;
+// FR-21: celebrate a win once (the server remembers who has seen it), or when the game ends while watching.
+let celebrateDue = false, wasFinished = null;
 
 /** The logged-in player (alert settings, map colours); fetched once. */
 const mePromise = api("/api/me");
@@ -44,6 +47,8 @@ export async function startPlay(id, g) {
   for (const c of map.countries) neighbours[c.id] = [];
   for (const [a, b] of map.adjacency) { neighbours[a].push(b); neighbours[b].push(a); }
 
+  celebrateDue = !!g.you?.celebrate;
+  wasFinished = board.stage === "finished";
   zoom = attachZoom($("board"));
   $("board").addEventListener("click", onBoardClick);
   preload("click");
@@ -189,9 +194,10 @@ function onBoardClick(e) {
     return act({ type: "place", country: cid, count: amount === "all" ? left : Math.min(amount, left) });
   }
   if (attacking()) {
-    play("click");
-    if (mine(cid)) sel = { src: cid, dst: null };
+    // FR-17: clicking the selected attacking country again lets go of it, as in fortify.
+    if (mine(cid)) sel = cid === sel.src ? { src: null, dst: null } : { src: cid, dst: null };
     else if (sel.src !== null) sel.dst = cid;
+    if (sel.src !== null) play("click"); // not when the click just let go of the source
     return render();
   }
   if (fortifying()) {
@@ -217,6 +223,7 @@ function onControl(e) {
   if (d === "fortify") { const n = Number($("fort-n").value); const a = { type: "fortify", from: sel.src, to: sel.dst, count: n }; sel = { src: null, dst: null }; return act(a); }
   if (d === "endTurn") { sel = { src: null, dst: null }; return act({ type: "endTurn" }); }
   if (d === "clear") { sel = { src: null, dst: null }; return render(); }
+  if (d === "celebrate") return celebrateWin(true);
 }
 
 function onControlInput(e) {
@@ -255,6 +262,7 @@ function render() {
 
   sounds();
   renderBoard();
+  celebrateWin();
   renderTurnPanel();
   renderHand();
   renderPlayers();
@@ -289,6 +297,18 @@ function sounds() {
   // A little later, so it doesn't land on top of the roll that knocked someone out.
   if (handSize !== null && cards !== null && cards > handSize) setTimeout(() => play("card"), 400);
   wasWaiting = waiting; handSize = cards;
+}
+
+/** FR-21: the celebration, when the game was won since this page opened, or this player hasn't seen it. */
+function celebrateWin(again = false) {
+  const finished = board.stage === "finished";
+  const justWon = finished && wasFinished === false;
+  wasFinished = finished;
+  if (!finished || board.winner === null || !(again || celebrateDue || justWon)) return;
+  celebrateDue = false;
+  const winner = byId.get(board.winner);
+  celebrate($("board"), winner?.isMe ? "You win!" : `${nameOf(board.winner)} wins!`);
+  if (!again) api(`/api/games/${gameId}/celebrated`, {}).catch(() => {}); // seen: not on its own again
 }
 
 /** The badge at the top: whose turn it is. */
@@ -328,6 +348,7 @@ function renderBoard() {
   const tip = $("tip");
   $("board").innerHTML = boardSvg(map, board);
   $("board").append(tip);
+  const fx = celebrationEl(); if (fx) $("board").append(fx); // FR-21: keep the celebration over the new map
   zoom.apply(); // keep the player's zoom across redraws
   const can = replay ? new Set() : clickable(); // no clicks while the replay plays
   const highlighted = highlightedCountries();
@@ -389,7 +410,7 @@ function renderTurnPanel() {
 
   if (board.stage === "finished") {
     title = "Game over";
-    html = `<p>${board.winner !== null ? `${esc(nameOf(board.winner))} won.` : "Nobody won."} Every country is now visible.</p><div class="row"><a class="btn" href="/menu.html">Back to games</a></div>`;
+    html = `<p>${board.winner !== null ? `${esc(nameOf(board.winner))} won.` : "Nobody won."} Every country is now visible.</p><div class="row"><a class="btn" href="/menu.html">Back to games</a>${board.winner !== null ? `<button class="btn" data-do="celebrate">Celebrate again</button>` : ""}</div>`;
   } else if (!m) {
     title = "Watching";
     html = `<p class="muted">${board.stage === "draft" ? `${esc(nameOf(tt.player))} is picking a country.` : whoseTurnText() || "Players are taking their turns."}</p>`;
@@ -422,7 +443,7 @@ function renderTurnPanel() {
       // Every turn starts here, even with no set to cash; the player moves on with Next Phase (FR-13 format).
       const next = nextPhase("endCards", "Next Phase: Reinforce", { primary: !canCash, disabled: forced });
       if (!canCash) {
-        html = `<p>${hand.length ? `You can't cash a set yet: you need 3 cards of a kind, or one of each.` : "You have no cards to cash."}</p>
+        html = `<p class="cant">${hand.length ? `You can't cash a set yet: you need 3 cards of a kind, or one of each.` : "You have no cards to cash."}</p>
           ${tt.cardArmies ? `<p class="muted small">${tt.cardArmies} troops from cards so far.</p>` : ""}${next}`;
       } else {
         html = `<p>${forced ? "<strong>You have 10 or more cards, so you must cash a set.</strong>" : "You can cash a set of 3 cards for troops, or keep them for later."}</p>
@@ -462,7 +483,7 @@ function renderTurnPanel() {
             <div class="row">${[1, 2, 3].filter((n) => n <= max).reverse().map((n) => `<button class="btn${n === max ? " primary" : ""}" data-do="roll" data-n="${n}" ${out ? "disabled" : ""}>Roll ${n} ${n === 1 ? "die" : "dice"}</button>`).join("")}
             <button class="btn" data-do="clear">Change</button></div>
             ${max < 3 ? `<p class="muted small">${max + 2} armies are needed to roll ${max + 1} dice: one always stays behind.</p>` : ""}
-            ${out ? `<p class="muted small">No attacks left this turn.</p>` : continuing ? `<p class="muted small">Rolling again continues this attack.</p>` : ""}`;
+            ${out ? `<p class="cant small">No attacks left this turn.</p>` : continuing ? `<p class="muted small">Rolling again continues this attack.</p>` : ""}`;
         } else if (sel.src !== null) {
           body = `<p>Attacking from <strong>${esc(names[sel.src])}</strong> (${troopsOf(sel.src)}). Now click a neighbouring enemy country.</p>`;
         } else {
@@ -489,7 +510,7 @@ function renderTurnPanel() {
         body = `<p>Moving from <strong>${esc(names[sel.src])}</strong>. Click one of your highlighted countries to move to.</p>`;
       } else {
         body = tt.fortificationsUsed >= board.limits.fortifications
-          ? `<p>No moves left this turn.</p>`
+          ? `<p class="cant">No moves left this turn.</p>`
           : `<p>Optionally move troops: click one of your countries, then where to move them.</p>`;
       }
       html = `${body}<p class="muted small">${used}.</p>${nextPhase("endTurn", "End turn", { primary: sel.dst === null })}`;

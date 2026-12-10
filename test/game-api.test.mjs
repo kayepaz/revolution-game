@@ -127,6 +127,19 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   ok(view.log.some((l) => l.type === 'won'), 'log shows the win');
   ok(emails.some((e) => /won/.test(e.subject)), 'game-end email says who won');
 
+  // FR-21: everyone who opens the won game is celebrated once (RULES.md §13).
+  const seen = async (who) => (await call(who, 'GET', `/api/games/${g2}`))[1].game.you.celebrate;
+  const spectator = names.find((n) => !sql.prepare('SELECT 1 FROM game_players gp JOIN players p ON p.id = gp.player_id WHERE gp.game_id = ? AND p.name = ?').get(g2, n));
+  const winnerName = sql.prepare('SELECT name FROM players WHERE id=?').get(view.winner).name;
+  ok(await seen(winnerName) === true, 'the winner has a celebration due');
+  if (spectator) ok(await seen(spectator) === true, 'so does a spectator');
+  ok((await call(winnerName, 'POST', `/api/games/${g2}/celebrated`))[0] === 200, 'celebration marked as seen');
+  ok((await call(winnerName, 'POST', `/api/games/${g2}/celebrated`))[0] === 200, 'marking it twice is fine');
+  ok(await seen(winnerName) === false, 'it does not play on its own again');
+  if (spectator) ok(await seen(spectator) === true, 'others still have theirs');
+  ok((await call('Kaye', 'POST', `/api/games/${g}/celebrated`))[0] === 409, 'a game with no winner has no celebration');
+  ok((await call('Kaye', 'GET', `/api/games/${g}`))[1].game.you.celebrate === false, 'nor one due');
+
   // ---------------------------------------------------------------- non-sequential + draft through the API
   r = await call('Kaye', 'POST', '/api/games', { name: 'Draft night', map: 3, minPlayers: 3, maxPlayers: 3, turnMode: 'nonsequential', turnTimerDays: 0.5, assignment: 'draft' });
   const g3 = r[1].game.id;

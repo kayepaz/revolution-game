@@ -1,4 +1,4 @@
-// Sounds (RULES.md §13.2): dice rolls, your turn, new messages and new cards, in the
+// Sounds (RULES.md §13.2): dice rolls, your turn, new messages, new cards and a won game, in the
 // player's chosen sound pack. The choice is kept in this browser, so a player can
 // have sound on at home and off at work. The files are built by design/sounds/build_sounds.py.
 
@@ -51,7 +51,7 @@ function claim(key, ms) {
 }
 
 /**
- * Plays one of the pack's sounds: roll-2-0, roll-1-0, roll-1-1, roll-0-1, roll-0-2, turn, message, card, click.
+ * Plays one of the pack's sounds: roll-2-0, roll-1-0, roll-1-1, roll-0-1, roll-0-2, turn, message, card, click, victory.
  * `once` gives the event a key, so it plays at most once across tabs within `within` ms.
  * Nothing plays while muted, unless `evenIfMuted` (the preferences page's listen buttons).
  * Browsers may block sound until the player has clicked on the page; then it's skipped quietly.

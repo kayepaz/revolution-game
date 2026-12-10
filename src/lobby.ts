@@ -35,6 +35,7 @@ export interface GameRow {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  celebrate: number;
   winner_id: number | null;
   /** JSON array of player ids who can act now (kept up to date by the game). */
   waiting_json: string | null;
@@ -58,7 +59,7 @@ export function checkGameName(raw: unknown): string {
 const isOpenLobby = (g: GameRow) => g.status === "lobby" && !g.started_at && g.created_at > lobbyCutoff();
 
 /** The public description of a game, as one viewer sees it. */
-function describe(g: GameRow, seats: SeatRow[], viewer: Player) {
+function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = false) {
   const config = JSON.parse(g.config_json) as GameConfig;
   const hideNames = config.anonymous && g.status !== "finished";
   const mapId = g.map_id !== null ? Number(g.map_id) : config.map === "random" ? null : config.map;
@@ -105,6 +106,8 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player) {
       canStart: open && isCreator && seats.length >= g.min_players,
       canCancel: open && isCreator,
       canView: g.status !== "lobby" && (joined || canSpectate),
+      // FR-21: this player hasn't seen the celebration of this won game yet.
+      celebrate,
     },
   };
 }
@@ -234,7 +237,19 @@ async function createGame(request: Request, env: LobbyEnv) {
 async function getGame(request: Request, env: LobbyEnv, id: string) {
   const me = await requirePlayer(request, env);
   const g = await loadGame(env, id);
-  return json({ game: describe(g, (await seatsFor(env, [id])).get(id)!, me) });
+  // FR-21: games won before celebrations existed have celebrate = 0 (migration 0015).
+  const won = g.status === "finished" && g.winner_id !== null && g.celebrate !== 0;
+  const seen = won && (await env.DB.prepare("SELECT 1 FROM game_celebrations WHERE game_id = ? AND player_id = ?").bind(id, me.id).first()) !== null;
+  return json({ game: describe(g, (await seatsFor(env, [id])).get(id)!, me, won && !seen) });
+}
+
+/** FR-21: this player has seen the celebration of a won game, so it doesn't play again on its own. */
+async function celebrated(request: Request, env: LobbyEnv, id: string) {
+  const me = await requirePlayer(request, env);
+  const g = await loadGame(env, id);
+  if (g.status !== "finished" || g.winner_id === null) throw new HttpError(409, "That game hasn't been won.");
+  await env.DB.prepare("INSERT OR IGNORE INTO game_celebrations (game_id, player_id, seen_at) VALUES (?, ?, ?)").bind(id, me.id, nowIso()).run();
+  return json({ ok: true });
 }
 
 async function joinGame(request: Request, env: LobbyEnv, id: string) {
@@ -444,7 +459,7 @@ export async function handleLobby(request: Request, env: LobbyEnv): Promise<Resp
       if (method === "POST") return await createGame(request, env);
     }
 
-    const m = path.match(/^\/api\/games\/([a-z0-9]{6,16})(?:\/(join|leave|start|cancel|board|action|replay))?$/);
+    const m = path.match(/^\/api\/games\/([a-z0-9]{6,16})(?:\/(join|leave|start|cancel|board|action|replay|celebrated))?$/);
     if (m) {
       const [, id, action] = m;
       if (!action && method === "GET") return await getGame(request, env, id);
@@ -455,6 +470,7 @@ export async function handleLobby(request: Request, env: LobbyEnv): Promise<Resp
       if (method === "POST" && action === "start") return await startEarly(request, env, id);
       if (method === "POST" && action === "cancel") return await cancelGame(request, env, id);
       if (method === "POST" && action === "action") return await gameAction(request, env, id);
+      if (method === "POST" && action === "celebrated") return await celebrated(request, env, id);
     }
     return json({ error: "not found" }, 404);
   } catch (err) {
