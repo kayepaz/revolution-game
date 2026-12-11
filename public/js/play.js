@@ -793,6 +793,8 @@ function renderLog() {
   const line = (e) => { const c = cs(e); return `<li${c.length ? ` data-c="${c.join(",")}" tabindex="0"` : ""}><time>${fmt(e.at)}</time><span>${logText(e)}</span></li>`; };
   const items = logItems(entries);
   // The latest turn with something in it starts open (a turn that has only just begun has nothing to show).
+  // A turn gets a Replay button only if something in it happened on the map (in full fog, other players'
+  // turns often have nothing you can see, §12.1).
   const newest = items.find((x) => !x.single && x.lines.length);
   const html = items.map((x) => {
     if (x.single) return line(x.single);
@@ -801,7 +803,7 @@ function renderLog() {
     const n = x.lines.length;
     return `<li class="turn"><details data-key="${x.key}"${open ? " open" : ""}>
       <summary${all.length ? ` data-c="${all.join(",")}"` : ""}><time>${fmt(x.at)}</time><span><span class="who">${esc(nameOf(x.owner))}</span>'s turn${x.partial ? " (continued)" : ""}<span class="muted">${x.round ? ` · round ${x.round}` : ""} · ${n} ${n === 1 ? "event" : "events"}</span></span></summary>
-      <ul class="log">${x.lines.map(line).join("") || `<li class="muted"><span>Nothing yet.</span></li>`}</ul></details>${n ? `
+      <ul class="log">${x.lines.map(line).join("") || `<li class="muted"><span>Nothing yet.</span></li>`}</ul></details>${all.length ? `
       <button type="button" class="btn turn-replay" data-replay-turn="${x.key}" aria-label="Replay ${esc(nameOf(x.owner))}'s turn${x.round ? `, round ${x.round}` : ""}" title="Replay this turn">▶ Replay</button>` : ""}</li>`;
   }).join("");
   const el = $("log"), top = el.scrollTop;

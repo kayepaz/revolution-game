@@ -191,7 +191,7 @@ function update() {
   const fog = radio("fog");
   $("fog-hint").textContent = { off: "Everyone sees every country's owner and troops.",
     troops: "Everyone sees owners, but troop counts only next to their own countries.",
-    full: "Players only see countries they own and their neighbours." }[fog];
+    full: "Players only see countries they own and their neighbours, and only the outline of other players' turns in the game log." }[fog];
 }
 
 fill(defaults);

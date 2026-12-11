@@ -309,7 +309,10 @@ Each player is dealt *starting cards* at random from the deck when the game star
 | Troops hidden | Owner of every country. Troop counts only on countries they own and countries adjacent to them |
 | Full fog | Owner and troop count only on countries they own and countries adjacent to them. All other countries show neither. The turn order box shows each player's **visible countries** (how many of their countries you can see) and no card counts |
 
-- Game log entries (§13) are filtered to what the viewer is allowed to see. With fog on, a player sees an entry if it's about them, or about a country they can currently see. When another player cashes a set, they see the value but not which cards. When the game ends, the fog lifts for everyone.
+- Game log entries (§13) are filtered to what the viewer is allowed to see. Entries about the viewer (their own moves, and attacks on or conquests of their countries) are always shown in full. When another player cashes a set, they see the value but not which cards. When the game ends, the fog lifts for everyone.
+  - **Troops hidden:** a player also sees other entries about a country they can currently see.
+  - **Full fog:** other players' turns show only the outline: the turn starting (and so the previous one ending), new rounds, knockouts, the winner, resigns, skips, removals and timeouts, and cards earned and cashed (value only). Their placements, attacks, conquests, move-ins and fortifications are left out, even next to the viewer's countries. Draft picks follow the Troops hidden rule.
+  - Replays (§13) follow the same rules, so in full fog another player's turn often has nothing to replay; a turn gets a **Replay** button only if something in it happened on the map.
 
 ### 12.2 Cards
 Players can see how many cards each opponent holds, but **not the card types or countries**. In **full fog** games they can't see opponents' card counts either, until the game ends.

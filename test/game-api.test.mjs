@@ -76,7 +76,7 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   const g2 = r[1].game.id;
   await call('Ann', 'POST', `/api/games/${g2}/join`); await settle(); emails.length = 0;
   const map = mapById(3);
-  let guard = 0, view;
+  let guard = 0, view, fogChecks = 0, attacksOnMeSeen = 0;
   while (guard++ < 8000) {
     const who = (await call('Kaye', 'GET', `/api/games/${g2}/board`))[1];
     if (who.stage === 'finished') { view = who; break; }
@@ -114,6 +114,13 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
         const hidden = Object.values(ov.countries).filter((c) => c.owner === null && c.troops === null).length;
         const logLeak = ov.log.some((l) => l.type === 'cash' && l.players[0] !== (pid === 1 ? 3 : 1) && l.cards);
         if (logLeak) ok(false, 'fog: opponent cash cards leaked in log');
+        // Full fog (§12.1): another player's turns show only the outline; anything about you stays in full.
+        const me = pid === 1 ? 3 : 1;
+        const outline = new Set(['start', 'round', 'turn', 'won', 'abandoned', 'eliminated', 'resigned', 'banned', 'removed', 'skipped', 'timeout', 'idle', 'cardAwarded', 'cash', 'pick']);
+        const detail = ov.log.find((l) => !l.players?.includes(me) && !outline.has(l.type));
+        if (detail) ok(false, `full fog: opponent detail in log: ${JSON.stringify(detail)}`);
+        if (guard % 200 === 0) fogChecks++;
+        if (ov.log.some((l) => l.type === 'attack' && l.players.includes(me))) attacksOnMeSeen++;
         void hidden;
       }
     }
@@ -125,6 +132,7 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   const wst = sql.prepare('SELECT wins FROM players WHERE id=?').get(view.winner);
   ok(wst.wins === 1, 'winner credited a win');
   ok(view.log.some((l) => l.type === 'won'), 'log shows the win');
+  ok(fogChecks > 0 && attacksOnMeSeen > 0, `full fog log checked (${fogChecks}), attacks on you still shown in full (${attacksOnMeSeen})`);
   ok(emails.some((e) => /won/.test(e.subject)), 'game-end email says who won');
 
   // FR-21: everyone who opens the won game is celebrated once (RULES.md §13).

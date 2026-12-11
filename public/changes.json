@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.26.0",
+      "date": "2026-12-11",
+      "changes": [
+        { "type": "improved", "text": "In full fog games, the game log now only shows the outline of other players' turns: when they start, knockouts, resigns, skips and cards. Their troop placements, attacks and moves stay hidden, except attacks on your own countries." }
+      ]
+    },
+    {
       "version": "0.25.2",
       "date": "2026-12-11",
       "changes": [
