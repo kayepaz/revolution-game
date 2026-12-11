@@ -20,8 +20,7 @@ export interface LogEntry {
 }
 
 export interface Alert {
-  /** "round" goes to the in-game system messages only, never email or ntfy (§13.1). */
-  kind: "turn" | "gameStart" | "gameEnd" | "round" | "join";
+  kind: "turn" | "gameStart" | "gameEnd" | "join";
   players: number[];
   text: string;
 }
@@ -249,10 +248,8 @@ function autoReinforce(s: GameState, id: number, ctx: Ctx) {
 
 // ---- sequential (§11.1)
 
+// No notice for a new round in sequential games: each player's own turn notice is what matters (§13.1).
 function startSeqTurn(s: GameState, id: number, round: number, ctx: Ctx) {
-  if (round > 1 && round > s.turn.round) {
-    ctx.alerts.push({ kind: "round", players: activeAlive(s).map((p) => p.id), text: `Round ${round} of ${gameLabel(s)} has started.` });
-  }
   s.turn = blankTurn(iso(ctx.now), iso(ctx.now + timerMs(s)), round);
   s.turn.player = id;
   enterPhases(s, id);
