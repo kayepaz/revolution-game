@@ -251,8 +251,10 @@ function show(p) {
   if (prob) {
     const when = new Date(prob.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     $("ntfy-problem").innerHTML = `<strong>Your last ntfy alert didn't arrive</strong> (${escHtml(when)}): ${escHtml(prob.reason)}.` +
-      (/\(HTTP 429\)/.test(prob.reason) ? ` ntfy.sh limits messages from servers shared by many sites, like ours. A free ntfy.sh account
-        with an access token (under "Use your own ntfy server", leaving the address empty) gets your alerts their own allowance.` : "") +
+      (/\(HTTP 429\)/.test(prob.reason) ? ` ntfy.sh limits messages from servers shared by many sites, like ours, and a free ntfy.sh account doesn't change
+        that. A paid ntfy Pro account's access token (under "Use your own ntfy server", leaving the address empty), or
+        your own ntfy server, gets your alerts their own allowance. Turning on email for your turn alerts below is a
+        free backup.` : "") +
       ` Alerts are still in your Messages. This goes away once an alert gets through, or when you send a test that works.`;
   }
   $("ntfy-server").value = p.ntfyServer || "";

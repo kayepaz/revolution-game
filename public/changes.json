@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.25.1",
+      "date": "2026-12-11",
+      "changes": [
+        { "type": "fixed", "text": "The preferences page said a free ntfy.sh account would stop ntfy.sh refusing your alerts. It doesn't: only a paid ntfy Pro account or your own ntfy server does, and email alerts are a free backup. The advice is now correct." }
+      ]
+    },
+    {
       "version": "0.25.0",
       "date": "2026-12-10",
       "changes": [

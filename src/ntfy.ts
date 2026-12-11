@@ -119,7 +119,12 @@ export async function ntfyPublish(env: NtfyEnv, to: NtfyTarget, headers: Record<
 export function ntfyProblem(status: number, hasToken: boolean, server: string | null): string {
   const where = server ?? "ntfy.sh";
   if (status === 0) return `couldn't reach ${where}`;
-  if (status === 429) return `${where} is limiting messages from Revolution Game's server (too many requests). An ntfy access token avoids this`;
+  // ntfy.sh only gives an account its own allowance on a paid tier: a free account's token is still limited by the
+  // sending server's address (ntfy's visitorID), which Cloudflare shares with many sites.
+  if (status === 429) {
+    return `${where} is limiting messages from Revolution Game's server (too many requests)` +
+      (server ? "" : ". A paid ntfy Pro account's access token, or your own ntfy server, avoids this");
+  }
   if (status === 401 || status === 403) {
     return hasToken ? `${where} turned down your access token (it can't post to this topic)` : `${where} needs an access token to post to this topic`;
   }
