@@ -17,6 +17,27 @@ import { viewFor, visibleCountries } from "./engine/view";
 const LOG_IN_VIEW = 60;
 const REPLAY_MAX = 400;
 
+/**
+ * §12.1: in full fog, what other players' turns show in the log: the outline only (turns, rounds, knockouts,
+ * the winner, resigns, skips, removals, timeouts, cards earned and cashed). Anything about you stays in full.
+ */
+const FULL_FOG_OUTLINE = new Set(["start", "round", "turn", "won", "abandoned", "eliminated", "resigned", "banned",
+  "removed", "skipped", "timeout", "idle", "cardAwarded", "cash"]);
+
+/**
+ * One log entry as `viewer` may see it (§12.1), or null to leave it out. `seen` = the countries the viewer can
+ * see, or null when there's no fog (fog off, or the game is over). Another player's cash shows its value only.
+ */
+function fogEntry(state: GameState, viewer: number | null, seen: Set<number> | null, e: LogEntry): LogEntry | null {
+  if (!seen) return e;
+  if (viewer !== null && e.players?.includes(viewer)) return e;
+  if (state.config.fog === "full" && e.type !== "pick" && !FULL_FOG_OUTLINE.has(e.type)) return null;
+  // Troops hidden, and draft picks in full fog: only entries about countries the viewer can see.
+  if (e.countries?.length && !e.countries.some((c) => seen.has(c))) return null;
+  if (e.type === "cash") return { type: "cash", players: e.players, value: e.value };
+  return e;
+}
+
 /** Dice stats keys for the attack rolls in some log entries: "f|sides|face" and "r|sides|…", with counts. */
 function diceTally(sides: number, log: LogEntry[]) {
   const out = new Map<string, number>();
@@ -201,9 +222,10 @@ export class GameRoom extends DurableObject<Env> {
     if (last >= 0) while (from < current && !(rows[from].type === "round" || (rows[from].type === "turn" && turnOf(rows[from]) !== playerId))) from++;
     const fogged = state.config.fog !== "off" && state.stage !== "finished";
     const seen = fogged ? visibleCountries(state, { playerId }) : null;
-    const out = rows.slice(from, current).filter((e) =>
-      !(seen && !e.players?.includes(playerId) && e.countries?.length && !e.countries.some((c) => seen.has(c))))
-      .map((e) => (seen && e.type === "cash" && !e.players?.includes(playerId) ? { type: "cash", players: e.players, value: (e as LogEntry & { value?: number }).value, seq: e.seq, at: e.at } : e));
+    const out = rows.slice(from, current).flatMap((e) => {
+      const f = fogEntry(state, playerId, seen, e);
+      return f ? [{ ...f, seq: e.seq, at: e.at }] : [];
+    });
     return out.slice(-REPLAY_MAX);
   }
 
@@ -215,14 +237,8 @@ export class GameRoom extends DurableObject<Env> {
     const seen = fogged ? visibleCountries(state, { playerId }) : null;
     const out: (LogEntry & { seq: number; at: string })[] = [];
     for (const r of rows) {
-      const e = JSON.parse(r.entry) as LogEntry;
-      // §12.1: in fog, only entries about you, or about countries you can see.
-      if (seen && !(playerId !== null && e.players?.includes(playerId)) && e.countries?.length && !e.countries.some((c) => seen.has(c))) continue;
-      if (seen && e.type === "cash" && !(playerId !== null && e.players?.includes(playerId))) {
-        out.push({ type: "cash", players: e.players, value: e.value, seq: r.seq, at: r.at }); // others see the value, not the cards
-        if (out.length >= LOG_IN_VIEW) break;
-        continue;
-      }
+      const e = fogEntry(state, playerId, seen, JSON.parse(r.entry) as LogEntry);
+      if (!e) continue;
       out.push({ ...e, seq: r.seq, at: r.at });
       if (out.length >= LOG_IN_VIEW) break;
     }
