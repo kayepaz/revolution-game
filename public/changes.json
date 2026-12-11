@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.25.2",
+      "date": "2026-12-11",
+      "changes": [
+        { "type": "improved", "text": "Sequential games no longer send a \"Round N has started\" message each round. You still get one when it's your turn, and non-sequential games still tell you when a new round starts, since that's when you can play." }
+      ]
+    },
+    {
       "version": "0.25.1",
       "date": "2026-12-11",
       "changes": [

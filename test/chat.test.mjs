@@ -58,7 +58,7 @@ test("chat through the API", async (t) => {
   r = await feed("Ann", `?channel=${sysChan.id}`);
   ok(r.error, "someone else's system channel is private");
 
-  // New-round notice (sequential): play both turns through.
+  // No new-round notice in sequential games: play both turns through.
   for (let i = 0; i < 2; i++) {
     let b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
     const who = b.turn.player === kaye ? "Kaye" : "Mark";
@@ -69,8 +69,8 @@ test("chat through the API", async (t) => {
     await call(who, "POST", `/api/games/${g}/action`, { type: "endTurn" });
     await settle();
   }
-  ok((await feed("Kaye")).messages.some((m) => /Round 2 of Chatty war has started/.test(m.body)), "new round notice");
-  ok(!emails.some((e) => /Round 2/.test(e.subject)), "round notices aren't emailed");
+  ok(!(await feed("Kaye")).messages.some((m) => /Round 2 of Chatty war has started/.test(m.body)), "no new round notice in sequential games");
+  ok(!emails.some((e) => /Round 2/.test(e.subject)), "nor an email");
   const live = w.watch(g, mark);
   let b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
   const who = b.turn.player === kaye ? "Kaye" : "Mark";

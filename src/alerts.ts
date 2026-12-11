@@ -31,7 +31,7 @@ interface Recipient {
 }
 
 /** The preference columns for each alert, by method (the grid on the preferences page). */
-const PREF: Record<Exclude<Alert["kind"], "round">, { email: keyof Recipient; ntfy: keyof Recipient }> = {
+const PREF: Record<Alert["kind"], { email: keyof Recipient; ntfy: keyof Recipient }> = {
   turn: { email: "alert_email_turn", ntfy: "alert_ntfy_turn" },
   gameStart: { email: "alert_email_game_start", ntfy: "alert_ntfy_game_start" },
   gameEnd: { email: "alert_email_game_end", ntfy: "alert_ntfy_game_end" },
@@ -41,9 +41,7 @@ const PREF: Record<Exclude<Alert["kind"], "round">, { email: keyof Recipient; nt
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Sends one message per player, merging alerts that arrive together (e.g. game start + first turn). */
-export async function sendAlerts(env: AlertEnv, gameId: string, all: Alert[]) {
-  // New-round notices only go to the in-game system messages (chat.ts).
-  const alerts = all.filter((a): a is Alert & { kind: keyof typeof PREF } => a.kind !== "round");
+export async function sendAlerts(env: AlertEnv, gameId: string, alerts: Alert[]) {
   if (alerts.length === 0) return;
   const byPlayer = new Map<number, typeof alerts>();
   for (const a of alerts) for (const id of a.players) byPlayer.set(id, [...(byPlayer.get(id) ?? []), a]);

@@ -359,7 +359,7 @@ One message system for the whole site. Every message belongs to a **channel**:
 | Channel | Who's in it | What's in it |
 |---|---|---|
 | **Game** (one per game) | Everyone seated in the game, plus anyone who has posted in it | Chat about the game. Anyone who can open the game page can read and post: players and spectators, and anyone looking at an open lobby. In "no spectators until finished" games, only players while it's on. |
-| **System** (one per player) | Just that player | Notices: your turn, your draft pick, game started, game over, a new round started, someone joined your game, **admin announcements** and **new versions** (sent to every player), and a **welcome** message when you sign up. Read-only. |
+| **System** (one per player) | Just that player | Notices: your turn, your draft pick, game started, game over, a new round started (non-sequential games only), someone joined your game, **admin announcements** and **new versions** (sent to every player), and a **welcome** message when you sign up. Read-only. |
 | **Direct** (one per pair of players) | The two players | Made the first time either one messages the other. Anyone can message anyone. |
 
 - **Messages drawer**, on every logged-in page: a **Messages** button, an envelope icon at the far right of the top bar (on phones, beside the title), with the unread count as a badge on it, opens it. Hovering it (and screen readers) says "Messages".
