@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-26
+**Next number:** FR-27
 
 ### Template
 
@@ -82,6 +82,18 @@ When a feature is released it's removed from this list and appears on the
   what happens to a spy when its country changes owner, or when the spy is moved (does its intel start again?);
   whether other players can find out about, or catch, a spy; what more a spy reveals after longer stays; and in
   Full fog, whether a spy also shows who owns the countries.
+
+### FR-26: Filters on the games page
+- **Asked by:** Kaye
+- **Status:** Requested
+- **Why:** As more games are played, the games page gets harder to scan. Filters let you quickly find the games
+  you care about.
+- **Details:**
+  - The **"Your games"** heading becomes a drop-down: **Your Games** (default) or **All Games**.
+  - Beside it, a second drop-down: **Current Games** (default), **Finished Games** or **All Games**.
+  - Then a **Tournament** drop-down listing all the open, running tournaments, with **All** as the default.
+    Tournaments don't exist yet (FR-3), so this drop-down comes once they do.
+  - Under "No open games right now. Why not create one?", add a **Create a game** button.
 
 ## Planned
 
