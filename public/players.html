@@ -57,7 +57,7 @@
 </main>
 
 <script type="module">
-import { $, api, ago, esc, initPage, ratingHtml, say } from "/js/common.js";
+import { $, api, ago, esc, initPage, ratingHtml, say, trophyHtml } from "/js/common.js";
 
 let players = [], sort = { key: "seen", dir: -1 };
 const pct = (p) => (p.played ? p.won / p.played : -1);
@@ -77,7 +77,7 @@ function render() {
   const list = [...players].sort((a, b) => sort.dir * sorters[sort.key](a, b) || sorters.name(a, b));
   $("rows").innerHTML = list.map((p) => `<tr>
     <td><span class="who">
-      ${p.me ? `<span>${esc(p.name)}</span> <span class="you">(you)</span>` : `<button class="link" data-dm="${p.id}" title="Message ${esc(p.name)}">${esc(p.name)}</button>`}
+      ${p.me ? `<span>${esc(p.name)}</span>${trophyHtml(p.trophies)} <span class="you">(you)</span>` : `<button class="link" data-dm="${p.id}" title="Message ${esc(p.name)}">${esc(p.name)}</button>${trophyHtml(p.trophies)}`}
     </span></td>
     <td>${p.active ? `<span class="badge active">Active</span>` : `<span class="seen">${p.lastActiveAt ? ago(p.lastActiveAt) : "Not yet"}</span>`}</td>
     <td class="num">${ratingHtml(p.rating, p.provisional)}</td>

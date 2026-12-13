@@ -67,6 +67,18 @@ export function ratingHtml(rating, provisional, change = null) {
   return `<span class="rating" title="${title}">${rating}${provisional ? "?" : ""}</span>${ch}`;
 }
 
+/** FR-3: a trophy for each tournament a player has won, beside their name. */
+export function trophyHtml(n) {
+  if (!n) return "";
+  const label = `Won ${n} ${n === 1 ? "tournament" : "tournaments"}`;
+  return ` <span class="trophy" title="${label}" aria-label="${label}">🏆${n > 1 ? `×${n}` : ""}</span>`;
+}
+
+/** FR-3: the line on a tournament game saying which tournament and round it's part of. */
+export function tournamentTag(t) {
+  return t ? `<div class="tourney-tag">🏆 Tournament game: <a href="/tournament.html?id=${encodeURIComponent(t.id)}">${esc(t.name)}</a> · ${esc(t.label)}</div>` : "";
+}
+
 /**
  * The top bar, the same on every page. `current` underlines the page you're on:
  * "menu", "stats", "preferences" or "admin". Logged out (player null), it offers Log in.
@@ -83,6 +95,7 @@ export function renderNav(player, current) {
     ? `${link("/menu.html", "menu", "Games")}
       ${link("/players.html", "players", "Players")}
       ${link("/leaderboard.html", "leaderboard", "Leaderboard")}
+      ${link("/tournaments.html", "tournaments", "Tournaments")}
       ${link("/stats.html", "stats", "Dice stats")}
       ${link("/changes.html", "changes", "Changes")}
       ${link("/preferences.html", "preferences", "Preferences")}

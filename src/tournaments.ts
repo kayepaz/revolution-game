@@ -440,7 +440,10 @@ async function listTournaments(request: Request, env: TournamentEnv) {
   const { results } = await env.DB.prepare(
     `SELECT t.id, t.name, t.format, t.size, t.places, t.status, t.signup_closes_at, t.started_at, t.finished_at, t.players_used,
             w.name AS winner, (SELECT COUNT(*) FROM tournament_entries e WHERE e.tournament_id = t.id) AS entrants,
-            (SELECT status FROM tournament_entries e WHERE e.tournament_id = t.id AND e.player_id = ?) AS mine
+            (SELECT CASE WHEN e.status != 'signed_up' THEN e.status
+                         WHEN (SELECT COUNT(*) FROM tournament_entries e2 WHERE e2.tournament_id = t.id AND e2.seq <= e.seq) <= t.places THEN 'in'
+                         ELSE 'waiting' END
+               FROM tournament_entries e WHERE e.tournament_id = t.id AND e.player_id = ?) AS mine
        FROM tournaments t LEFT JOIN players w ON w.id = t.winner_id
       ORDER BY CASE t.status WHEN 'signup' THEN 0 WHEN 'running' THEN 1 ELSE 2 END,
                CASE t.status WHEN 'signup' THEN t.signup_closes_at END, COALESCE(t.finished_at, t.started_at, t.created_at) DESC

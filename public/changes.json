@@ -2,6 +2,15 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.28.0",
+      "date": "2026-12-13",
+      "changes": [
+        { "type": "new", "text": "Tournaments! Admins announce them, you sign up on the new Tournaments page, and the games start by themselves. Elimination or round robin, with a bracket or standings, a tournament log, and a trophy for the winner." },
+        { "type": "new", "text": "Ratings and a Leaderboard: everyone starts at 1500, and beating stronger players counts for more. Your rating shows beside your name, and the end of each game says how it changed." },
+        { "type": "new", "text": "In a tournament game, the last player who hasn't resigned or been removed wins straight away." }
+      ]
+    },
+    {
       "version": "0.27.0",
       "date": "2026-12-13",
       "changes": [

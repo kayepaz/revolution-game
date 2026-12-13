@@ -98,3 +98,8 @@ dl.settings dd { margin:0; }
 .rating-change { font:600 .78rem system-ui, sans-serif; font-variant-numeric:tabular-nums; color:var(--muted); }
 .rating-change.up { color:var(--ok); }
 .rating-change.down { color:var(--error); }
+
+/* FR-3: tournaments */
+.trophy { font-size:.85em; white-space:nowrap; }
+.tourney-tag { font:600 .8rem system-ui, sans-serif; color:var(--warn); margin:.25rem 0; }
+.tourney-tag a { color:inherit; }

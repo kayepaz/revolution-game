@@ -68,7 +68,7 @@
 </main>
 
 <script type="module">
-import { $, api, esc, initPage, say } from "/js/common.js";
+import { $, api, esc, initPage, say, trophyHtml } from "/js/common.js";
 
 /** A small line of the last ratings, oldest to newest, with the change over them. */
 function trend(history) {
@@ -88,7 +88,7 @@ async function load() {
   $("rule-list").textContent = `You show here after ${r.minGames} rated games; until then your rating has a "?" beside it. If you go ${r.activeDays} days without finishing a rated game you drop off, until you finish another.`;
   $("rows").innerHTML = r.players.map((p) => `<tr class="${p.me ? "me" : ""}">
     <td class="num rank">${p.rank}</td>
-    <td>${esc(p.name)}${p.me ? ` <span class="you">(you)</span>` : ""}</td>
+    <td>${esc(p.name)}${trophyHtml(p.trophies)}${p.me ? ` <span class="you">(you)</span>` : ""}</td>
     <td class="num big">${p.rating}</td>
     <td class="num hide-sm">${trend(p.history)}</td>
     <td class="num">${p.ratedGames}</td>
