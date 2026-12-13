@@ -8,6 +8,8 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
 import { sendAlerts, sendInactivityAlert } from "./alerts";
 import { postSystem, type ChatMessage } from "./chat";
+import { placesFromLog, rateFinishedGame, signed, type RatingChange } from "./ratings";
+import { tournamentGameFinished } from "./tournaments";
 import { closeBack } from "./chat-hub";
 import { blankTurn } from "./engine/setup";
 import type { GameState } from "./engine/state";
@@ -94,13 +96,21 @@ export class GameRoom extends DurableObject<Env> {
     await this.scheduleAlarm(state);
 
     const jobs: Promise<unknown>[] = [];
+    // FR-7: rate a game that has just ended before its game-end messages go out, so they can say how
+    // each player's rating changed.
+    if (state.stage === "finished" && !wasFinished) {
+      const changes = await this.recordResult(state).catch((e) => { console.error("recordResult", e); return new Map<number, RatingChange>(); });
+      ctx.alerts = ctx.alerts.flatMap((a) => a.kind !== "gameEnd" || !changes.size ? [a] : a.players.map((id) => {
+        const c = changes.get(id);
+        return { ...a, players: [id], text: c ? `${a.text} Your rating: ${Math.round(c.before)} → ${Math.round(c.after)} (${signed(c.after - c.before)}).` : a.text };
+      }));
+    }
     if (ctx.alerts.length) {
       jobs.push(sendAlerts(this.env, state.gameId, ctx.alerts));
       jobs.push(postSystem(this.env, ctx.alerts.map((a) => ({ players: a.players, text: a.text, gameId: state.gameId, notice: a.kind }))));
     }
     // Everyone on the game page fetches the new board straight away (§13.1).
     this.broadcast(JSON.stringify({ type: "board", seq: state.seq }));
-    if (state.stage === "finished" && !wasFinished) jobs.push(this.recordResult(state));
     // Add this turn's dice to the site-wide stats once the attack phase is over.
     if (state.turn.phase !== "attack" || state.stage === "finished") jobs.push(this.flushDice());
     jobs.push(this.syncWaiting(state));
@@ -181,7 +191,13 @@ export class GameRoom extends DurableObject<Env> {
     }
   }
 
-  /** §13 stats and lobby status, once the game ends. */
+  /** Finishing places from the log (FR-7), or null if the game isn't rated. */
+  private places(s: GameState) {
+    const log = this.ctx.storage.sql.exec<{ entry: string }>("SELECT entry FROM log ORDER BY seq").toArray().map((r) => JSON.parse(r.entry) as LogEntry);
+    return placesFromLog(log, s.players.map((p) => p.id), s.winner);
+  }
+
+  /** §13 stats, lobby status and ratings (FR-7), once the game ends. Returns each player's rating change. */
   private async recordResult(s: GameState) {
     const db = this.env.DB;
     const result = (id: number) => {
@@ -198,6 +214,10 @@ export class GameRoom extends DurableObject<Env> {
           .bind(s.winner === p.id ? 1 : 0, s.winner === p.id ? 0 : 1, p.id),
       ),
     ]);
+    const changes = await rateFinishedGame(this.env, s.gameId, this.places(s), s.finishedAt ?? new Date().toISOString());
+    // FR-3: a tournament game moves its tournament on (next round, standings, the winner).
+    this.ctx.waitUntil(tournamentGameFinished(this.env, s.gameId).catch((e) => console.error("tournament advance", e)));
+    return changes;
   }
 
   // ---------------------------------------------------------------- views
@@ -359,6 +379,12 @@ export class GameRoom extends DurableObject<Env> {
       // Cheap polling: if the client already has this version, say so.
       if (Number(url.searchParams.get("since") ?? -1) === state.seq) return Response.json({ unchanged: true, seq: state.seq });
       return Response.json(this.view(state, id));
+    }
+
+    // GET /places — finishing places of a finished game (FR-7), for working out past games' ratings.
+    if (url.pathname === "/places") {
+      const places = state.stage === "finished" ? this.places(state) : null;
+      return Response.json({ places: places ? Object.fromEntries(places) : null });
     }
 
     // GET /replay?player=<id> — the log since that player's last turn (FR-2, RULES.md §13).

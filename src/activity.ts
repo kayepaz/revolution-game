@@ -4,6 +4,7 @@
 // Also the public players list (GET /api/players).
 
 import { currentPlayer, HttpError, json, type AuthEnv } from "./auth";
+import { LEADERBOARD_ACTIVE_DAYS, LEADERBOARD_MIN_GAMES } from "./ratings";
 
 export const DEFAULT_ACTIVE_MINUTES = 15;
 /** Don't rewrite last_active_at more often than this (saves D1 writes). */
@@ -46,9 +47,10 @@ async function listPlayers(request: Request, env: AuthEnv) {
   if (!me) throw new HttpError(401, "Log in first.");
   const since = await activeSince(env);
   const { results } = await env.DB.prepare(
-    `SELECT id, name, last_active_at, games_played, wins, losses FROM players WHERE banned_at IS NULL
+    `SELECT id, name, last_active_at, games_played, wins, losses, rating, rated_games,
+            (SELECT COUNT(*) FROM tournaments t WHERE t.winner_id = players.id) AS trophies FROM players WHERE banned_at IS NULL
      ORDER BY (last_active_at > ?1) DESC, last_active_at DESC, name COLLATE NOCASE`,
-  ).bind(since).all<{ id: number; name: string; last_active_at: string | null; games_played: number; wins: number; losses: number }>();
+  ).bind(since).all<{ id: number; name: string; last_active_at: string | null; games_played: number; wins: number; losses: number; rating: number; rated_games: number; trophies: number }>();
   return json({
     activeMinutes: await activeMinutes(env),
     players: results.map((p) => ({
@@ -61,15 +63,54 @@ async function listPlayers(request: Request, env: AuthEnv) {
       played: p.games_played,
       won: p.wins,
       lost: p.losses,
+      rating: Math.round(p.rating),
+      provisional: p.rated_games < LEADERBOARD_MIN_GAMES, // FR-7: shown with a "?"
+      trophies: p.trophies, // FR-3: tournaments won
     })),
   });
 }
 
-/** Handles /api/players. Returns null for other paths. */
+/**
+ * GET /api/leaderboard — FR-7: players with at least 5 rated games and one in the last 60 days, best first,
+ * each with their last 10 ratings (for the trend). Also where you stand if you're not on it.
+ */
+async function leaderboard(request: Request, env: AuthEnv) {
+  const me = await currentPlayer(request, env);
+  if (!me) throw new HttpError(401, "Log in first.");
+  const since = new Date(Date.now() - LEADERBOARD_ACTIVE_DAYS * 86_400_000).toISOString();
+  const { results } = await env.DB.prepare(
+    `SELECT id, name, rating, rated_games, games_played, wins, last_rated_at,
+            (SELECT COUNT(*) FROM tournaments t WHERE t.winner_id = players.id) AS trophies FROM players
+      WHERE banned_at IS NULL AND rated_games >= ? AND last_rated_at >= ?
+      ORDER BY rating DESC, name COLLATE NOCASE`,
+  ).bind(LEADERBOARD_MIN_GAMES, since).all<{ id: number; name: string; rating: number; rated_games: number; games_played: number; wins: number; last_rated_at: string; trophies: number }>();
+  const ids = results.map((r) => r.id);
+  const { results: hist } = ids.length ? await env.DB.prepare(
+    `SELECT player_id, after FROM (
+       SELECT player_id, after, at, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY at DESC) AS n
+         FROM rating_changes WHERE player_id IN (SELECT value FROM json_each(?))) WHERE n <= 10 ORDER BY at`,
+  ).bind(JSON.stringify(ids)).all<{ player_id: number; after: number }>() : { results: [] };
+  const history = new Map<number, number[]>();
+  for (const h of hist) history.set(h.player_id, [...(history.get(h.player_id) ?? []), Math.round(h.after)]);
+  const mine = await env.DB.prepare("SELECT rating, rated_games, last_rated_at FROM players WHERE id = ?").bind(me.id)
+    .first<{ rating: number; rated_games: number; last_rated_at: string | null }>();
+  return json({
+    minGames: LEADERBOARD_MIN_GAMES,
+    activeDays: LEADERBOARD_ACTIVE_DAYS,
+    players: results.map((p, i) => ({
+      rank: i + 1, id: p.id, name: p.name, me: p.id === me.id, rating: Math.round(p.rating),
+      ratedGames: p.rated_games, played: p.games_played, won: p.wins, history: history.get(p.id) ?? [], trophies: p.trophies,
+    })),
+    you: mine ? { rating: Math.round(mine.rating), ratedGames: mine.rated_games, lastRatedAt: mine.last_rated_at } : null,
+  });
+}
+
+/** Handles /api/players and /api/leaderboard. Returns null for other paths. */
 export async function handlePlayers(request: Request, env: AuthEnv): Promise<Response | null> {
   const path = new URL(request.url).pathname;
-  if (path !== "/api/players") return null;
+  if (path !== "/api/players" && path !== "/api/leaderboard") return null;
   try {
+    if (request.method === "GET" && path === "/api/leaderboard") return await leaderboard(request, env);
     if (request.method === "GET") return await listPlayers(request, env);
     return json({ error: "not found" }, 404);
   } catch (err) {

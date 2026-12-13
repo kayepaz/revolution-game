@@ -9,6 +9,7 @@ import { currentPlayer, HttpError, json, readBody, type AuthEnv, type Player } f
 import { isLimitError, limitResponse } from "./limits";
 import { ConfigError, defaultConfig, validateConfig, type GameConfig } from "./config";
 import { createInitialState, type LobbyPlayer } from "./engine/setup";
+import { LEADERBOARD_MIN_GAMES } from "./ratings";
 import { mapById, mapJsonBySlug, mapSummaries } from "./maps";
 import { randomId } from "./rng";
 
@@ -46,6 +47,11 @@ export interface SeatRow {
   player_id: number;
   slot: number;
   name: string;
+  /** FR-7: the player's current rating, rated games, and how this game changed it (once rated). */
+  rating: number;
+  rated_games: number;
+  before: number | null;
+  after: number | null;
 }
 
 /** §3: 3–40 characters, spaces tidied, no control characters. Names needn't be unique. */
@@ -59,7 +65,24 @@ export function checkGameName(raw: unknown): string {
 const isOpenLobby = (g: GameRow) => g.status === "lobby" && !g.started_at && g.created_at > lobbyCutoff();
 
 /** The public description of a game, as one viewer sees it. */
-function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = false) {
+/** FR-3: the tournament a game belongs to (§17.5): shown in the games menu and on the game page. */
+export interface GameTournament { id: string; name: string; label: string }
+
+/** Tournament info for games that belong to one, by game id. */
+export async function tournamentsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, GameTournament>> {
+  const out = new Map<string, GameTournament>();
+  if (!gameIds.length) return out;
+  const { results } = await env.DB.prepare(
+    `SELECT s.game_id, t.id, t.name, g.name AS game_name FROM tournament_slots s
+       JOIN tournaments t ON t.id = s.tournament_id JOIN games g ON g.id = s.game_id
+      WHERE s.game_id IN (SELECT value FROM json_each(?))`,
+  ).bind(JSON.stringify(gameIds)).all<{ game_id: string; id: string; name: string; game_name: string }>();
+  // The game's name is "<tournament> · <label>".
+  for (const r of results) out.set(r.game_id, { id: r.id, name: r.name, label: r.game_name.slice(r.name.length).replace(/^ · /, "") });
+  return out;
+}
+
+function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = false, tournament: GameTournament | null = null) {
   const config = JSON.parse(g.config_json) as GameConfig;
   const hideNames = config.anonymous && g.status !== "finished";
   const mapId = g.map_id !== null ? Number(g.map_id) : config.map === "random" ? null : config.map;
@@ -70,6 +93,13 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = fals
       name: hideNames ? `Player ${s.slot}` : s.name,
       isMe: s.player_id === viewer.id,
       isCreator: s.player_id === g.creator_id,
+      // FR-7: ratings beside names, except in anonymous games until they end (they'd give players away).
+      ...(hideNames ? {} : {
+        id: s.player_id,
+        rating: Math.round(s.rating),
+        provisional: s.rated_games < LEADERBOARD_MIN_GAMES,
+        change: s.before !== null && s.after !== null ? Math.round(s.after) - Math.round(s.before) : null,
+      }),
     }));
   const joined = seats.some((s) => s.player_id === viewer.id);
   const isCreator = g.creator_id === viewer.id;
@@ -97,6 +127,7 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = fals
     finishedAt: g.finished_at,
     expiresAt: g.status === "lobby" ? new Date(Date.parse(g.created_at) + LOBBY_LIFETIME_MS).toISOString() : null,
     turn,
+    tournament,
     you: {
       myTurn: waiting.includes(viewer.id),
       joined,
@@ -116,7 +147,9 @@ export async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<st
   const out = new Map<string, SeatRow[]>(gameIds.map((id) => [id, []]));
   if (gameIds.length === 0) return out;
   const { results } = await env.DB.prepare(
-    `SELECT gp.game_id, gp.player_id, gp.slot, p.name FROM game_players gp JOIN players p ON p.id = gp.player_id
+    `SELECT gp.game_id, gp.player_id, gp.slot, p.name, p.rating, p.rated_games, rc.before, rc.after
+       FROM game_players gp JOIN players p ON p.id = gp.player_id
+       LEFT JOIN rating_changes rc ON rc.game_id = gp.game_id AND rc.player_id = gp.player_id
      WHERE gp.game_id IN (SELECT value FROM json_each(?))`,
   )
     .bind(JSON.stringify(gameIds))
@@ -199,7 +232,8 @@ async function listGames(request: Request, env: LobbyEnv) {
     throw new HttpError(400, "view must be open or mine.");
   }
   const seats = await seatsFor(env, rows.map((g) => g.id));
-  return json({ games: rows.map((g) => describe(g, seats.get(g.id)!, me)) });
+  const tours = await tournamentsFor(env, rows.map((g) => g.id));
+  return json({ games: rows.map((g) => describe(g, seats.get(g.id)!, me, false, tours.get(g.id) ?? null)) });
 }
 
 async function createGame(request: Request, env: LobbyEnv) {
@@ -240,7 +274,8 @@ async function getGame(request: Request, env: LobbyEnv, id: string) {
   // FR-21: games won before celebrations existed have celebrate = 0 (migration 0015).
   const won = g.status === "finished" && g.winner_id !== null && g.celebrate !== 0;
   const seen = won && (await env.DB.prepare("SELECT 1 FROM game_celebrations WHERE game_id = ? AND player_id = ?").bind(id, me.id).first()) !== null;
-  return json({ game: describe(g, (await seatsFor(env, [id])).get(id)!, me, won && !seen) });
+  const tour = (await tournamentsFor(env, [id])).get(id) ?? null;
+  return json({ game: describe(g, (await seatsFor(env, [id])).get(id)!, me, won && !seen, tour) });
 }
 
 /** FR-21: this player has seen the celebration of a won game, so it doesn't play again on its own. */

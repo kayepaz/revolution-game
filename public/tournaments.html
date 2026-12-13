@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tournaments — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/preview-banner.js" defer></script>
+  <script src="/js/footer.js" defer></script>
+  <style>
+    main { max-width:56rem; }
+    .list { display:grid; grid-template-columns:repeat(auto-fill, minmax(16rem, 1fr)); gap:.8rem; margin:.6rem 0 1.6rem; }
+    .tcard { display:flex; flex-direction:column; gap:.35rem; padding:.9rem 1rem; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+    .tcard .title { font:700 1.1rem Georgia, serif; }
+    .tcard .meta { color:var(--muted); font-size:.85rem; }
+    .tcard .actions { margin-top:auto; padding-top:.4rem; }
+    .empty { color:var(--muted); font-style:italic; margin:.4rem 0 1.4rem; }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <h1>Tournaments</h1>
+  <p class="muted" style="margin-top:-.4rem">Sign up before the deadline; when sign-up closes, the tournament starts its games by itself.
+    <a href="/tournament-rules.html">Tournament rules</a></p>
+  <p class="msg" id="msg" role="status"></p>
+
+  <h2>Open for sign-up</h2>
+  <div class="list" id="signup"></div>
+  <h2>In progress</h2>
+  <div class="list" id="running"></div>
+  <h2>Finished</h2>
+  <div class="list" id="finished"></div>
+</main>
+
+<script type="module">
+import { $, api, esc, initPage, say } from "/js/common.js";
+
+const FORMAT = { elimination: "Elimination", round_robin: "Round robin", groups: "Groups, then a final" };
+const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const MINE = { in: "You're in", waiting: "You're on the waiting list", signed_up: "You're signed up", playing: "You're playing",
+  out: "You're out", withdrawn: "You withdrew", not_placed: "You didn't get a place", winner: "🏆 You won" };
+
+function card(t) {
+  const format = `${FORMAT[t.format]}${t.format === "elimination" ? `, games of ${t.size}` : t.format === "groups" ? `, groups of ${t.size}` : ""}`;
+  const line = t.status === "signup" ? `${Math.min(t.entrants, t.places)} of ${t.places} places taken${t.entrants > t.places ? `, ${t.entrants - t.places} waiting` : ""} · sign-up closes ${when(t.signupClosesAt)}`
+    : t.status === "running" ? `${t.players} players · started ${when(t.startedAt)}`
+    : t.status === "cancelled" ? "Cancelled"
+    : `${t.winner ? `🏆 ${esc(t.winner)} won` : "No winner"} · ${t.players} players · ended ${when(t.finishedAt)}`;
+  const mine = t.mine ? `<div class="meta"><strong>${MINE[t.mine] ?? ""}</strong></div>` : "";
+  return `<div class="tcard"><span class="title">${esc(t.name)}</span>
+    <div class="meta">${esc(format)}</div><div class="meta">${t.status === "finished" ? line : esc(line)}</div>${mine}
+    <div class="actions"><a class="btn${t.status === "signup" && !t.mine ? " primary" : ""}" href="/tournament.html?id=${encodeURIComponent(t.id)}">${t.status === "signup" && !t.mine ? "View and sign up" : "View"}</a></div></div>`;
+}
+
+async function load() {
+  const { tournaments } = await api("/api/tournaments");
+  const of = (s) => tournaments.filter((t) => s.includes(t.status));
+  const fill = (id, list, empty) => { $(id).innerHTML = list.map(card).join("") || `<p class="empty">${empty}</p>`; };
+  fill("signup", of(["signup"]), "No tournaments are open for sign-up right now. New ones are announced in your Messages.");
+  fill("running", of(["running"]), "None right now.");
+  fill("finished", of(["finished", "cancelled"]), "None yet.");
+}
+
+await initPage("tournaments");
+await load().catch((err) => say("msg", err.message, "error"));
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 60_000);
+</script>
+</body>
+</html>

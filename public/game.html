@@ -220,7 +220,7 @@
 </main>
 
 <script type="module">
-import { $, api, esc, initPage, say, settingsList } from "/js/common.js";
+import { $, api, esc, initPage, ratingHtml, say, settingsList, tournamentTag } from "/js/common.js";
 import { boardChanged, setLive, startPlay } from "/js/play.js";
 import { mountGameChat } from "/js/chat.js";
 import { ask } from "/js/dialog.js";
@@ -254,7 +254,7 @@ function renderLobby(g) {
   for (let slot = 1; slot <= g.config.maxPlayers; slot++) {
     const p = g.players.find((x) => x.slot === slot);
     seats.push(p
-      ? `<li><span class="seat-no">${slot}</span><span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${p.isCreator && !g.config.anonymous ? " <span class='muted small'>· created the game</span>" : ""}</span></li>`
+      ? `<li><span class="seat-no">${slot}</span><span>${esc(p.name)} ${ratingHtml(p.rating, p.provisional)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${p.isCreator && !g.config.anonymous ? " <span class='muted small'>· created the game</span>" : ""}</span></li>`
       : `<li><span class="seat-no">${slot}</span><span class="open">Open seat</span></li>`);
   }
   $("seats").innerHTML = seats.join("");
@@ -275,6 +275,9 @@ async function load() {
   document.title = `${g.name} — Revolution Game`;
   $("title").textContent = g.name;
   $("subtitle").textContent = g.map.name;
+  // FR-3: which tournament this game is part of (load() can run more than once, so replace it).
+  document.querySelector(".tourney-tag")?.remove();
+  $("subtitle").insertAdjacentHTML("afterend", tournamentTag(g.tournament));
   $("status").innerHTML = badge(g);
   $("page").hidden = false;
   if (g.status === "lobby" || g.status === "starting") {

@@ -57,9 +57,9 @@ a.game:hover { border-color:#4a423a; }
 /* Forms */
 label.field { display:block; margin:.9rem 0 0; }
 label.field > span { display:block; font-size:.85rem; color:var(--muted); margin-bottom:.3rem; }
-input[type=text], input[type=number], select { width:100%; padding:.55rem .7rem; background:var(--field); border:1px solid var(--line);
+input[type=text], input[type=number], input[type=datetime-local], textarea, select { width:100%; padding:.55rem .7rem; background:var(--field); border:1px solid var(--line);
        border-radius:6px; color:var(--fg); font:inherit; }
-input:focus, select:focus { outline:2px solid var(--accent); outline-offset:1px; }
+input:focus, textarea:focus, select:focus { outline:2px solid var(--accent); outline-offset:1px; }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 1rem; }
 .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 1rem; }
 @media (max-width:640px) { .grid2, .grid3 { grid-template-columns:1fr; } }
@@ -91,3 +91,15 @@ dl.settings dd { margin:0; }
 .rgcard .country { font-size:.74rem; color:var(--muted); text-align:center; margin-top:.3rem; }
 .rgcard.small { width:6rem; padding:.3rem .3rem .4rem; }
 .rgcard.small .type { font-size:.7rem; margin-top:.35rem; }
+
+/* FR-7: ratings beside names */
+.rating { font:600 .78rem system-ui, sans-serif; color:var(--muted); font-variant-numeric:tabular-nums;
+          border:1px solid var(--line); border-radius:999px; padding:0 .4rem; white-space:nowrap; }
+.rating-change { font:600 .78rem system-ui, sans-serif; font-variant-numeric:tabular-nums; color:var(--muted); }
+.rating-change.up { color:var(--ok); }
+.rating-change.down { color:var(--error); }
+
+/* FR-3: tournaments */
+.trophy { font-size:.85em; white-space:nowrap; }
+.tourney-tag { font:600 .8rem system-ui, sans-serif; color:var(--warn); margin:.25rem 0; }
+.tourney-tag a { color:inherit; }
