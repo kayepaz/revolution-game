@@ -13,6 +13,13 @@
   <link rel="stylesheet" href="/css/site.css">
   <script src="/js/preview-banner.js" defer></script>
   <script src="/js/footer.js" defer></script>
+  <style>
+    /* FR-26: the games filters. The first one is the section's heading. */
+    .filters { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; margin:0 0 .8rem; }
+    .filters h2 { margin:0; }
+    .filters select { width:auto; }
+    .filters h2 select { font:700 1.35rem Georgia, "Times New Roman", serif; padding:.15rem 2rem .15rem .5rem; }
+  </style>
 </head>
 <body>
 <header class="top">
@@ -28,14 +35,23 @@
   <p class="new-here muted">New here? <a href="/getting-started.html">Getting Started</a> explains how to play.</p>
   <p class="msg" id="msg" role="status"></p>
 
-  <h2>Your games</h2>
+  <div class="filters" role="group" aria-label="Which games to show">
+    <h2><select id="f-who" aria-label="Whose games">
+      <option value="mine">Your Games</option><option value="all">All Games</option>
+    </select></h2>
+    <select id="f-when" aria-label="Current or finished">
+      <option value="current">Current Games</option><option value="finished">Finished Games</option><option value="all">All Games</option>
+    </select>
+    <select id="f-tournament" aria-label="Tournament" hidden><option value="">Tournament: All</option></select>
+  </div>
   <div class="games" id="mine"></div>
-  <p class="empty" id="mine-empty" hidden>You're not in any games yet. Create one, or join an open game below.</p>
+  <p class="empty" id="mine-empty" hidden></p>
 
   <h2 style="margin-top:2.2rem">Open games</h2>
   <p class="muted small" style="margin-top:-.4rem">Games waiting for players. A game starts as soon as every seat is filled, or when its creator starts it early.</p>
   <div class="games" id="open"></div>
-  <p class="empty" id="open-empty" hidden>No open games right now. Why not create one?</p>
+  <div class="empty" id="open-empty" hidden><p style="margin:0 0 .8rem">No open games right now. Why not create one?</p>
+    <a class="btn primary" href="/create.html">Create a game</a></div>
 </main>
 
 <script type="module">
@@ -50,7 +66,7 @@ function status(g) {
 function card(g, open) {
   const names = g.players.map((p) => p.isMe ? `<strong>${esc(p.name)}</strong>` : esc(p.name)).join(", ");
   const seats = g.config.maxPlayers - g.playerCount;
-  const when = g.status === "lobby" ? `created ${ago(g.createdAt)}` : g.startedAt ? `started ${ago(g.startedAt)}` : "";
+  const when = g.status === "lobby" ? `created ${ago(g.createdAt)}` : g.status === "finished" && g.finishedAt ? `ended ${ago(g.finishedAt)}` : g.startedAt ? `started ${ago(g.startedAt)}` : "";
   const join = open ? `<button class="btn primary" data-join="${g.id}">Join</button>` : "";
   return `<div class="game">
       <div class="spread"><span class="title">${esc(g.name)}</span>${status(g)}</div>${tournamentTag(g.tournament)}
@@ -63,11 +79,41 @@ function card(g, open) {
     </div>`;
 }
 
+// FR-26: the filters, remembered in this browser.
+const FILTER_KEY = "rg.gamesFilter";
+const filter = { who: "mine", when: "current", tournament: "" };
+try { Object.assign(filter, JSON.parse(localStorage.getItem(FILTER_KEY) ?? "{}")); } catch { /* storage unavailable */ }
+const saveFilter = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify(filter)); } catch { /* storage unavailable */ } };
+$("f-who").value = filter.who; $("f-when").value = filter.when;
+if (!$("f-who").value) $("f-who").value = filter.who = "mine";
+if (!$("f-when").value) $("f-when").value = filter.when = "current";
+
+/** The Tournament drop-down: tournaments open for sign-up or being played. */
+async function loadTournaments() {
+  const { tournaments } = await api("/api/tournaments");
+  const list = tournaments.filter((t) => t.status === "signup" || t.status === "running");
+  $("f-tournament").innerHTML = `<option value="">Tournament: All</option>` + list.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+  $("f-tournament").hidden = list.length === 0;
+  if (!list.some((t) => t.id === filter.tournament)) { filter.tournament = ""; saveFilter(); }
+  $("f-tournament").value = filter.tournament;
+}
+
+function emptyText() {
+  if (filter.tournament) return "No games in this tournament match yet.";
+  if (filter.who === "all") return filter.when === "finished" ? "No games have finished yet." : "No games right now.";
+  return filter.when === "finished" ? "You haven't finished any games yet."
+    : filter.when === "current" ? "You're not in any games right now. Create one, or join an open game below."
+    : "You're not in any games yet. Create one, or join an open game below.";
+}
+
 async function load() {
-  const [mine, open] = await Promise.all([api("/api/games?view=mine"), api("/api/games?view=open")]);
+  const q = new URLSearchParams({ view: filter.who, when: filter.when });
+  if (filter.tournament) q.set("tournament", filter.tournament);
+  const [mine, open] = await Promise.all([api(`/api/games?${q}`), api("/api/games?view=open")]);
   // Games waiting on you come first.
   const sorted = [...mine.games].sort((a, b) => Number(b.you.myTurn) - Number(a.you.myTurn));
   $("mine").innerHTML = sorted.map((g) => card(g, false)).join("");
+  $("mine-empty").textContent = emptyText();
   $("mine-empty").hidden = mine.games.length > 0;
   $("open").innerHTML = open.games.map((g) => card(g, true)).join("");
   $("open-empty").hidden = open.games.length > 0;
@@ -81,8 +127,13 @@ $("open").addEventListener("click", async (e) => {
   catch (err) { say("msg", err.message, "error"); e.target.disabled = false; load(); }
 });
 
+for (const [id, key] of [["f-who", "who"], ["f-when", "when"], ["f-tournament", "tournament"]]) {
+  $(id).addEventListener("change", () => { filter[key] = $(id).value; saveFilter(); load().catch((err) => say("msg", err.message, "error")); });
+}
+
 const me = await initPage("menu");
 $("hello").textContent = `Welcome, ${me.name}`;
+await loadTournaments().catch(() => {});
 await load().catch((err) => say("msg", err.message, "error"));
 
 // Keep the games up to date, like the Messages count (RULES.md §13, Whose turn):

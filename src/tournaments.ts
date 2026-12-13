@@ -84,6 +84,7 @@ async function log(env: TournamentEnv, id: string, text: string, gameId: string 
   await env.DB.prepare("INSERT INTO tournament_log (tournament_id, at, text, game_id) VALUES (?, ?, ?, ?)").bind(id, nowIso(), text, gameId).run();
 }
 
+/** The tournament's page, at the end of its System messages: the Messages drawer shows it as a link (FR-28). */
 const link = (id: string) => `/tournament.html?id=${id}`;
 
 /** "Round 1, game 2", "Final", "Group B, game 3", "Group B playoff", "Playoff", "Game 4". */
@@ -139,7 +140,7 @@ async function createTournament(request: Request, env: TournamentEnv) {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).bind(id, name, description, format, size, places, JSON.stringify(config), new Date(closes).toISOString(), me.id, nowIso()).run();
   await log(env, id, `${name} was announced. Sign-up is open.`);
-  await postToEveryone(env, `New tournament: ${name}. Sign-up is open until ${new Date(closes).toUTCString().replace(":00 GMT", " UTC")}. See the Tournaments page: ${link(id)}`);
+  await postToEveryone(env, `New tournament: ${name}. Sign-up is open until ${new Date(closes).toUTCString().replace(/:\d\d GMT$/, " UTC")}. ${link(id)}`);
   return json({ ok: true, id }, 201);
 }
 
@@ -525,7 +526,7 @@ async function adminAction(request: Request, env: TournamentEnv, id: string, act
     if (t.status !== "signup") throw new HttpError(409, "Sign-up has already closed.");
     if (!Number.isFinite(closes) || closes <= Date.now()) throw new HttpError(400, "Pick a time in the future.");
     await env.DB.prepare("UPDATE tournaments SET signup_closes_at = ? WHERE id = ?").bind(new Date(closes).toISOString(), id).run();
-    await log(env, id, `Sign-up was extended until ${new Date(closes).toUTCString().replace(":00 GMT", " UTC")}.`);
+    await log(env, id, `Sign-up was extended until ${new Date(closes).toUTCString().replace(/:\d\d GMT$/, " UTC")}.`);
     return json({ ok: true });
   }
   if (action === "start") {

@@ -83,33 +83,11 @@ When a feature is released it's removed from this list and appears on the
   whether other players can find out about, or catch, a spy; what more a spy reveals after longer stays; and in
   Full fog, whether a spy also shows who owns the countries.
 
-### FR-26: Filters on the games page
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** As more games are played, the games page gets harder to scan. Filters let you quickly find the games
-  you care about.
-- **Details:**
-  - The **"Your games"** heading becomes a drop-down: **Your Games** (default) or **All Games**.
-  - Beside it, a second drop-down: **Current Games** (default), **Finished Games** or **All Games**.
-  - Then a **Tournament** drop-down listing all the open, running tournaments, with **All** as the default.
-    (Tournaments arrived in 0.28.0.)
-  - Under "No open games right now. Why not create one?", add a **Create a game** button.
-
-### FR-28: Bug: tournament links in System messages aren't clickable
-- **Asked by:** Kaye
-- **Status:** Requested
-- **What happens:** System messages about tournaments end with the tournament page's address as plain text, for
-  example "New tournament: Winter Cup. Sign-up is open until … See the Tournaments page: /tournament.html?id=…".
-  You can't click it.
-- **What should happen:** The `/tournament.html?id=…` part is a clickable link that opens that tournament's page.
-  This applies to every tournament System message: new tournament, started, cancelled, you're out, and
-  tournament over.
-
 ## Planned
 
 ### FR-27: Tournament prizes, currency and weekly awards
 - **Asked by:** Mark (from FR-3)
-- **Status:** Needs design
+- **Status:** Planned
 - **Why:** Tournaments (released in 0.28.0) have a winner and a trophy. Prizes and fun awards would give players more
   to play for.
 - **Details (ideas so far):**

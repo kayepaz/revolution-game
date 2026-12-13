@@ -2,6 +2,15 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.29.0",
+      "date": "2026-12-13",
+      "changes": [
+        { "type": "new", "text": "Filters on the games page: show your games or all games, current or finished games, and one tournament's games. The page remembers your choice." },
+        { "type": "improved", "text": "When there are no open games, the games page now has a Create a game button right there." },
+        { "type": "fixed", "text": "Tournament messages ended with the tournament page's address as plain text you couldn't click; it's now a link." }
+      ]
+    },
+    {
       "version": "0.28.0",
       "date": "2026-12-13",
       "changes": [
