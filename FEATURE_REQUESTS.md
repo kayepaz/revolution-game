@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-27
+**Next number:** FR-28
 
 ### Template
 
@@ -92,12 +92,12 @@ When a feature is released it's removed from this list and appears on the
   - The **"Your games"** heading becomes a drop-down: **Your Games** (default) or **All Games**.
   - Beside it, a second drop-down: **Current Games** (default), **Finished Games** or **All Games**.
   - Then a **Tournament** drop-down listing all the open, running tournaments, with **All** as the default.
-    Tournaments don't exist yet (FR-3), so this drop-down comes once they do.
+    (Tournaments arrived in 0.28.0.)
   - Under "No open games right now. Why not create one?", add a **Create a game** button.
 
 ## Planned
 
-### FR-26: Tournament prizes, currency and weekly awards
+### FR-27: Tournament prizes, currency and weekly awards
 - **Asked by:** Mark (from FR-3)
 - **Status:** Needs design
 - **Why:** Tournaments (released in 0.28.0) have a winner and a trophy. Prizes and fun awards would give players more
