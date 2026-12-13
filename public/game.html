@@ -220,7 +220,7 @@
 </main>
 
 <script type="module">
-import { $, api, esc, initPage, ratingHtml, say, settingsList } from "/js/common.js";
+import { $, api, esc, initPage, ratingHtml, say, settingsList, tournamentTag } from "/js/common.js";
 import { boardChanged, setLive, startPlay } from "/js/play.js";
 import { mountGameChat } from "/js/chat.js";
 import { ask } from "/js/dialog.js";
@@ -275,6 +275,9 @@ async function load() {
   document.title = `${g.name} — Revolution Game`;
   $("title").textContent = g.name;
   $("subtitle").textContent = g.map.name;
+  // FR-3: which tournament this game is part of (load() can run more than once, so replace it).
+  document.querySelector(".tourney-tag")?.remove();
+  $("subtitle").insertAdjacentHTML("afterend", tournamentTag(g.tournament));
   $("status").innerHTML = badge(g);
   $("page").hidden = false;
   if (g.status === "lobby" || g.status === "starting") {

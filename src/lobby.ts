@@ -65,7 +65,24 @@ export function checkGameName(raw: unknown): string {
 const isOpenLobby = (g: GameRow) => g.status === "lobby" && !g.started_at && g.created_at > lobbyCutoff();
 
 /** The public description of a game, as one viewer sees it. */
-function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = false) {
+/** FR-3: the tournament a game belongs to (§17.5): shown in the games menu and on the game page. */
+export interface GameTournament { id: string; name: string; label: string }
+
+/** Tournament info for games that belong to one, by game id. */
+export async function tournamentsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<string, GameTournament>> {
+  const out = new Map<string, GameTournament>();
+  if (!gameIds.length) return out;
+  const { results } = await env.DB.prepare(
+    `SELECT s.game_id, t.id, t.name, g.name AS game_name FROM tournament_slots s
+       JOIN tournaments t ON t.id = s.tournament_id JOIN games g ON g.id = s.game_id
+      WHERE s.game_id IN (SELECT value FROM json_each(?))`,
+  ).bind(JSON.stringify(gameIds)).all<{ game_id: string; id: string; name: string; game_name: string }>();
+  // The game's name is "<tournament> · <label>".
+  for (const r of results) out.set(r.game_id, { id: r.id, name: r.name, label: r.game_name.slice(r.name.length).replace(/^ · /, "") });
+  return out;
+}
+
+function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = false, tournament: GameTournament | null = null) {
   const config = JSON.parse(g.config_json) as GameConfig;
   const hideNames = config.anonymous && g.status !== "finished";
   const mapId = g.map_id !== null ? Number(g.map_id) : config.map === "random" ? null : config.map;
@@ -110,6 +127,7 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = fals
     finishedAt: g.finished_at,
     expiresAt: g.status === "lobby" ? new Date(Date.parse(g.created_at) + LOBBY_LIFETIME_MS).toISOString() : null,
     turn,
+    tournament,
     you: {
       myTurn: waiting.includes(viewer.id),
       joined,
@@ -214,7 +232,8 @@ async function listGames(request: Request, env: LobbyEnv) {
     throw new HttpError(400, "view must be open or mine.");
   }
   const seats = await seatsFor(env, rows.map((g) => g.id));
-  return json({ games: rows.map((g) => describe(g, seats.get(g.id)!, me)) });
+  const tours = await tournamentsFor(env, rows.map((g) => g.id));
+  return json({ games: rows.map((g) => describe(g, seats.get(g.id)!, me, false, tours.get(g.id) ?? null)) });
 }
 
 async function createGame(request: Request, env: LobbyEnv) {
@@ -255,7 +274,8 @@ async function getGame(request: Request, env: LobbyEnv, id: string) {
   // FR-21: games won before celebrations existed have celebrate = 0 (migration 0015).
   const won = g.status === "finished" && g.winner_id !== null && g.celebrate !== 0;
   const seen = won && (await env.DB.prepare("SELECT 1 FROM game_celebrations WHERE game_id = ? AND player_id = ?").bind(id, me.id).first()) !== null;
-  return json({ game: describe(g, (await seatsFor(env, [id])).get(id)!, me, won && !seen) });
+  const tour = (await tournamentsFor(env, [id])).get(id) ?? null;
+  return json({ game: describe(g, (await seatsFor(env, [id])).get(id)!, me, won && !seen, tour) });
 }
 
 /** FR-21: this player has seen the celebration of a won game, so it doesn't play again on its own. */

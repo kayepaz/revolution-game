@@ -355,7 +355,7 @@ Players can see how many cards each opponent holds, but **not the card types or 
   - **Browser** alerts are notifications shown by the site itself, so they pop up while any Revolution Game page is open in a tab (even in the background), but not when the site is closed. Each browser has to allow them once (a button under the grid). With several tabs open, each alert shows once; nothing pops up in the tab you're looking at. They're not affected by "don't alert me while I'm active".
   - Below the grid, settings for all alerts: "don't alert me while I'm active" (email and ntfy only) and how many minutes before a timeout the inactivity alert comes.
 - **Preferences page:** name (read-only), change email (§2.3), alerts (above), blocked players, map colours (§13.3), sound pack (§13.2).
-- **Player stats:** games played, wins, losses, plus a leaderboard *(leaderboard not built yet)*. The leaderboard ranks players by an **Elo-style rating**, so beating stronger players counts for more; how it works for games of 3–10 players is still to be designed.
+- **Player stats:** games played, wins, losses, a **rating** and a **Leaderboard** (§13.4), and a trophy 🏆 for each tournament won (§17).
 
 ### 13.1 Messages and chat
 
@@ -404,6 +404,15 @@ One message system for the whole site. Every message belongs to a **channel**:
 - Troop numbers are black or white, whichever reads better on the badge's colour.
 - The preferences page shows each palette as a strip of all ten players (country tile and troop badge), with patterns and shapes when they're on, and saves as soon as a choice changes.
 
+### 13.4 Ratings and the Leaderboard
+
+- Every player has a **rating**, starting at **1500**, worked out with **pairwise Elo**. Each finished game counts as head-to-head results between every pair of its players: the winner beat everyone, and a player who went out later beat everyone who went out earlier. Going out means being knocked out, resigning, or being removed for skipping (or banned), whichever came first, so resigning counts as being knocked out at that moment.
+- For each pair, the expected score is 1 / (1 + 10^((their rating − yours) / 400)). A player's change is K / (players − 1) × the sum of (actual − expected) over their opponents, so a 10-player game doesn't count nine times over. **K is 40** for a player's first 10 rated games, then **20**.
+- **Every finished game is rated, tournament or not, except games that end with no winner.** A game is rated as it ends. Each player's game-end message says how their rating changed ("Your rating: 1500 → 1520 (+20)."), and so does the game-over panel.
+- **Leaderboard** (`/leaderboard.html`, in the top bar): players with at least **5 rated games** and one in the last **60 days**, highest rating first, with games, wins, win % and a line of their last 10 ratings. A player who stops playing drops off, keeping their rating, and comes back with their next rated game. Below 5 rated games, a rating shows with a "?" (provisional).
+- Ratings also show on the Players page (a sortable column) and beside names in lobbies and games. Anonymous games hide them until the game ends, since a rating could give a player away.
+- **Admins:** **Recalculate ratings** (admin page) works out every rating again by replaying every rated game in the order they finished; it also finds the places of games that finished before ratings existed, from each game's log. Deleting a finished game recalculates all ratings without it.
+
 ---
 
 ## 14. Team mode (placeholder)
@@ -446,3 +455,37 @@ Card names, pictures and default card values are in `src/maps.ts`. The pictures 
   - A **ChatHub** Durable Object per player holds the WebSockets of that player's open tabs, so their messages arrive instantly on every page. Messages themselves are stored in D1.
 - All game rules are enforced **server-side**. The client only sends intents, for example "attack X from Y with 3".
 - All randomness (dice, shuffles, random picks) happens **on the server** using a cryptographically secure RNG.
+
+---
+
+## 17. Tournaments
+
+Admin-organised tournaments (FR-3). The player-facing version of these rules is the **Tournament rules** page (`/tournament-rules.html`).
+
+### 17.1 Creating and signing up
+- An admin creates a tournament (Admin → Tournaments → Create a tournament) with a name, a description, a **format** (§17.3), a game or group size, a number of **places** that fits the format, a **sign-up deadline**, and **one set of game settings** used for every game. Tournament games are **never anonymous**. Creating it announces it to every player in their System messages.
+- Any player can sign up while sign-up is open, and leave again until it closes. Sign-ups are kept **in order**: the first *places* are in, the rest are the **waiting list**, which everyone can see. Leaving moves the waiting list up.
+- Admins can **extend sign-up**, **start early** (once enough have signed up for the smallest tournament that fits), or **cancel** a tournament that hasn't started.
+
+### 17.2 Starting
+- Sign-up closes at its deadline (checked every 5 minutes) or when an admin starts early.
+- If fewer players signed up than there are places, the tournament plays with **the most players that fit its format**, taken in sign-up order; the rest don't play (they're told). Elimination may use smaller games, down to the game settings' minimum players ("smallest game"), as long as every game in a round is the same size; a tie goes to bigger games. If not even the smallest tournament fits, it's **cancelled**.
+- Everyone who signed up gets a message saying whether they're in.
+
+### 17.3 Formats, seeding and moving on
+- **Seeding:** players are ranked by rating (§13.4) at the start, then sign-up order, and spread across first-round games or groups by snaking (1, 2, 3, 3, 2, 1, …), so the strongest start apart.
+- **Elimination:** games of the same size (*size*, *size*², … players). **Each game's winner goes through**; everyone else is out. A next-round game starts as soon as the games that feed it have finished. The final's winner wins the tournament.
+- **Round robin, everyone plays everyone:** every pair plays one 2-player game, all started together (at most 16 places). Most wins takes it.
+- **Round robin, groups then a final:** groups of the same size (2 to 10 groups) play everyone in their group in 2-player games; each group's best goes through to a **final game** with all the group winners.
+- **Ties** (round robin and groups, for first place): the games the tied players played against each other decide it; if they're still tied, they play a **playoff game** together, with the tournament's game settings.
+- A tournament game that ends with no winner counts as won by its best seed still in. If everyone else who'd play a next-round game has withdrawn, the player left goes through **without playing**.
+
+### 17.4 Tournament games, leaving
+- Tournament games are ordinary games (alerts, timers, skips and every rule), named "*Tournament* · Round 1, game 2" (or "Final", "Group A, game 3", "Playoff"), except that **as soon as only one active player is left, that player wins** (passive players don't have to be conquered). They're rated like any game (§13.4).
+- **Withdrawing** from a running tournament resigns all your unfinished games in it; you can't come back.
+
+### 17.5 Pages
+- **Tournaments** (`/tournaments.html`, in the top bar): open for sign-up, in progress, and finished (with winners), each with your status.
+- Each tournament's page (`/tournament.html?id=…`): format, dates, description, sign-up / leave / withdraw (and the admin buttons), the **standings** (a bracket for Elimination; a wins table per group for round robin, with each game), the players (sign-up order and waiting list before the start; seeds after), the **tournament log** (newest first, with links to games) and the game settings.
+- Tournament games are marked "🏆 Tournament game: *name* · *round*" in the games menu and on the game page, linking to the tournament.
+- Players get System messages when a tournament they signed up for starts, when they're knocked out, and when it's won. The winner gets a trophy 🏆 beside their name on the Leaderboard and Players page.

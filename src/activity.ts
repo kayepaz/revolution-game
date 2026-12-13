@@ -47,9 +47,10 @@ async function listPlayers(request: Request, env: AuthEnv) {
   if (!me) throw new HttpError(401, "Log in first.");
   const since = await activeSince(env);
   const { results } = await env.DB.prepare(
-    `SELECT id, name, last_active_at, games_played, wins, losses, rating, rated_games FROM players WHERE banned_at IS NULL
+    `SELECT id, name, last_active_at, games_played, wins, losses, rating, rated_games,
+            (SELECT COUNT(*) FROM tournaments t WHERE t.winner_id = players.id) AS trophies FROM players WHERE banned_at IS NULL
      ORDER BY (last_active_at > ?1) DESC, last_active_at DESC, name COLLATE NOCASE`,
-  ).bind(since).all<{ id: number; name: string; last_active_at: string | null; games_played: number; wins: number; losses: number; rating: number; rated_games: number }>();
+  ).bind(since).all<{ id: number; name: string; last_active_at: string | null; games_played: number; wins: number; losses: number; rating: number; rated_games: number; trophies: number }>();
   return json({
     activeMinutes: await activeMinutes(env),
     players: results.map((p) => ({
@@ -64,6 +65,7 @@ async function listPlayers(request: Request, env: AuthEnv) {
       lost: p.losses,
       rating: Math.round(p.rating),
       provisional: p.rated_games < LEADERBOARD_MIN_GAMES, // FR-7: shown with a "?"
+      trophies: p.trophies, // FR-3: tournaments won
     })),
   });
 }
@@ -77,10 +79,11 @@ async function leaderboard(request: Request, env: AuthEnv) {
   if (!me) throw new HttpError(401, "Log in first.");
   const since = new Date(Date.now() - LEADERBOARD_ACTIVE_DAYS * 86_400_000).toISOString();
   const { results } = await env.DB.prepare(
-    `SELECT id, name, rating, rated_games, games_played, wins, last_rated_at FROM players
+    `SELECT id, name, rating, rated_games, games_played, wins, last_rated_at,
+            (SELECT COUNT(*) FROM tournaments t WHERE t.winner_id = players.id) AS trophies FROM players
       WHERE banned_at IS NULL AND rated_games >= ? AND last_rated_at >= ?
       ORDER BY rating DESC, name COLLATE NOCASE`,
-  ).bind(LEADERBOARD_MIN_GAMES, since).all<{ id: number; name: string; rating: number; rated_games: number; games_played: number; wins: number; last_rated_at: string }>();
+  ).bind(LEADERBOARD_MIN_GAMES, since).all<{ id: number; name: string; rating: number; rated_games: number; games_played: number; wins: number; last_rated_at: string; trophies: number }>();
   const ids = results.map((r) => r.id);
   const { results: hist } = ids.length ? await env.DB.prepare(
     `SELECT player_id, after FROM (
@@ -96,7 +99,7 @@ async function leaderboard(request: Request, env: AuthEnv) {
     activeDays: LEADERBOARD_ACTIVE_DAYS,
     players: results.map((p, i) => ({
       rank: i + 1, id: p.id, name: p.name, me: p.id === me.id, rating: Math.round(p.rating),
-      ratedGames: p.rated_games, played: p.games_played, won: p.wins, history: history.get(p.id) ?? [],
+      ratedGames: p.rated_games, played: p.games_played, won: p.wins, history: history.get(p.id) ?? [], trophies: p.trophies,
     })),
     you: mine ? { rating: Math.round(mine.rating), ratedGames: mine.rated_games, lastRatedAt: mine.last_rated_at } : null,
   });

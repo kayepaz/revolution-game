@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-26
+**Next number:** FR-27
 
 ### Template
 
@@ -85,21 +85,16 @@ When a feature is released it's removed from this list and appears on the
 
 ## Planned
 
-### FR-3: Quick tournaments with weekly winners and prizes
-- **Asked by:** Mark
+### FR-26: Tournament prizes, currency and weekly awards
+- **Asked by:** Mark (from FR-3)
 - **Status:** Needs design
-- **Why:** New players arrive excited. A tournament they can join straight away, and see themselves move up
-  in every day, keeps that excitement going, where a long tournament made of whole games would take too long.
+- **Why:** Tournaments (released in 0.28.0) have a winner and a trophy. Prizes and fun awards would give players more
+  to play for.
 - **Details (ideas so far):**
-  - Available right away, so new players can take part from day one.
-  - Quick to finish rather than a long commitment. A series of regular games is probably too slow.
-  - Progress you can see in the rankings every day: perhaps a score earned from individual turns in your games.
-  - Rotates weekly or every two weeks, with a winner each time.
-  - Some kind of in-game currency or prize for winners.
+  - Some kind of in-game currency or prize for tournament winners.
   - Weekly awards, for example: luckiest dice, unluckiest dice, most countries taken per turn on average.
-- **To work out:** exactly how turns are scored; which games count (all games, or tournament games only);
-  how to stop it being gamed (for example by players feeding each other easy wins); what the currency or prize
-  is and what it can be used for.
+- **To work out:** what the currency or prize is and what it can be used for; how awards are worked out and shown;
+  how to stop them being gamed.
 
 ### FR-12: Animist, an AI strategy advisor (bring your own API key)
 - **Asked by:** Kaye
@@ -119,14 +114,6 @@ When a feature is released it's removed from this list and appears on the
     *name of provider*". It's a link that opens the exact data that was sent.
 - **To work out:** which AI labs count as compatible; how API keys are stored safely (never shown again or sent
   to anyone but that AI lab); whether the "Uses AI" bubble shows in anonymous games, where players' names are hidden.
-
-### FR-7: Leaderboard with ratings
-- **Status:** Needs design
-- **Why:** Wins and losses alone don't show who's strongest. A rating rewards beating strong players.
-- **Details:** An Elo-style rating for every player, updated when a game ends, on a leaderboard page and in the
-  Players list. To work out: how ratings change in games of 3–10 players (one idea: treat each finished game as
-  head-to-head results between every pair of players, where the winner beats everyone and players knocked out
-  later beat those knocked out earlier).
 
 ### FR-8: Open sign-up to everyone
 - **Status:** Planned

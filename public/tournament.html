@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tournament — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/preview-banner.js" defer></script>
+  <script src="/js/footer.js" defer></script>
+  <style>
+    main { max-width:68rem; }
+    .lead { color:var(--muted); margin:-.3rem 0 .8rem; }
+    .desc { white-space:pre-wrap; margin:.2rem 0 1rem; }
+    .champion { font:700 1.3rem Georgia, serif; color:#ffd25e; margin:.4rem 0 1rem; }
+    .row.admin { border:1px dashed var(--line); border-radius:8px; padding:.6rem .8rem; align-items:center; }
+    .row.admin input { width:auto; }
+    section.panel { margin-top:1rem; }
+    /* The bracket: one column per round, games spread down each column (§17.5). */
+    .bracket { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(13rem, 1fr); gap:1rem; overflow-x:auto; padding-bottom:.4rem; }
+    .bracket .col { display:flex; flex-direction:column; gap:.4rem; }
+    .bracket .stack { flex:1; display:flex; flex-direction:column; justify-content:space-around; gap:.7rem; }
+    .bracket .col > h3 { margin:0 0 .2rem; font:600 .75rem system-ui, sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+    .games { display:grid; grid-template-columns:repeat(auto-fill, minmax(13rem, 1fr)); gap:.7rem; }
+    .tgame { border:1px solid var(--line); border-radius:8px; padding:.5rem .65rem; background:var(--field); font-size:.9rem; }
+    .tgame.playing { border-color:var(--warn); }
+    .tgame.mine { box-shadow:inset 3px 0 0 var(--accent); }
+    .tgame .label { font:600 .75rem system-ui, sans-serif; color:var(--muted); display:flex; justify-content:space-between; gap:.5rem; }
+    .tgame ul { list-style:none; padding:0; margin:.3rem 0; }
+    .tgame li { display:flex; justify-content:space-between; gap:.4rem; }
+    .tgame li.won { font-weight:700; color:#ffd25e; }
+    .tgame li.lost { color:var(--muted); text-decoration:line-through; text-decoration-color:#ffffff40; }
+    .tgame .foot { font-size:.78rem; color:var(--muted); }
+    .tbd { color:var(--muted); font-style:italic; }
+    table { width:100%; border-collapse:collapse; font-size:.92rem; }
+    th, td { padding:.45rem .5rem; border-bottom:1px solid var(--line); text-align:left; }
+    th { font:600 .72rem system-ui, sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+    td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+    tr.me td { background:#ffffff08; }
+    .bar { display:inline-block; height:.5rem; background:var(--accent); border-radius:999px; vertical-align:middle; margin-right:.4rem; }
+    .chip { font:600 .72rem system-ui, sans-serif; border:1px solid var(--line); border-radius:999px; padding:0 .45rem; color:var(--muted); white-space:nowrap; }
+    .chip.in, .chip.playing { color:var(--ok); border-color:currentColor; }
+    .chip.winner { color:#ffd25e; border-color:currentColor; }
+    .chip.waiting { color:var(--warn); border-color:currentColor; }
+    .entries { list-style:none; padding:0; margin:0; columns:2 16rem; column-gap:1.5rem; }
+    .entries li { break-inside:avoid; display:flex; justify-content:space-between; gap:.5rem; padding:.3rem 0; border-bottom:1px solid var(--line); }
+    .tlog { list-style:none; padding:0; margin:0; max-height:28rem; overflow:auto; }
+    .tlog li { display:grid; grid-template-columns:9.5rem 1fr; gap:.6rem; padding:.35rem 0; border-bottom:1px solid var(--line); font-size:.9rem; }
+    .tlog time { color:var(--muted); font-size:.8rem; }
+    .two { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+    @media (max-width:760px) { .two { grid-template-columns:1fr; } .tlog li { grid-template-columns:1fr; gap:0; } }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <p class="small" style="margin:0 0 .4rem"><a href="/tournaments.html">← All tournaments</a></p>
+  <h1 id="name">Tournament</h1>
+  <p class="lead" id="lead"></p>
+  <p class="champion" id="champion" hidden></p>
+  <p class="desc" id="desc"></p>
+  <p class="msg" id="msg" role="status"></p>
+  <div class="row" id="actions"></div>
+  <div class="row admin" id="admin" hidden></div>
+
+  <section class="panel" id="standings-panel" hidden>
+    <h2 id="standings-title">Standings</h2>
+    <div id="standings"></div>
+  </section>
+
+  <div class="two">
+    <section class="panel">
+      <h2>Players</h2>
+      <p class="small muted" id="entries-note"></p>
+      <ul class="entries" id="entries"></ul>
+    </section>
+    <section class="panel">
+      <h2>Tournament log</h2>
+      <ol class="tlog" id="log" reversed></ol>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>Game settings</h2>
+    <p class="small muted">Every game in this tournament uses these. Tournament games are never anonymous, and the last player standing wins. <a href="/tournament-rules.html">Tournament rules</a></p>
+    <div id="settings"></div>
+  </section>
+</main>
+
+<script type="module">
+import { $, api, esc, initPage, say, settingsList } from "/js/common.js";
+import { ask } from "/js/dialog.js";
+
+const id = new URLSearchParams(location.search).get("id");
+const FORMAT = { elimination: "Elimination", round_robin: "Round robin: everyone plays everyone", groups: "Round robin: groups, then a final" };
+const STATUS = { in: "In", waiting: "Waiting list", playing: "Playing", out: "Out", withdrawn: "Withdrew", not_placed: "No place", winner: "🏆 Winner" };
+const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+let maps = [], me = null;
+
+/** One game: its players (winner highlighted), and where it stands. */
+function gameBox(g, t) {
+  const mine = g.players.some((p) => p.id === me);
+  const players = g.players.length
+    ? `<ul>${g.players.map((p) => `<li class="${g.winner ? (g.winner.id === p.id ? "won" : "lost") : ""}"><span>${g.winner?.id === p.id ? "🏆 " : ""}${esc(p.name)}</span></li>`).join("")}</ul>`
+    : `<p class="tbd">${t.format === "groups" && g.kind === "final" ? "The group winners" : "Winners of the games before"}</p>`;
+  const foot = g.status === "done" ? (g.gameId ? `<a href="/game.html?id=${g.gameId}">See the game</a>` : g.winner ? "Went through without playing" : "Nobody was left to play")
+    : g.status === "playing" ? `${g.waitingOn.length ? `Waiting on ${esc(g.waitingOn.join(", "))} · ` : ""}<a href="/game.html?id=${g.gameId}">${mine ? "Play" : "Watch"}</a>`
+    : "Not started yet";
+  return `<div class="tgame ${g.status}${mine ? " mine" : ""}"><div class="label"><span>${esc(g.label)}</span>${g.status === "playing" ? "<span>Playing</span>" : ""}</div>${players}<div class="foot">${foot}</div></div>`;
+}
+
+function bracket(r) {
+  const t = r.tournament, rounds = t.rounds;
+  const cols = [];
+  for (let n = 1; n <= rounds; n++) {
+    const games = r.games.filter((g) => g.round === n);
+    cols.push(`<div class="col"><h3>${n === rounds ? "Final" : `Round ${n}`}</h3><div class="stack">${games.map((g) => gameBox(g, t)).join("")}</div></div>`);
+  }
+  if (t.winner) cols.push(`<div class="col"><h3>Winner</h3><div class="stack"><div class="tgame done"><ul><li class="won"><span>🏆 ${esc(t.winner)}</span></li></ul></div></div></div>`);
+  return `<div class="bracket" role="group" aria-label="Bracket">${cols.join("")}</div>`;
+}
+
+function tables(r) {
+  const t = r.tournament;
+  return r.standings.map((s) => {
+    const most = Math.max(1, ...s.rows.map((x) => x.played));
+    const games = r.games.filter((g) => g.kind !== "final" && (!s.group || g.group === s.group));
+    return `${s.group ? `<h3>Group ${s.group}</h3>` : ""}
+      <table><thead><tr><th>#</th><th>Player</th><th class="num">Wins</th><th class="num">Played</th><th></th></tr></thead><tbody>
+      ${s.rows.map((x, i) => `<tr class="${x.id === me ? "me" : ""}"><td>${i + 1}</td><td>${esc(x.name)}</td><td class="num"><span class="bar" style="width:${(x.wins / most) * 4}rem" aria-hidden="true"></span>${x.wins}</td>
+        <td class="num">${x.played}</td><td>${x.status && x.status !== "playing" ? `<span class="chip ${x.status}">${STATUS[x.status] ?? x.status}</span>` : ""}</td></tr>`).join("")}
+      </tbody></table>
+      <details${games.some((g) => g.status === "playing" && g.players.some((p) => p.id === me)) ? " open" : ""} style="margin:.6rem 0 1rem"><summary>${games.length} ${games.length === 1 ? "game" : "games"}</summary>
+        <div class="games" style="margin-top:.5rem">${games.map((g) => gameBox(g, t)).join("")}</div></details>`;
+  }).join("") + (t.format === "groups" ? `<h3>Final</h3><div class="games">${r.games.filter((g) => g.kind === "final").map((g) => gameBox(g, t)).join("")}</div>` : "");
+}
+
+async function load() {
+  const r = await api(`/api/tournaments/${encodeURIComponent(id)}`);
+  const t = r.tournament;
+  me = r.entries.find((e) => e.me)?.id ?? null;
+  document.title = `${t.name} — Revolution Game`;
+  $("name").textContent = t.name;
+  const fmt = `${FORMAT[t.format]}${t.format === "elimination" ? `, games of ${t.tableSize ?? t.size}` : t.format === "groups" ? `, groups of ${t.size}` : ""}`;
+  $("lead").textContent = t.status === "signup" ? `${fmt} · ${t.places} places · sign-up closes ${when(t.signupClosesAt)}`
+    : t.status === "running" ? `${fmt} · ${t.players} players · started ${when(t.startedAt)}`
+    : t.status === "cancelled" ? `${fmt} · cancelled` : `${fmt} · ${t.players} players · ended ${when(t.finishedAt)}`;
+  $("champion").hidden = !t.winner;
+  $("champion").textContent = t.winner ? `🏆 ${t.winner} won the tournament!` : "";
+  $("desc").textContent = t.description;
+
+  // What you can do.
+  const y = r.you;
+  $("actions").innerHTML = [
+    y.status ? `<span>${y.status === "waiting" ? `You're on the waiting list (number ${r.entries.find((e) => e.me).waitingPosition}).` : y.status === "in" ? "You're signed up and have a place." : `You: <span class="chip ${y.status}">${STATUS[y.status] ?? y.status}</span>`}</span>` : "",
+    y.canSignUp ? `<button class="btn primary" data-do="signup">Sign up</button>` : "",
+    y.canLeave ? `<button class="btn" data-do="leave">Leave</button>` : "",
+    y.canWithdraw ? `<button class="btn danger" data-do="withdraw">Withdraw</button>` : "",
+  ].join("");
+  $("admin").hidden = !(y.isAdmin && t.status === "signup");
+  if (y.isAdmin && t.status === "signup" && !$("admin").dataset.ready) {
+    const d = new Date(Date.parse(t.signupClosesAt) + 86_400_000);
+    $("admin").innerHTML = `<strong>Admin:</strong>
+      <label>Sign-up closes <input type="datetime-local" id="extend-at" value="${new Date(d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)}"></label>
+      <button class="btn" data-do="extend">Extend sign-up</button>
+      <button class="btn" data-do="start">Start now</button>
+      <button class="btn danger" data-do="cancel">Cancel tournament</button>`;
+    $("admin").dataset.ready = "1";
+  }
+
+  // Standings: a bracket for elimination, tables for round robin (§17.5).
+  $("standings-panel").hidden = t.status === "signup" || (t.status === "cancelled" && !r.games.length);
+  $("standings-title").textContent = t.format === "elimination" ? "Bracket" : "Standings";
+  if (!$("standings-panel").hidden) {
+    const open = [...$("standings").querySelectorAll("details")].map((d) => d.open);
+    $("standings").innerHTML = t.format === "elimination" ? bracket(r) : tables(r);
+    $("standings").querySelectorAll("details").forEach((d, i) => { if (open[i] !== undefined) d.open = open[i]; });
+  }
+
+  // Players, in sign-up order before the start; by seed after.
+  const list = t.status === "signup" ? r.entries : [...r.entries].sort((a, b) => (a.seed ?? 999) - (b.seed ?? 999));
+  const waiting = r.entries.filter((e) => e.status === "waiting").length;
+  $("entries-note").textContent = t.status === "signup"
+    ? `${r.entries.length} signed up for ${t.places} places${waiting ? `; ${waiting} on the waiting list, in order` : ""}. If someone with a place leaves, the first on the waiting list takes it.`
+    : "Seeded by rating at the start: 1 is the highest.";
+  $("entries").innerHTML = list.map((e) => `<li${e.me ? ' class="me"' : ""}><span>${e.seed ? `<span class="muted small">${e.seed}.</span> ` : ""}${esc(e.name)}${e.me ? ' <span class="muted small">(you)</span>' : ""}
+      <span class="muted small">${e.rating}${e.group ? ` · Group ${e.group}` : ""}</span></span>
+      <span class="chip ${e.status}">${e.status === "waiting" ? `Waiting #${e.waitingPosition}` : STATUS[e.status] ?? e.status}</span></li>`).join("")
+    || `<li class="muted">Nobody yet.</li>`;
+
+  $("log").innerHTML = r.log.map((l) => `<li><time datetime="${l.at}">${when(l.at)}</time><span>${esc(l.text)}${l.gameId ? ` <a href="/game.html?id=${l.gameId}">Game</a>` : ""}</span></li>`).join("");
+  const mapName = t.config.map === "random" ? "Random" : maps.find((m) => m.id === t.config.map)?.name ?? "Unknown";
+  $("settings").innerHTML = settingsList({ ...t.config, minPlayers: t.format === "elimination" ? t.config.minPlayers : 2, maxPlayers: t.format === "elimination" ? (t.tableSize ?? t.size) : 2 }, mapName);
+}
+
+document.addEventListener("click", async (e) => {
+  const d = e.target.closest("[data-do]")?.dataset.do;
+  if (!d) return;
+  const btn = e.target.closest("button");
+  try {
+    if (d === "withdraw" && !(await ask("Withdraw from the tournament?", "This resigns all your unfinished games in it. You can't come back.", { ok: "Withdraw", danger: true }))) return;
+    if (d === "cancel" && !(await ask("Cancel this tournament?", "Everyone who signed up gets a message. It can't be undone.", { ok: "Cancel tournament", cancel: "Keep it", danger: true }))) return;
+    if (d === "start" && !(await ask("Start it now?", "Sign-up closes now, and the tournament starts with the most players that fit.", { ok: "Start now" }))) return;
+    btn.disabled = true;
+    if (["signup", "leave", "withdraw"].includes(d)) await api(`/api/tournaments/${encodeURIComponent(id)}/${d}`, {});
+    else {
+      const body = d === "extend" ? { signupClosesAt: new Date($("extend-at").value).toISOString() } : {};
+      await api(`/api/admin/tournaments/${encodeURIComponent(id)}/${d}`, body);
+      $("admin").dataset.ready = "";
+    }
+    say("msg", { signup: "You're signed up.", leave: "You've left the tournament.", withdraw: "You've withdrawn.", extend: "Sign-up extended.", start: "The tournament has started.", cancel: "The tournament was cancelled." }[d], "ok");
+    await load();
+  } catch (err) { say("msg", err.message, "error"); }
+  finally { if (btn) btn.disabled = false; }
+});
+
+await initPage("tournaments");
+maps = (await api("/api/maps")).maps;
+await load().catch((err) => say("msg", err.message, "error"));
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 30_000);
+</script>
+</body>
+</html>
