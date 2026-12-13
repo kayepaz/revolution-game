@@ -34,6 +34,11 @@ export interface GameConfig {
   startingCards: number;
   /** FR-19 (§9): after a knockout, the eliminator may cash any sets straight away. Older games lack it (= off). */
   cashAfterKnockout: boolean;
+  /**
+   * FR-3 (§17.4): tournament games end as soon as only one active player is left, who wins. Set only by
+   * tournaments, never from the create-game form.
+   */
+  lastStandingWins?: boolean;
   fog: Fog;
   anonymous: boolean;
   noSpectatorsUntilFinished: boolean;

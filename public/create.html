@@ -23,12 +23,35 @@
   <p class="muted">Settings are locked once the game is created, so everyone who joins plays by exactly what they see.</p>
 
   <form id="form" novalidate>
+    <!-- FR-3: admins create tournaments with this same form (create.html?tournament=1). -->
+    <section class="panel" id="tournament-section" hidden>
+      <h2>Tournament</h2>
+      <label class="field"><span>Tournament name</span>
+        <input type="text" name="tournamentName" minlength="3" maxlength="60" autocomplete="off" placeholder="e.g. Winter Cup"></label>
+      <label class="field"><span>Description</span>
+        <textarea name="description" rows="3" maxlength="2000" placeholder="Shown on the tournament's page and in the announcement (optional)"></textarea></label>
+      <label class="field"><span>Format</span>
+        <div class="seg">
+          <label><input type="radio" name="format" value="elimination" checked>Elimination</label>
+          <label><input type="radio" name="format" value="round_robin">Round robin: everyone plays everyone</label>
+          <label><input type="radio" name="format" value="groups">Round robin: groups, then a final</label>
+        </div>
+      </label>
+      <p class="hint" id="format-hint"></p>
+      <div class="grid3">
+        <label class="field" id="size-field"><span id="size-label">Players per game</span><input type="number" name="size" min="2" max="10" step="1" value="4"></label>
+        <label class="field"><span>Places</span><input type="number" name="places" min="2" max="256" step="1" value="16"></label>
+        <label class="field"><span>Sign-up closes</span><input type="datetime-local" name="signupClosesAt"></label>
+      </div>
+      <p class="hint" id="places-hint"></p>
+    </section>
+
     <section class="panel">
-      <h2>Basics</h2>
-      <label class="field"><span>Game name</span>
+      <h2 id="basics-title">Basics</h2>
+      <label class="field" id="name-field"><span>Game name</span>
         <input type="text" name="name" id="name" minlength="3" maxlength="40" required autocomplete="off" placeholder="e.g. Friday night conquest"></label>
-      <p class="hint">3–40 characters. Everyone sees it in the games list, and it can't be changed later.</p>
-      <label class="field"><span>Style</span>
+      <p class="hint" id="name-hint">3–40 characters. Everyone sees it in the games list, and it can't be changed later.</p>
+      <label class="field" id="style-field"><span>Style</span>
         <div class="seg">
           <label><input type="radio" name="style" value="single" checked>Single</label>
           <label title="Coming later"><input type="radio" name="style" value="team" disabled>Team (coming later)</label>
@@ -37,11 +60,11 @@
       <label class="field"><span>Map</span><select name="map" id="map"></select></label>
       <p class="hint" id="map-hint"></p>
       <div class="cards" id="map-cards" style="margin-top:.6rem"></div>
-      <div class="grid2">
-        <label class="field"><span>Min players</span><select name="minPlayers" id="minPlayers"></select></label>
-        <label class="field"><span>Max players</span><select name="maxPlayers" id="maxPlayers"></select></label>
+      <div class="grid2" id="players-fields">
+        <label class="field"><span id="min-label">Min players</span><select name="minPlayers" id="minPlayers"></select></label>
+        <label class="field" id="max-field"><span>Max players</span><select name="maxPlayers" id="maxPlayers"></select></label>
       </div>
-      <p class="hint">The game starts when all max seats fill. Once min players have joined, you can start it early.</p>
+      <p class="hint" id="players-hint">The game starts when all max seats fill. Once min players have joined, you can start it early.</p>
       <label class="field"><span>Countries</span>
         <div class="seg">
           <label><input type="radio" name="assignment" value="deal" checked>Random deal</label>
@@ -115,7 +138,7 @@
         </div>
       </label>
       <p class="hint" id="fog-hint"></p>
-      <label class="check"><input type="checkbox" name="anonymous">
+      <label class="check" id="anonymous-field"><input type="checkbox" name="anonymous">
         <span>Anonymous<small>Everyone shows as "Player 1", "Player 2"… until the game ends.</small></span></label>
       <label class="check"><input type="checkbox" name="noSpectatorsUntilFinished">
         <span>No spectators until finished<small>Only players can watch while the game is on.</small></span></label>
@@ -132,7 +155,9 @@
 <script type="module">
 import { $, api, esc, initPage, say, setValues, duration } from "/js/common.js";
 
-await initPage("create");
+// FR-3: admins create tournaments with this form: create.html?tournament=1.
+const tournament = new URLSearchParams(location.search).has("tournament");
+await initPage(tournament ? "admin" : "create");
 const { maps, defaults } = await api("/api/maps");
 const form = $("form");
 const f = (name) => form.elements[name];
@@ -196,9 +221,50 @@ function update() {
     full: "Players only see countries they own and their neighbours, and only the outline of other players' turns in the game log." }[fog];
 }
 
+// ---- tournament mode (FR-3)
+const PLACE_MAX = { elimination: 256, round_robin: 16, groups: 100 };
+function placeSizes() {
+  const fmt = radio("format"), size = Number(f("size").value);
+  if (fmt === "round_robin") return "2 to 16 players. Every pair plays one 2-player game.";
+  if (!(size >= 2 && size <= 10)) return "";
+  if (fmt === "groups") return `A multiple of ${size}, for 2 to 10 groups: ${Array.from({ length: 9 }, (_, i) => size * (i + 2)).join(", ")}.`;
+  const out = []; for (let n = size; n <= PLACE_MAX.elimination; n *= size) out.push(n);
+  return `Places that fit games of ${size}: ${out.join(", ")}.`;
+}
+function updateTournament() {
+  if (!tournament) return;
+  const fmt = radio("format");
+  $("size-field").hidden = fmt === "round_robin";
+  $("size-label").textContent = fmt === "groups" ? "Players per group" : "Players per game";
+  $("min-label").textContent = "Smallest game if places don't fill";
+  $("players-fields").hidden = fmt !== "elimination";
+  $("format-hint").textContent = {
+    elimination: "Each game's winner goes through to the next round, until the final.",
+    round_robin: "Everyone plays everyone in 2-player games; most wins takes it. Ties: head-to-head, then a playoff.",
+    groups: "Groups play everyone in their group in 2-player games; each group's best goes through to a final game.",
+  }[fmt];
+  $("places-hint").textContent = `${placeSizes()} If fewer sign up, it plays with the most that fit; the rest wait.`;
+}
+if (tournament) {
+  document.title = "Create a tournament — Revolution Game";
+  document.querySelector("h1").textContent = "Create a tournament";
+  document.querySelector("main > p.muted").textContent = "Every game in the tournament uses these game settings. Tournament games are never anonymous, and the last player standing wins.";
+  $("tournament-section").hidden = false;
+  for (const id of ["name-field", "name-hint", "style-field", "max-field", "players-hint", "anonymous-field"]) $(id).hidden = true;
+  $("basics-title").textContent = "Game settings";
+  $("create").textContent = "Create tournament";
+  document.querySelector('a.btn.big[href="/menu.html"]').href = "/admin.html";
+  // Sign-up closes a week from now by default, on the hour.
+  const d = new Date(Date.now() + 7 * 86_400_000); d.setMinutes(0, 0, 0);
+  f("signupClosesAt").value = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  form.addEventListener("input", updateTournament);
+  form.addEventListener("change", updateTournament);
+}
+
 fill(defaults);
 playerOptions();
 update();
+updateTournament();
 
 f("map").addEventListener("change", () => { fill(cardDefaults()); playerOptions(); update(); });
 form.addEventListener("input", update);
@@ -211,7 +277,7 @@ form.addEventListener("change", (e) => {
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const name = f("name").value.replace(/\s+/g, " ").trim();
-  if (name.length < 3) { say("msg", "Give the game a name of 3–40 characters.", "error"); f("name").focus(); return; }
+  if (!tournament && name.length < 3) { say("msg", "Give the game a name of 3–40 characters.", "error"); f("name").focus(); return; }
   const body = { name, map: f("map").value === "random" ? "random" : Number(f("map").value) };
   for (const k of Object.keys(defaults)) {
     if (k === "map" || k === "style") continue;
@@ -220,6 +286,18 @@ form.addEventListener("submit", async (e) => {
     body[k] = el instanceof RadioNodeList ? radio(k) : el.type === "checkbox" ? el.checked : el.tagName === "SELECT" || el.type === "number" ? Number(el.value) : el.value;
   }
   $("create").disabled = true; say("msg", "");
+  if (tournament) {
+    const closes = new Date(f("signupClosesAt").value); // the admin's local time
+    Object.assign(body, {
+      tournamentName: f("tournamentName").value, description: f("description").value, format: radio("format"),
+      size: Number(f("size").value), places: Number(f("places").value), signupClosesAt: isNaN(closes) ? "" : closes.toISOString(),
+    });
+    try {
+      const r = await api("/api/admin/tournaments", body);
+      location.href = `/tournament.html?id=${r.id}`;
+    } catch (err) { say("msg", err.message, "error"); $("create").disabled = false; }
+    return;
+  }
   try {
     const r = await api("/api/games", body);
     location.href = `/game.html?id=${r.game.id}`;
