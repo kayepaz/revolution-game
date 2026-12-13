@@ -219,17 +219,29 @@ async function listGames(request: Request, env: LobbyEnv) {
     )
       .bind(lobbyCutoff(), me.id)
       .all<GameRow>());
-  } else if (view === "mine") {
+  } else if (view === "mine" || view === "all") {
+    // FR-26: the games page's filters. who: your games (view=mine) or every game (view=all);
+    // when: current (lobbies and running games), finished, or all; tournament: one tournament's games.
+    const q = new URL(request.url).searchParams;
+    const when = q.get("when") ?? "all";
+    if (!["current", "finished", "all"].includes(when)) throw new HttpError(400, "when must be current, finished or all.");
+    const tournament = q.get("tournament") || null;
+    const statuses = when === "current" ? "g.status = 'active' OR (g.status = 'lobby' AND g.created_at > ?2)"
+      : when === "finished" ? "g.status = 'finished' AND ?2 IS NOT NULL"
+      : "g.status IN ('active', 'finished') OR (g.status = 'lobby' AND g.created_at > ?2)";
     ({ results: rows } = await env.DB.prepare(
-      `SELECT g.* FROM games g JOIN game_players gp ON gp.game_id = g.id AND gp.player_id = ?
-       WHERE g.status IN ('active', 'finished') OR (g.status = 'lobby' AND g.created_at > ?)
-       ORDER BY CASE g.status WHEN 'active' THEN 0 WHEN 'lobby' THEN 1 ELSE 2 END, COALESCE(g.started_at, g.created_at) DESC
+      `SELECT g.* FROM games g
+       WHERE (${statuses})
+         AND (?3 = 'all' OR EXISTS (SELECT 1 FROM game_players gp WHERE gp.game_id = g.id AND gp.player_id = ?1))
+         AND (?4 IS NULL OR EXISTS (SELECT 1 FROM tournament_slots s WHERE s.game_id = g.id AND s.tournament_id = ?4))
+       ORDER BY CASE g.status WHEN 'active' THEN 0 WHEN 'lobby' THEN 1 ELSE 2 END,
+                CASE WHEN g.status = 'finished' THEN g.finished_at END DESC, COALESCE(g.started_at, g.created_at) DESC
        LIMIT 100`,
     )
-      .bind(me.id, lobbyCutoff())
+      .bind(me.id, lobbyCutoff(), view, tournament)
       .all<GameRow>());
   } else {
-    throw new HttpError(400, "view must be open or mine.");
+    throw new HttpError(400, "view must be open, mine or all.");
   }
   const seats = await seatsFor(env, rows.map((g) => g.id));
   const tours = await tournamentsFor(env, rows.map((g) => g.id));

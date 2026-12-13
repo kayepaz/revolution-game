@@ -70,6 +70,12 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   ok(alarms.get(g) === undefined, 'no alarm after the end');
   await settle(); ok(emails.splice(0).length >= 1, 'game-end emails');
   r = await call('Kaye', 'GET', '/api/games?view=mine'); ok(r[1].games.find((x) => x.id === g).status === 'finished', 'menu shows finished');
+  // FR-26: the games page's filters.
+  ok(!(await call('Kaye', 'GET', '/api/games?view=mine&when=current'))[1].games.some((x) => x.id === g), 'current: not the finished game');
+  ok((await call('Kaye', 'GET', '/api/games?view=mine&when=finished'))[1].games.every((x) => x.status === 'finished'), 'finished only');
+  ok((await call('Kaye', 'GET', '/api/games?view=all&when=all'))[1].games.some((x) => x.id === g), 'all games includes it');
+  ok((await call('Kaye', 'GET', '/api/games?view=all&when=all&tournament=nosuchtourney'))[1].games.length === 0, 'tournament filter');
+  ok((await call('Kaye', 'GET', '/api/games?view=mine&when=soon'))[0] === 400, 'bad filter refused');
 
   // ---------------------------------------------------------------- full game to a winner, fog on, via API
   r = await call('Kaye', 'POST', '/api/games', { name: 'Fight to the end', map: 3, minPlayers: 2, maxPlayers: 2, fog: 'full', attacksPerTurn: 100, startingTroops: 1 });

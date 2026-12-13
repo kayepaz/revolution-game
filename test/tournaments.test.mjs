@@ -82,6 +82,8 @@ test("elimination: sign-up, waiting list, start early, rounds, final, winner", a
   ok(v.entries.find((e) => e.status === "winner")?.id === final[0].players[1].id, "winner marked");
   ok(v.log.some((l) => /won the tournament/.test(l.text)) && v.log.some((l) => /Round 1, game 2: .* won/.test(l.text)), "tournament log");
   ok(w.sql.prepare("SELECT COUNT(*) AS n FROM rating_changes").get().n === 6, "tournament games are rated");
+  const tg = (await w.call("Mark", "GET", `/api/games?view=all&when=all&tournament=${id}`))[1].games;
+  ok(tg.length === 3 && tg.every((g) => g.tournament?.id === id), "games filter: one tournament's games");
   void ids;
 });
 

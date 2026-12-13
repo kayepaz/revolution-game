@@ -32,6 +32,10 @@ function fmtTime(iso) {
 
 /** Text with links made clickable and line breaks kept. */
 const textHtml = (s) => esc(s).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)"']/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`).replace(/\n/g, "<br>");
+// FR-28: System messages can end with a page on this site, like "/tournament.html?id=…": show it as a link.
+const SITE_PAGES = { "/tournament.html": "Open the tournament", "/tournaments.html": "Tournaments", "/changes.html": "Changes", "/leaderboard.html": "Leaderboard" };
+const systemHtml = (s) => textHtml(s).replace(/(^|\s)(\/[a-z-]+\.html)(\?[\w=&%.;-]*)?(?=[\s.,;!?)]|$)/g, (all, pre, page, query = "") =>
+  `${pre}<a href="${page}${query}">${SITE_PAGES[page] ?? `${page}${query}`}</a>`);
 
 /** One line: [Channel] time  Name: text. Own messages get Edit / Delete, admins can delete any. */
 function lineHtml(m, { showChannel }) {
@@ -42,7 +46,7 @@ function lineHtml(m, { showChannel }) {
     : `<button type="button" class="who" data-dm='${esc(JSON.stringify(m.author.id ? { player: m.author.id } : { game: c?.gameId, slot: m.author.slot }))}' title="Message ${esc(m.author.name)}">${esc(m.author.name)}</button>: `;
   const body = m.deleted
     ? `<i class="muted">${m.deleted === "admin" ? "Message removed by an admin." : "Message deleted."}</i>`
-    : `${textHtml(m.body)}${m.editedAt ? ` <span class="muted small">(edited)</span>` : ""}${m.gameId && m.author === null ? ` <a href="/game.html?id=${esc(m.gameId)}">Open game</a>` : ""}`;
+    : `${(m.author === null ? systemHtml : textHtml)(m.body)}${m.editedAt ? ` <span class="muted small">(edited)</span>` : ""}${m.gameId && m.author === null ? ` <a href="/game.html?id=${esc(m.gameId)}">Open game</a>` : ""}`;
   const acts = m.deleted ? "" : [
     m.author?.me ? `<button type="button" data-edit="${m.id}">Edit</button>` : "",
     m.author?.me || me?.isAdmin ? `<button type="button" data-delete="${m.id}">Delete</button>` : "",
