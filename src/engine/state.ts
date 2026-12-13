@@ -61,8 +61,13 @@ export interface TurnState {
   cardArmies: number;
   /** Reinforcements still to place in the reinforce phase. */
   pool: number;
-  /** Armies from a forced cash after an elimination, to place before attacking on (§9). */
+  /** Armies from a cash after an elimination, to place before attacking on (§9). */
   placePool: number;
+  /**
+   * FR-19 (§9): the player has just knocked someone out in a "cash any set after a knockout" game, so they may cash
+   * any set until their next attack or the end of the attack phase. Missing in older games (= no).
+   */
+  knockoutCash?: boolean;
   attacksUsed: number;
   fortificationsUsed: number;
   /** The attack in progress (§7.3): more rolls on this pair don't count as a new attack. */

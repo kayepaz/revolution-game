@@ -196,6 +196,54 @@ test("elimination, forced cash and winning (§9)", () => {
   ok(viewFor(w, { playerId: wd }).countries[5].troops !== null, 'finished game: fog lifted');
 });
 
+test("cash any set after a knockout (FR-19, §9)", () => {
+  // Three players: a knocks d out, taking d's 3 cards (a set) into a hand of 5: under 10, so no forced cash.
+  const setup = (cashAfterKnockout) => {
+    const { s } = game({ cashAfterKnockout }, 3);
+    const [a, d, e] = s.turnOrder;
+    const own = {}; for (const id of shapes.countryIds) own[id] = e; own[0] = a; own[1] = d;
+    setBoard(s, own, 3); s.countries[0].troops = 300; s.countries[1].troops = 1;
+    const A = s.players.find((p) => p.id === a), D = s.players.find((p) => p.id === d);
+    const ofType = (t) => s.drawPile.filter((i) => s.deck[i].type === t);
+    const set = ofType(0).slice(0, 3);
+    s.drawPile = s.drawPile.filter((i) => !set.includes(i));
+    D.hand = set; A.hand = [ofType(1)[0], ofType(2)[0]]; s.drawPile = s.drawPile.filter((i) => !A.hand.includes(i));
+    s.turn.phase = 'attack'; s.turn.pool = 0;
+    while (s.countries[1].owner !== a) { s.countries[0].troops = 300; act(s, a, { type: 'attack', from: 0, to: 1, dice: 3 }); }
+    return { s, a, A, set };
+  };
+  {
+    const { s, a, set } = setup(false);
+    ok(!s.turn.knockoutCash, 'option off: no chance to cash');
+    act(s, a, { type: 'move', count: 0 });
+    rejects(() => act(s, a, { type: 'cash', cards: set }), /start of your turn/, 'option off: the set waits for next turn');
+  }
+  {
+    const { s, a, A, set } = setup(true);
+    ok(s.turn.knockoutCash === true && A.hand.length === 5, 'option on: chance to cash after the knockout');
+    rejects(() => act(s, a, { type: 'cash', cards: set }), /move into the country/, 'move in first');
+    act(s, a, { type: 'move', count: 0 });
+    const sets = s.setsCashed;
+    rejects(() => act(s, a, { type: 'attack', from: 0, to: 99, dice: 3 }), /./, 'a refused attack...');
+    ok(s.turn.knockoutCash === true, '...keeps the chance open');
+    act(s, a, { type: 'cash', cards: set });
+    ok(A.hand.length === 2 && s.turn.placePool > 0 && s.setsCashed === sets + 1, 'any set cashed (2 cards left), troops to place now, counts toward escalation');
+    rejects(() => act(s, a, { type: 'attack', from: 0, to: 2, dice: 3 }), /Place your troops/, 'place before attacking on');
+    act(s, a, { type: 'place', country: 1, count: s.turn.placePool });
+    act(s, a, { type: 'attack', from: 0, to: 2, dice: 3 });
+    ok(s.turn.knockoutCash === false, 'the next attack ends the chance');
+    invariants(s, 'knockout cash');
+  }
+  {
+    const { s, a } = setup(true);
+    act(s, a, { type: 'move', count: 0 });
+    act(s, a, { type: 'endAttack' });
+    ok(s.turn.knockoutCash === false && s.turn.phase === 'fortify', 'leaving the attack phase ends it too');
+    rejects(() => act(s, a, { type: 'cash', cards: findSet(s, a) }), /start of your turn/, 'no cashing in fortify');
+  }
+  ok(validateConfig({}).cashAfterKnockout === false && validateConfig({ cashAfterKnockout: true }).cashAfterKnockout === true, 'config: off by default');
+});
+
 test("timers, skips, removal, passive players, abandoned games (§11)", () => {
   const { s } = game({ maxConsecutiveSkips: 2, skipTimerDays: 1 }, 3);
   const [a, b, c] = s.turnOrder;

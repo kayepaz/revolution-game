@@ -150,6 +150,7 @@ export function allSettings(c, mapName) {
     ["Card sets worth", setValues(c)],
     ["Card country bonus", `+${c.cardCountryBonus}`],
     ["Starting cards", c.startingCards],
+    ["Cash after a knockout", c.cashAfterKnockout ? "Any set, straight away" : "Only with 10 or more cards"],
     ["Fog of war", FOG[c.fog]],
     ["Anonymous", c.anonymous ? "Yes" : "No"],
     ["Spectators", c.noSpectatorsUntilFinished ? "Only after it ends" : "Allowed"],

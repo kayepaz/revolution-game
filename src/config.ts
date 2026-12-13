@@ -32,6 +32,8 @@ export interface GameConfig {
   maxCardIncreases: number;
   cardCountryBonus: number;
   startingCards: number;
+  /** FR-19 (§9): after a knockout, the eliminator may cash any sets straight away. Older games lack it (= off). */
+  cashAfterKnockout: boolean;
   fog: Fog;
   anonymous: boolean;
   noSpectatorsUntilFinished: boolean;
@@ -60,6 +62,7 @@ export function defaultConfig(map: number | "random" = "random"): GameConfig {
     startingTroops: 3,
     ...cards,
     startingCards: 0,
+    cashAfterKnockout: false,
     fog: "off",
     anonymous: false,
     noSpectatorsUntilFinished: false,
@@ -135,6 +138,7 @@ export function validateConfig(input: Record<string, unknown>): GameConfig {
     maxCardIncreases: int(v("maxCardIncreases"), "Max card increases", 0, 25),
     cardCountryBonus: int(v("cardCountryBonus"), "Card country bonus", 0, 10),
     startingCards: int(v("startingCards"), "Starting cards", 0, 5),
+    cashAfterKnockout: bool(v("cashAfterKnockout")),
     fog: oneOf(v("fog"), "Fog of war", ["off", "troops", "full"] as const),
     anonymous: bool(v("anonymous")),
     noSpectatorsUntilFinished: bool(v("noSpectatorsUntilFinished")),

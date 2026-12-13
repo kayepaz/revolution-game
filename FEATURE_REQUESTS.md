@@ -65,20 +65,6 @@ When a feature is released it's removed from this list and appears on the
   bonuses are set so they're fair; how to make sure every map is playable (for example every country can be
   reached and no continent is too easy to hold); names for the countries and continents.
 
-### FR-19: Option to cash cards mid-turn after knocking a player out
-- **Asked by:** Kaye
-- **Status:** Requested
-- **Why:** Taking a knocked-out player's cards often gives you a set. Being able to cash it straight away and keep
-  attacking makes eliminations more rewarding.
-- **Details:**
-  - How it works today: when you knock a player out you **do** take all their cards. But you can only cash in the
-    middle of a turn if that leaves you with 10 or more cards, and then only until you're under 10. With fewer than
-    10, any new set waits until your next turn.
-  - New game setting, **"Cash any set after a knockout"** (checkbox, off by default so games play as they do now).
-    When it's on, after taking a knocked-out player's cards you may cash any sets you hold, place those troops
-    straight away, and carry on attacking.
-  - Shown on the create-game page and in the game's settings box.
-
 ### FR-25: Spies to gather intel in fog-of-war games
 - **Asked by:** Richard
 - **Status:** Needs design

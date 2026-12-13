@@ -192,6 +192,7 @@ function leaveAttack(s: GameState, id: number, ctx: Ctx) {
   }
   t.conquered = false;
   t.currentAttack = null;
+  t.knockoutCash = false;
   t.phase = "fortify";
 }
 
@@ -439,6 +440,7 @@ function attack(s: GameState, id: number, from: number, to: number, dice: number
         finishGame(s, id, ctx);
         return;
       }
+      if (s.config.cashAfterKnockout) t.knockoutCash = true; // FR-19: open until the next attack
     }
   } else if (src.troops < 2) {
     t.currentAttack = null; // can't roll again (§7.3)
@@ -556,6 +558,10 @@ export function applyAction(s: GameState, id: number, action: Action, ctx: Ctx) 
         t.cardArmies += cash(s, id, action.cards, ctx);
       } else if (t.phase === "attack" && hand.length >= 10) {
         t.placePool += cash(s, id, action.cards, ctx); // §9: forced cash after taking someone's cards
+      } else if (t.phase === "attack" && t.knockoutCash) {
+        // FR-19: any set, straight after a knockout; the troops are placed before attacking on.
+        if (t.pendingMove) throw new RuleError("Choose how many troops to move into the country you took first.");
+        t.placePool += cash(s, id, action.cards, ctx);
       } else {
         throw new RuleError("You can only cash cards at the start of your turn.");
       }
@@ -591,7 +597,10 @@ export function applyAction(s: GameState, id: number, action: Action, ctx: Ctx) 
       if (t.pendingMove) throw new RuleError("Choose how many troops to move into the country you took first.");
       if (hand.length >= 10) throw new RuleError("You have 10 or more cards: cash a set first.");
       if (t.placePool > 0) throw new RuleError("Place your troops from the cashed set first.");
-      attack(s, id, action.from, action.to, action.dice, ctx);
+      // FR-19: the chance to cash ends with the next attack (a refused attack doesn't count; a new knockout reopens it).
+      const couldCash = t.knockoutCash;
+      t.knockoutCash = false;
+      try { attack(s, id, action.from, action.to, action.dice, ctx); } catch (e) { t.knockoutCash = couldCash; throw e; }
       break;
     }
     case "move": {

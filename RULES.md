@@ -95,6 +95,7 @@ Games are created with a fixed configuration. **Once created, a game cannot be e
 | Max card increases (0 = no cap) | 0–25 | Per map (see below) |
 | Card country bonus (troops per matching card) | 0–10 | 2 |
 | Starting cards | 0–5 | 0 |
+| Cash any set after a knockout | Checkbox (§9) | Unchecked |
 | Fog of war | Off / Troops hidden / Full fog | Off |
 | Anonymous | Checkbox | Unchecked |
 | Do not allow spectators until finished | Checkbox | Unchecked |
@@ -254,6 +255,7 @@ Each player is dealt *starting cards* at random from the deck when the game star
 - A player is eliminated when they own no countries.
 - The eliminating player **takes all of the eliminated player's cards**.
 - If this brings their hand to **10 or more**, they **must cash immediately**, in the middle of the attack phase, until they hold fewer than 10. The resulting armies (and any country bonuses) are placed **immediately** on their own countries, then the attack phase continues.
+- **Cash any set after a knockout** (game setting, off by default): after taking the knocked-out player's cards, the eliminator may also cash **any** sets in their hand, even with fewer than 10 cards, whether or not the set uses a taken card. The chance comes **straight after the knockout** (once any move-in, §7.4, is chosen) and ends with their **next attack** or the end of the attack phase; another knockout in the same turn opens it again. The troops (and any country bonuses) are placed straight away, then the attack phase goes on. The card earned for conquering (§7.5) still arrives at the end of the attack phase, so it can't be cashed this turn. With the setting off, a set waits for the next turn unless the hand has 10 or more cards (above).
 - Immediate cashes count toward global set escalation.
 - Eliminated players lose the game and keep read access to it (as spectators).
 

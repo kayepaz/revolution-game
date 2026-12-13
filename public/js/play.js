@@ -134,7 +134,9 @@ const nameOf = (pid) => (pid == null ? "Someone" : byId.get(pid)?.name ?? "Someo
 const myTurn = () => { const m = me(); return !!m && board.stage !== "finished" && t().player === m.id; };
 const handFull = () => (board.myHand?.length ?? 0) >= 10;
 const placing = () => myTurn() && ((t().phase === "reinforce" && t().pool > 0) || (t().phase === "attack" && t().placePool > 0 && !handFull()));
-const cashing = () => myTurn() && (t().phase === "cards" || (t().phase === "attack" && handFull()));
+// FR-19: right after a knockout (in games with that option), any set can be cashed until the next attack.
+const knockoutCash = () => myTurn() && t().phase === "attack" && !!t().knockoutCash && !t().pendingMove && hasSet(board.myHand ?? []);
+const cashing = () => myTurn() && (t().phase === "cards" || (t().phase === "attack" && handFull()) || knockoutCash());
 const attacking = () => myTurn() && t().phase === "attack" && !t().pendingMove && !handFull() && t().placePool === 0;
 const fortifying = () => myTurn() && t().phase === "fortify";
 /** FR-13: the button that moves on to the next phase, always in the bottom right of the turn box. */
@@ -492,7 +494,11 @@ function renderTurnPanel() {
         const r = tt.lastRoll;
         const roll = r ? `<div style="margin-top:.6rem"><p class="muted small" style="margin:0">Last roll: ${esc(names[r.from])} → ${esc(names[r.to])}</p>${diceHtml(r)}
           <p class="small" style="margin:.2rem 0">${r.conquered ? "<strong>Conquered!</strong>" : `You lost ${r.attackerLost}, they lost ${r.defenderLost}.`}</p></div>` : "";
-        html = `${body}${roll}<p class="muted small">${used}.${tt.conquered ? " You'll get a card at the end of this phase." : ""}</p>
+        // FR-19: the chance to cash after a knockout, above the attack controls (attacking again ends it).
+        const offer = knockoutCash() ? `<div class="offer"><p><strong>You knocked a player out and took their cards.</strong> You can cash a set now and place the troops straight away, or keep your cards. The chance ends with your next attack.</p>
+          <p class="muted small">Pick 3 cards below: 3 of a kind, or one of each.</p>
+          <div class="row"><button class="btn primary" data-do="cash" ${picked.size === 3 ? "" : "disabled"}>Cash set for ${nextSetValue()}</button></div></div>` : "";
+        html = `${offer}${body}${roll}<p class="muted small">${used}.${tt.conquered ? " You'll get a card at the end of this phase." : ""}</p>
           ${nextPhase("endAttack", "Next Phase: Fortify", { primary: sel.dst === null })}`;
       }
       // Cashing, placing or moving in comes first; the button stays in its place, greyed out.

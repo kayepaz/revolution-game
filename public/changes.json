@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.27.0",
+      "date": "2026-12-13",
+      "changes": [
+        { "type": "new", "text": "New game setting, Cash any set after a knockout: when you knock a player out and take their cards, you can cash any sets straight away, place the troops and keep attacking. The chance ends with your next attack." }
+      ]
+    },
+    {
       "version": "0.26.0",
       "date": "2026-12-11",
       "changes": [

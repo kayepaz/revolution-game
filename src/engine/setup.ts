@@ -8,7 +8,7 @@ import type { Card, CountryState, DiceSides, GameState, StatePlayer, TurnState }
 export function blankTurn(startedAt: string, deadline: string, round = 1): TurnState {
   return {
     round, player: null, phase: null, played: [], startedAt, deadline, lockExpires: null, acted: false,
-    cardArmies: 0, pool: 0, placePool: 0, attacksUsed: 0, fortificationsUsed: 0,
+    cardArmies: 0, pool: 0, placePool: 0, knockoutCash: false, attacksUsed: 0, fortificationsUsed: 0,
     currentAttack: null, pendingMove: null, conquered: false, lastRoll: null,
   };
 }
