@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-29
+**Next number:** FR-30
 
 ### Template
 
@@ -82,6 +82,20 @@ When a feature is released it's removed from this list and appears on the
   what happens to a spy when its country changes owner, or when the spy is moved (does its intel start again?);
   whether other players can find out about, or catch, a spy; what more a spy reveals after longer stays; and in
   Full fog, whether a spy also shows who owns the countries.
+
+### FR-29: Invite friends to a game
+- **Asked by:** Kaye
+- **Status:** Needs design
+- **Why:** Playing with friends is more fun, and an easy invite is a great way to bring new players to the game.
+- **Details:**
+  - When creating a game, the creator can invite friends to it.
+  - They can search for existing players and invite them.
+  - If a friend doesn't have an account yet, the creator can enter their email address instead, and the game
+    sends them an invite.
+  - The friend clicks the link in the invite, signs up for an account, and automatically joins the game.
+- **Before this can be built:** sign-up has to be open to everyone, with login emails going to any address
+  (FR-8).
+- **To work out:** the new-player flow, from clicking the invite through signing up to arriving in the game.
 
 ## Planned
 
