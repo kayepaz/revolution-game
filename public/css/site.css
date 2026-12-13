@@ -91,3 +91,10 @@ dl.settings dd { margin:0; }
 .rgcard .country { font-size:.74rem; color:var(--muted); text-align:center; margin-top:.3rem; }
 .rgcard.small { width:6rem; padding:.3rem .3rem .4rem; }
 .rgcard.small .type { font-size:.7rem; margin-top:.35rem; }
+
+/* FR-7: ratings beside names */
+.rating { font:600 .78rem system-ui, sans-serif; color:var(--muted); font-variant-numeric:tabular-nums;
+          border:1px solid var(--line); border-radius:999px; padding:0 .4rem; white-space:nowrap; }
+.rating-change { font:600 .78rem system-ui, sans-serif; font-variant-numeric:tabular-nums; color:var(--muted); }
+.rating-change.up { color:var(--ok); }
+.rating-change.down { color:var(--error); }

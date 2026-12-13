@@ -1,7 +1,7 @@
 // Playing a started game: board clicks, phase controls, cards, log, polling.
 // The server enforces every rule; this only offers what's allowed and sends intents.
 
-import { $, api, esc, say, setValues } from "/js/common.js";
+import { $, api, esc, ratingHtml, say, setValues } from "/js/common.js";
 import { ask } from "/js/dialog.js";
 import { boardSvg, colourFor, loadMap, setLook, slotFor, swatchSvg } from "/js/board.js";
 import { attachZoom } from "/js/zoom.js";
@@ -412,7 +412,9 @@ function renderTurnPanel() {
 
   if (board.stage === "finished") {
     title = "Game over";
-    html = `<p>${board.winner !== null ? `${esc(nameOf(board.winner))} won.` : "Nobody won."} Every country is now visible.</p><div class="row"><a class="btn" href="/menu.html">Back to games</a>${board.winner !== null ? `<button class="btn" data-do="celebrate">Celebrate again</button>` : ""}</div>`;
+    const mine = game.players.find((x) => x.isMe);
+    const myChange = mine?.change != null ? `<p class="small">Your rating: ${ratingHtml(mine.rating, mine.provisional, mine.change)}</p>` : "";
+    html = `<p>${board.winner !== null ? `${esc(nameOf(board.winner))} won.` : "Nobody won."} Every country is now visible.</p>${myChange}<div class="row"><a class="btn" href="/menu.html">Back to games</a>${board.winner !== null ? `<button class="btn" data-do="celebrate">Celebrate again</button>` : ""}</div>`;
   } else if (!m) {
     title = "Watching";
     html = `<p class="muted">${board.stage === "draft" ? `${esc(nameOf(tt.player))} is picking a country.` : whoseTurnText() || "Players are taking their turns."}</p>`;
@@ -542,7 +544,23 @@ function renderHand() {
   $("set-info").textContent = `Next set is worth ${nextSetValue()} (${setValues(game.config)}).${pickable ? " Click cards to pick a set." : ""}`;
 }
 
+/** FR-7: a player's rating beside their name, with this game's change once it's over (none in anonymous games until they end). */
+function ratingOf(pid) {
+  const s = game.players.find((x) => x.id === pid);
+  return s ? ratingHtml(s.rating, s.provisional, board.stage === "finished" ? s.change : null) : "";
+}
+
+/** FR-7: once a game ends, fetch it again for the rating changes (once per page). */
+let refetchedEnd = false;
+function refreshAfterEnd() {
+  if (board.stage !== "finished" || refetchedEnd || game.status === "finished" && game.players.some((x) => x.change != null)) return;
+  refetchedEnd = true;
+  // Ratings are worked out as the game ends; give that a moment.
+  setTimeout(() => api(`/api/games/${gameId}`).then((r) => { game = r.game; render(); }).catch(() => {}), 1500);
+}
+
 function renderPlayers() {
+  refreshAfterEnd();
   const owned = {}, troops = {};
   for (const c of Object.values(board.countries)) {
     if (c.owner === null) continue;
@@ -561,7 +579,7 @@ function renderPlayers() {
     const tag = p.status === "eliminated" ? "knocked out" : p.status === "passive" ? (p.passiveReason ?? "removed") :
       board.winner === pid ? "winner" : nonseq && board.stage === "playing" && tt.played.includes(pid) ? "played" : now ? (board.stage === "draft" ? "picking" : "playing") : "";
     return `<li class="${now ? "now" : ""} ${p.status !== "active" ? "out" : ""}">${swatchSvg(slot(pid), { label: `${p.name}'s colour` })}
-      <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${tag ? ` <span class="tag">· ${tag}</span>` : ""}</span>
+      <span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${tag ? ` <span class="tag">· ${tag}</span>` : ""}${ratingOf(pid) ? `<br>${ratingOf(pid)}` : ""}</span>
       <span class="stats">${playerStats(pid, p)}</span></li>`;
   }).join("");
   $("turn-info").textContent = board.stage === "draft" ? `Draft · dice 1D${board.diceSides}` : `Round ${tt.round} · dice 1D${board.diceSides}`;

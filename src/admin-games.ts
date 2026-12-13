@@ -3,9 +3,14 @@
 // Deleting a game removes: the game and its seats, its game chat, the System messages
 // about it, direct chats started from it while it was anonymous, its live state and
 // timers (GameRoom), its dice rolls from the site-wide dice stats, and, if it had
-// finished, the games played / won / lost it added to each player's stats.
+// finished, the games played / won / lost it added to each player's stats, and its effect on ratings
+// (every rating is worked out again without it).
+//
+// Also: Recalculate ratings (FR-7), which finds the finishing places of any finished game that doesn't
+// have them yet (games from before ratings existed) and works out every rating again.
 
 import { HttpError, json, readBody, requireAdmin, type AuthEnv } from "./auth";
+import { recalculateRatings } from "./ratings";
 
 export interface AdminGamesEnv extends AuthEnv {
   GAME: DurableObjectNamespace;
@@ -71,18 +76,41 @@ async function deleteGame(env: AdminGamesEnv, id: string, request: Request) {
     // The game; its seats go with it (ON DELETE CASCADE).
     db.prepare("DELETE FROM games WHERE id = ?").bind(id),
   ]);
+  // A finished game counted toward ratings: work them all out again without it.
+  if (g.status === "finished") await recalculateRatings(env);
   return json({ ok: true, deleted: { id: g.id, name: g.name } });
+}
+
+/** POST /api/admin/ratings/recalculate — places for finished games that lack them, then every rating again. */
+async function recalculate(env: AdminGamesEnv) {
+  const { results } = await env.DB.prepare(
+    `SELECT DISTINCT g.id FROM games g JOIN game_players gp ON gp.game_id = g.id
+      WHERE g.status = 'finished' AND g.winner_id IS NOT NULL AND gp.place IS NULL`,
+  ).all<{ id: string }>();
+  let found = 0;
+  const unknown: string[] = [];
+  for (const { id } of results) {
+    const res = await env.GAME.get(env.GAME.idFromName(id)).fetch("https://game/places");
+    const { places } = res.ok ? ((await res.json()) as { places: Record<string, number> | null }) : { places: null };
+    if (!places) { unknown.push(id); continue; }
+    await env.DB.batch(Object.entries(places).map(([pid, place]) =>
+      env.DB.prepare("UPDATE game_players SET place = ? WHERE game_id = ? AND player_id = ?").bind(place, id, Number(pid))));
+    found++;
+  }
+  const done = await recalculateRatings(env);
+  return json({ ok: true, placesFound: found, placesUnknown: unknown, ...done });
 }
 
 /** Handles /api/admin/games*. Returns null for other paths. */
 export async function handleAdminGames(request: Request, env: AdminGamesEnv): Promise<Response | null> {
   const path = new URL(request.url).pathname;
-  if (!path.startsWith("/api/admin/games")) return null;
+  if (!path.startsWith("/api/admin/games") && path !== "/api/admin/ratings/recalculate") return null;
   try {
     const origin = request.headers.get("origin");
     if (origin && origin !== new URL(request.url).origin) throw new HttpError(403, "Cross-site request blocked.");
     await requireAdmin(request, env);
     if (request.method === "GET" && path === "/api/admin/games") return await listGames(env);
+    if (request.method === "POST" && path === "/api/admin/ratings/recalculate") return await recalculate(env);
     const m = path.match(/^\/api\/admin\/games\/([a-z0-9]{6,16})\/delete$/);
     if (request.method === "POST" && m) return await deleteGame(env, m[1], request);
     return json({ error: "not found" }, 404);

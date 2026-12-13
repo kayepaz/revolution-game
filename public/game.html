@@ -220,7 +220,7 @@
 </main>
 
 <script type="module">
-import { $, api, esc, initPage, say, settingsList } from "/js/common.js";
+import { $, api, esc, initPage, ratingHtml, say, settingsList } from "/js/common.js";
 import { boardChanged, setLive, startPlay } from "/js/play.js";
 import { mountGameChat } from "/js/chat.js";
 import { ask } from "/js/dialog.js";
@@ -254,7 +254,7 @@ function renderLobby(g) {
   for (let slot = 1; slot <= g.config.maxPlayers; slot++) {
     const p = g.players.find((x) => x.slot === slot);
     seats.push(p
-      ? `<li><span class="seat-no">${slot}</span><span>${esc(p.name)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${p.isCreator && !g.config.anonymous ? " <span class='muted small'>· created the game</span>" : ""}</span></li>`
+      ? `<li><span class="seat-no">${slot}</span><span>${esc(p.name)} ${ratingHtml(p.rating, p.provisional)}${p.isMe ? " <span class='muted'>(you)</span>" : ""}${p.isCreator && !g.config.anonymous ? " <span class='muted small'>· created the game</span>" : ""}</span></li>`
       : `<li><span class="seat-no">${slot}</span><span class="open">Open seat</span></li>`);
   }
   $("seats").innerHTML = seats.join("");

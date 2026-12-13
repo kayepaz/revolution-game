@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Leaderboard — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/preview-banner.js" defer></script>
+  <script src="/js/footer.js" defer></script>
+  <style>
+    main { max-width:56rem; }
+    table { width:100%; border-collapse:collapse; font-size:.95rem; }
+    th, td { padding:.65rem .6rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+    th { font:600 .75rem system-ui, sans-serif; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); white-space:nowrap; }
+    td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+    td.rank { width:2.5rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+    tr.me td { background:#ffffff08; }
+    .big { font:700 1.05rem system-ui, sans-serif; font-variant-numeric:tabular-nums; }
+    .trend { display:flex; align-items:center; gap:.45rem; justify-content:flex-end; white-space:nowrap; }
+    .trend svg { width:72px; height:20px; overflow:visible; color:var(--muted); }
+    .you { color:var(--muted); font-size:.8rem; }
+    .how { margin-top:1.2rem; }
+    .how li { margin:.25rem 0; }
+    @media (max-width:640px) { .hide-sm { display:none; } th, td { padding:.55rem .35rem; } }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <h1>Leaderboard</h1>
+  <p class="muted small" id="intro" style="margin-top:-.4rem"></p>
+  <p id="standing"></p>
+  <p class="msg" id="msg" role="status"></p>
+  <section class="panel" style="padding:.4rem .9rem">
+    <table>
+      <thead><tr>
+        <th class="num">#</th>
+        <th>Player</th>
+        <th class="num">Rating</th>
+        <th class="num hide-sm">Last 10 games</th>
+        <th class="num">Rated games</th>
+        <th class="num hide-sm">Won</th>
+        <th class="num">Win %</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <section class="how">
+    <h2>How ratings work</h2>
+    <ul class="small">
+      <li>Everyone starts at <strong>1500</strong>. Doing well in a finished game raises your rating, and beating stronger players counts for more.</li>
+      <li>Each game counts as head-to-head results between every pair of its players: the winner beat everyone, and a player who went out later beat everyone who went out earlier. Resigning, or being removed for skipping, counts as going out at that moment.</li>
+      <li>How far one game moves your rating is shared across your opponents, so big games don't count many times over. Ratings move faster for your first 10 games, then settle.</li>
+      <li>Every finished game counts, except games that end with no winner.</li>
+      <li id="rule-list"></li>
+    </ul>
+  </section>
+</main>
+
+<script type="module">
+import { $, api, esc, initPage, say } from "/js/common.js";
+
+/** A small line of the last ratings, oldest to newest, with the change over them. */
+function trend(history) {
+  if (history.length < 2) return "";
+  const lo = Math.min(...history), hi = Math.max(...history), span = hi - lo || 1;
+  const pts = history.map((r, i) => `${(i / (history.length - 1)) * 72},${18 - ((r - lo) / span) * 16}`).join(" ");
+  const d = history.at(-1) - history[0];
+  const label = `From ${history[0]} to ${history.at(-1)} over the last ${history.length - 1} games`;
+  return `<span class="trend"><svg viewBox="0 0 72 20" role="img" aria-label="${label}"><title>${label}</title>
+    <polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <span class="rating-change ${d > 0 ? "up" : d < 0 ? "down" : ""}">${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)}</span></span>`;
+}
+
+async function load() {
+  const r = await api("/api/leaderboard");
+  $("intro").textContent = `Players with at least ${r.minGames} rated games, and one in the last ${r.activeDays} days.`;
+  $("rule-list").textContent = `You show here after ${r.minGames} rated games; until then your rating has a "?" beside it. If you go ${r.activeDays} days without finishing a rated game you drop off, until you finish another.`;
+  $("rows").innerHTML = r.players.map((p) => `<tr class="${p.me ? "me" : ""}">
+    <td class="num rank">${p.rank}</td>
+    <td>${esc(p.name)}${p.me ? ` <span class="you">(you)</span>` : ""}</td>
+    <td class="num big">${p.rating}</td>
+    <td class="num hide-sm">${trend(p.history)}</td>
+    <td class="num">${p.ratedGames}</td>
+    <td class="num hide-sm">${p.won}</td>
+    <td class="num">${p.played ? `${Math.round(100 * p.won / p.played)}%` : "–"}</td>
+  </tr>`).join("") || `<tr><td colspan="7" class="muted">Nobody yet: players show here after ${r.minGames} rated games.</td></tr>`;
+  const me = r.players.find((p) => p.me), y = r.you;
+  $("standing").innerHTML = me ? `You're <strong>#${me.rank}</strong> with a rating of <strong>${me.rating}</strong>.`
+    : !y ? ""
+    : y.ratedGames < r.minGames ? `Your rating is <strong>${y.rating}?</strong> after ${y.ratedGames} rated ${y.ratedGames === 1 ? "game" : "games"}. Finish ${r.minGames - y.ratedGames} more to show here.`
+    : `Your rating is <strong>${y.rating}</strong>. You'll show here again when you finish another rated game.`;
+}
+
+await initPage("leaderboard");
+await load().catch((err) => say("msg", err.message, "error"));
+</script>
+</body>
+</html>
