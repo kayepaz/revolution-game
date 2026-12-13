@@ -19,7 +19,7 @@ Every request has a number, like **FR-7**, so it's easy to refer to. A number st
 and is never reused, even after the request is released or rejected. A new request takes the next number;
 if you're not sure what it is, write `FR-?` and a project lead will fill it in.
 
-**Next number:** FR-28
+**Next number:** FR-29
 
 ### Template
 
@@ -94,6 +94,16 @@ When a feature is released it's removed from this list and appears on the
   - Then a **Tournament** drop-down listing all the open, running tournaments, with **All** as the default.
     (Tournaments arrived in 0.28.0.)
   - Under "No open games right now. Why not create one?", add a **Create a game** button.
+
+### FR-28: Bug: tournament links in System messages aren't clickable
+- **Asked by:** Kaye
+- **Status:** Requested
+- **What happens:** System messages about tournaments end with the tournament page's address as plain text, for
+  example "New tournament: Winter Cup. Sign-up is open until … See the Tournaments page: /tournament.html?id=…".
+  You can't click it.
+- **What should happen:** The `/tournament.html?id=…` part is a clickable link that opens that tournament's page.
+  This applies to every tournament System message: new tournament, started, cancelled, you're out, and
+  tournament over.
 
 ## Planned
 
