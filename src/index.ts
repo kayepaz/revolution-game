@@ -9,6 +9,7 @@ import { handleAuth, json, type AuthEnv } from "./auth";
 import { handleChat } from "./chat";
 import { deleteExpiredLobbies, handleLobby, removeBannedPlayer } from "./lobby";
 import { diceStats } from "./stats";
+import { handleTournaments, tournamentTick } from "./tournaments";
 import { isLimitError, limitResponse } from "./limits";
 import { checkUsageAndAlert, type UsageEnv } from "./usage";
 
@@ -35,7 +36,10 @@ export default {
 
   // Cron triggers (wrangler.jsonc): the daily clean-up, and the hourly usage check and new-version announcement.
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    if (controller.cron === HOURLY_CRON) {
+    if (controller.cron === TOURNAMENT_CRON) {
+      // FR-3: start tournaments whose sign-up has closed, and keep running ones moving (src/tournaments.ts).
+      ctx.waitUntil(tournamentTick(env).catch((e) => console.error("tournaments", e)));
+    } else if (controller.cron === HOURLY_CRON) {
       // Emails the admins when a daily limit passes 80% and 95% (src/usage.ts).
       ctx.waitUntil(checkUsageAndAlert(env).catch((e) => console.error("usage check", e)));
       // FR-14: tell every player about a new version, within an hour of the deploy (src/announce.ts).
@@ -50,6 +54,8 @@ export default {
 
 /** Must match the hourly entry in "triggers" in wrangler.jsonc. */
 const HOURLY_CRON = "41 * * * *";
+/** Must match the every-5-minutes entry in "triggers" in wrangler.jsonc. */
+const TOURNAMENT_CRON = "*/5 * * * *";
 
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
@@ -87,6 +93,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   // Before handleAuth, which answers every other /api/admin/* path.
   const adminGamesResponse = await handleAdminGames(request, env);
   if (adminGamesResponse) return adminGamesResponse;
+  // Tournaments (FR-3, RULES.md §17): /api/tournaments*, /api/admin/tournaments*.
+  const tournamentsResponse = await handleTournaments(request, env);
+  if (tournamentsResponse) return tournamentsResponse;
 
   const authResponse = await handleAuth(request, { ...env, onBanned: (id) => removeBannedPlayer(env, id) });
   if (authResponse) return authResponse;

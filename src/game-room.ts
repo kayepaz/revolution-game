@@ -9,6 +9,7 @@ import type { Env } from "./index";
 import { sendAlerts, sendInactivityAlert } from "./alerts";
 import { postSystem, type ChatMessage } from "./chat";
 import { placesFromLog, rateFinishedGame, signed, type RatingChange } from "./ratings";
+import { tournamentGameFinished } from "./tournaments";
 import { closeBack } from "./chat-hub";
 import { blankTurn } from "./engine/setup";
 import type { GameState } from "./engine/state";
@@ -213,7 +214,10 @@ export class GameRoom extends DurableObject<Env> {
           .bind(s.winner === p.id ? 1 : 0, s.winner === p.id ? 0 : 1, p.id),
       ),
     ]);
-    return rateFinishedGame(this.env, s.gameId, this.places(s), s.finishedAt ?? new Date().toISOString());
+    const changes = await rateFinishedGame(this.env, s.gameId, this.places(s), s.finishedAt ?? new Date().toISOString());
+    // FR-3: a tournament game moves its tournament on (next round, standings, the winner).
+    this.ctx.waitUntil(tournamentGameFinished(this.env, s.gameId).catch((e) => console.error("tournament advance", e)));
+    return changes;
   }
 
   // ---------------------------------------------------------------- views

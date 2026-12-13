@@ -57,9 +57,9 @@ a.game:hover { border-color:#4a423a; }
 /* Forms */
 label.field { display:block; margin:.9rem 0 0; }
 label.field > span { display:block; font-size:.85rem; color:var(--muted); margin-bottom:.3rem; }
-input[type=text], input[type=number], select { width:100%; padding:.55rem .7rem; background:var(--field); border:1px solid var(--line);
+input[type=text], input[type=number], input[type=datetime-local], textarea, select { width:100%; padding:.55rem .7rem; background:var(--field); border:1px solid var(--line);
        border-radius:6px; color:var(--fg); font:inherit; }
-input:focus, select:focus { outline:2px solid var(--accent); outline-offset:1px; }
+input:focus, textarea:focus, select:focus { outline:2px solid var(--accent); outline-offset:1px; }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 1rem; }
 .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 1rem; }
 @media (max-width:640px) { .grid2, .grid3 { grid-template-columns:1fr; } }

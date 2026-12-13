@@ -215,11 +215,18 @@ function finishGame(s: GameState, winner: number | null, ctx: Ctx) {
   });
 }
 
-/** True if the game ended (no active players left: §11.3 decision, see RULES.md). */
+/**
+ * True if the game ended: no active players left (§11.3), or, in a tournament game, only one (§17.4).
+ */
 function checkAbandoned(s: GameState, ctx: Ctx): boolean {
   if (s.stage === "finished") return true;
-  if (activeAlive(s).length === 0) {
+  const active = activeAlive(s);
+  if (active.length === 0) {
     finishGame(s, null, ctx);
+    return true;
+  }
+  if (active.length === 1 && s.config.lastStandingWins && s.stage !== "draft") {
+    finishGame(s, active[0].id, ctx);
     return true;
   }
   return false;
