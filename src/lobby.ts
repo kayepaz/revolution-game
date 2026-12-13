@@ -9,6 +9,7 @@ import { currentPlayer, HttpError, json, readBody, type AuthEnv, type Player } f
 import { isLimitError, limitResponse } from "./limits";
 import { ConfigError, defaultConfig, validateConfig, type GameConfig } from "./config";
 import { createInitialState, type LobbyPlayer } from "./engine/setup";
+import { LEADERBOARD_MIN_GAMES } from "./ratings";
 import { mapById, mapJsonBySlug, mapSummaries } from "./maps";
 import { randomId } from "./rng";
 
@@ -46,6 +47,11 @@ export interface SeatRow {
   player_id: number;
   slot: number;
   name: string;
+  /** FR-7: the player's current rating, rated games, and how this game changed it (once rated). */
+  rating: number;
+  rated_games: number;
+  before: number | null;
+  after: number | null;
 }
 
 /** §3: 3–40 characters, spaces tidied, no control characters. Names needn't be unique. */
@@ -70,6 +76,13 @@ function describe(g: GameRow, seats: SeatRow[], viewer: Player, celebrate = fals
       name: hideNames ? `Player ${s.slot}` : s.name,
       isMe: s.player_id === viewer.id,
       isCreator: s.player_id === g.creator_id,
+      // FR-7: ratings beside names, except in anonymous games until they end (they'd give players away).
+      ...(hideNames ? {} : {
+        id: s.player_id,
+        rating: Math.round(s.rating),
+        provisional: s.rated_games < LEADERBOARD_MIN_GAMES,
+        change: s.before !== null && s.after !== null ? Math.round(s.after) - Math.round(s.before) : null,
+      }),
     }));
   const joined = seats.some((s) => s.player_id === viewer.id);
   const isCreator = g.creator_id === viewer.id;
@@ -116,7 +129,9 @@ export async function seatsFor(env: LobbyEnv, gameIds: string[]): Promise<Map<st
   const out = new Map<string, SeatRow[]>(gameIds.map((id) => [id, []]));
   if (gameIds.length === 0) return out;
   const { results } = await env.DB.prepare(
-    `SELECT gp.game_id, gp.player_id, gp.slot, p.name FROM game_players gp JOIN players p ON p.id = gp.player_id
+    `SELECT gp.game_id, gp.player_id, gp.slot, p.name, p.rating, p.rated_games, rc.before, rc.after
+       FROM game_players gp JOIN players p ON p.id = gp.player_id
+       LEFT JOIN rating_changes rc ON rc.game_id = gp.game_id AND rc.player_id = gp.player_id
      WHERE gp.game_id IN (SELECT value FROM json_each(?))`,
   )
     .bind(JSON.stringify(gameIds))

@@ -106,6 +106,13 @@
     </form>
     <p class="msg" id="settings-msg" role="status"></p>
 
+    <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Ratings</h2>
+    <form class="search" id="ratings">
+      <span style="align-self:center">Works out every player's rating again from all finished games, including games from before ratings existed. Ratings update by themselves as games end; this is for after a rules change or to check them.</span>
+      <button class="primary">Recalculate ratings</button>
+    </form>
+    <p class="msg" id="ratings-msg" role="status"></p>
+
     <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Players</h2>
     <form class="search" id="search">
       <input id="q" type="search" placeholder="Search by name or email (empty shows everyone)" autocomplete="off">
@@ -335,6 +342,21 @@ api("/api/me").then((r) => {
 }).catch((err) => {
   if (err.status === 401) location.href = "/login.html";
   else { $("page").hidden = false; say(err.message, "error"); }
+});
+
+// FR-7: Recalculate ratings.
+$("ratings").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.submitter; btn.disabled = true;
+  $("ratings-msg").textContent = "Working them out…"; $("ratings-msg").className = "msg";
+  try {
+    const r = await api("/api/admin/ratings/recalculate", {});
+    const extra = r.placesUnknown.length ? ` ${r.placesUnknown.length} finished games couldn't be placed and were left out.` : "";
+    $("ratings-msg").textContent = `Done: ${r.games} rated games, ${r.players} players.${extra}`;
+    $("ratings-msg").className = "msg ok";
+  } catch (err) {
+    $("ratings-msg").textContent = err.message; $("ratings-msg").className = "msg error";
+  } finally { btn.disabled = false; }
 });
 </script>
 </body>

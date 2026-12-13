@@ -57,6 +57,17 @@ function renderMute() {
 }
 
 /**
+ * FR-7: a rating as shown beside a name: "1520", or "1520?" while it's provisional (fewer than 5 rated games).
+ * `change`, if given, adds the last game's change ("+18").
+ */
+export function ratingHtml(rating, provisional, change = null) {
+  if (rating == null) return "";
+  const title = provisional ? "Rating (provisional: fewer than 5 rated games)" : "Rating";
+  const ch = change == null ? "" : ` <span class="rating-change ${change > 0 ? "up" : change < 0 ? "down" : ""}" title="Rating change in this game">${change > 0 ? "+" : change < 0 ? "−" : "±"}${Math.abs(change)}</span>`;
+  return `<span class="rating" title="${title}">${rating}${provisional ? "?" : ""}</span>${ch}`;
+}
+
+/**
  * The top bar, the same on every page. `current` underlines the page you're on:
  * "menu", "stats", "preferences" or "admin". Logged out (player null), it offers Log in.
  */
@@ -71,6 +82,7 @@ export function renderNav(player, current) {
   nav.innerHTML = player
     ? `${link("/menu.html", "menu", "Games")}
       ${link("/players.html", "players", "Players")}
+      ${link("/leaderboard.html", "leaderboard", "Leaderboard")}
       ${link("/stats.html", "stats", "Dice stats")}
       ${link("/changes.html", "changes", "Changes")}
       ${link("/preferences.html", "preferences", "Preferences")}

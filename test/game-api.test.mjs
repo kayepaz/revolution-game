@@ -146,6 +146,30 @@ test("games played through the API", { timeout: 10 * 60 * 1000 }, async (t) => {
   ok(await seen(winnerName) === false, 'it does not play on its own again');
   if (spectator) ok(await seen(spectator) === true, 'others still have theirs');
   ok((await call('Kaye', 'POST', `/api/games/${g}/celebrated`))[0] === 409, 'a game with no winner has no celebration');
+
+  // FR-7: the won game is rated: places, rating changes, and the game-end message says so.
+  const seats2 = sql.prepare('SELECT gp.player_id, gp.place, p.rating, p.rated_games FROM game_players gp JOIN players p ON p.id = gp.player_id WHERE game_id = ?').all(g2);
+  const w2 = seats2.find((x) => x.place === 1);
+  ok(w2 && w2.player_id === view.winner && seats2.every((x) => x.rated_games >= 1), 'won game: places saved, players rated');
+  ok(w2.rating > 1500 && seats2.find((x) => x.place === 2).rating < 1500, 'winner up, loser down');
+  ok(sql.prepare('SELECT COUNT(*) AS n FROM rating_changes WHERE game_id = ?').get(g2).n === 2, 'rating changes saved');
+  ok(sql.prepare('SELECT COUNT(*) AS n FROM game_players WHERE game_id = ? AND place IS NOT NULL').get(g).n === 0, 'a game with no winner is not rated');
+  const desc = (await call(winnerName, 'GET', `/api/games/${g2}`))[1].game;
+  ok(desc.players.every((p) => typeof p.rating === 'number' && p.provisional === true && p.change !== null), 'game shows ratings, provisional, and the change');
+  const endMsg = sql.prepare("SELECT body FROM chat_messages WHERE game_id = ? AND body LIKE '%Your rating:%'").all(g2);
+  ok(endMsg.length === 2 && /Your rating: 1500 → \d+ \([+−]\d+\)/.test(endMsg[0].body), `game-end message has the change: ${endMsg[0]?.body}`);
+  // Recalculating from scratch gives the same ratings.
+  const ratingsBefore = sql.prepare("SELECT id, rating FROM players ORDER BY id").all();
+  sql.prepare("UPDATE players SET is_admin = 1 WHERE name = 'Kaye'").run();
+  sql.prepare('UPDATE game_players SET place = NULL WHERE game_id = ?').run(g2); // as if it predated ratings
+  const rc = await call('Kaye', 'POST', '/api/admin/ratings/recalculate', {});
+  ok(rc[0] === 200 && rc[1].placesFound === 1 && rc[1].games === 1, `recalculate finds the places from the log: ${JSON.stringify(rc[1])}`);
+  const ratingsAfter = sql.prepare("SELECT id, rating FROM players ORDER BY id").all();
+  ok(ratingsAfter.every((p, i) => Math.abs(p.rating - ratingsBefore[i].rating) < 1e-9), 'recalculated ratings match');
+  const lb = (await call(winnerName, 'GET', '/api/leaderboard'))[1];
+  ok(lb.players.length === 0 && lb.you.ratedGames === 1, 'leaderboard: nobody has 5 rated games yet');
+  const pl = (await call(winnerName, 'GET', '/api/players'))[1].players;
+  ok(pl.some((p) => p.rating > 1500 && p.provisional), 'players page has ratings');
   ok((await call('Kaye', 'GET', `/api/games/${g}`))[1].game.you.celebrate === false, 'nor one due');
 
   // ---------------------------------------------------------------- non-sequential + draft through the API
