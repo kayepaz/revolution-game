@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.29.2",
+      "date": "2026-12-13",
+      "changes": [
+        { "type": "improved", "text": "Signing up now suggests using an alias as your player name, like everyone else does." }
+      ]
+    },
+    {
       "version": "0.29.1",
       "date": "2026-12-13",
       "changes": [

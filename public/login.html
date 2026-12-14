@@ -62,8 +62,9 @@
       </div>
       <div id="name-field" hidden>
         <label for="name">Player name</label>
-        <input id="name" autocomplete="username" maxlength="20">
-        <p class="hint">3–20 letters, numbers, spaces, - or _. Everyone sees it, and <strong>it can't be changed later</strong>.</p>
+        <input id="name" autocomplete="username" maxlength="20" aria-describedby="name-alias name-rules">
+        <p class="hint" id="name-alias">We recommend you use an alias - everyone else does :)</p>
+        <p class="hint" id="name-rules">3–20 letters, numbers, spaces, - or _. Everyone sees it, and <strong>it can't be changed later</strong>.</p>
       </div>
       <label for="email">Email</label>
       <input id="email" type="email" autocomplete="email" required>
