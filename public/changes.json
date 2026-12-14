@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.29.1",
+      "date": "2026-12-13",
+      "changes": [
+        { "type": "improved", "text": "The homepage now says a little more about how you can play: with a community or just your friends, a quick turn at a time over days or weeks, or a whole game in one sitting." }
+      ]
+    },
+    {
       "version": "0.29.0",
       "date": "2026-12-13",
       "changes": [
