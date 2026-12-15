@@ -7,7 +7,7 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
 import { sendAlerts, sendInactivityAlert } from "./alerts";
-import { postSystem, type ChatMessage } from "./chat";
+import { markTurnNoticesRead, postSystem, type ChatMessage } from "./chat";
 import { placesFromLog, rateFinishedGame, signed, type RatingChange } from "./ratings";
 import { tournamentGameFinished } from "./tournaments";
 import { closeBack } from "./chat-hub";
@@ -404,6 +404,9 @@ export class GameRoom extends DurableObject<Env> {
         if (err instanceof RuleError) return Response.json({ error: err.message }, { status: 400 });
         throw err;
       }
+      // Playing in the game reads its "your turn" notices (§13.1). Before commit, so a notice this move
+      // causes (a new round starting) stays unread.
+      await markTurnNoticesRead(this.env, player, state.gameId).catch((e) => console.error("turn notices read", e));
       await this.commit(state, ctx, wasFinished);
       return Response.json({ ok: true, view: this.view(state, player) });
     }

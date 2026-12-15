@@ -306,7 +306,8 @@ async function listChannels(env: ChatEnv, me: Player) {
   const { results } = await env.DB.prepare(
     `SELECT cm.channel_id AS id,
        (SELECT COUNT(*) FROM chat_messages m WHERE m.channel_id = cm.channel_id AND m.id > cm.last_read_id
-          AND m.deleted_at IS NULL AND (m.author_id IS NULL OR m.author_id != ?1) AND ${notBlockedBy("?1")}) AS unread,
+          AND m.deleted_at IS NULL AND (m.author_id IS NULL OR m.author_id != ?1) AND ${notBlockedBy("?1")}
+          AND m.id NOT IN (SELECT message_id FROM chat_reads WHERE player_id = ?1)) AS unread,
        (SELECT MAX(id) FROM chat_messages m WHERE m.channel_id = cm.channel_id) AS last_id
      FROM chat_members cm WHERE cm.player_id = ?1`,
   ).bind(me.id).all<{ id: number; unread: number; last_id: number | null }>();
@@ -358,7 +359,34 @@ async function markRead(env: ChatEnv, me: Player, request: Request) {
        last_read_id = MAX(last_read_id, COALESCE((SELECT MAX(id) FROM chat_messages m WHERE m.channel_id = chat_members.channel_id AND m.id <= ?3), 0))
      WHERE player_id = ?1 AND (?2 IS NULL OR channel_id = ?2)`,
   ).bind(me.id, channel, upTo).run();
+  // Messages read out of order that the chat has now caught up with aren't needed any more.
+  await env.DB.prepare(
+    `DELETE FROM chat_reads WHERE player_id = ?1 AND message_id IN (
+       SELECT m.id FROM chat_messages m JOIN chat_members cm ON cm.channel_id = m.channel_id AND cm.player_id = ?1
+        WHERE m.id <= cm.last_read_id)`,
+  ).bind(me.id).run();
   return json({ ok: true });
+}
+
+/**
+ * Marks a player's unread "your turn" System notices for one game as read (RULES.md §13.1): "It's your turn…",
+ * "Round N … has started", "It's your pick…", and the about-to-time-out ones. Called when they play in that game.
+ * Their open pages are told to update their unread counts.
+ */
+export async function markTurnNoticesRead(env: ChatEnv, playerId: number, gameId: string) {
+  const r = await env.DB.prepare(
+    `INSERT OR IGNORE INTO chat_reads (player_id, message_id)
+     SELECT ?1, m.id FROM chat_messages m
+       JOIN chat_channels c ON c.id = m.channel_id AND c.kind = 'system' AND c.owner_id = ?1
+       JOIN chat_members cm ON cm.channel_id = c.id AND cm.player_id = ?1
+      WHERE m.game_id = ?2 AND m.id > cm.last_read_id AND m.author_id IS NULL AND m.deleted_at IS NULL
+        AND (m.body LIKE 'It''s your turn in %' OR m.body LIKE 'It''s your pick in %' OR m.body LIKE 'Round % has started.%'
+          OR m.body LIKE 'Your turn in % times out in %' OR m.body LIKE 'Your pick in % is made at random in %'
+          OR m.body LIKE 'You''ve been idle in your turn in %')`,
+  ).bind(playerId, gameId).run();
+  if (r.meta.changes > 0) {
+    await hub(env, playerId).fetch("https://hub/push", { method: "POST", body: JSON.stringify({ type: "unread" }) }).catch(() => {});
+  }
 }
 
 // ---------------------------------------------------------------- writing
