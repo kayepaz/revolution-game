@@ -71,6 +71,8 @@ function liveSocket(path, { onMessage, onOpen, onClose }) {
 }
 
 function onLive(data) {
+  // Some messages were marked read elsewhere (e.g. "your turn" notices once you play that game): recount.
+  if (data.type === "unread") { refreshChannels().catch(() => {}); return; }
   if (!data.message) return;
   const isNew = !msgs.has(data.message.id);
   if (data.channel) { addChannels([data.channel]); mine.add(data.channel.id); }

@@ -58,11 +58,30 @@ test("chat through the API", async (t) => {
   r = await feed("Ann", `?channel=${sysChan.id}`);
   ok(r.error, "someone else's system channel is private");
 
+  // Playing reads that game's "your turn" notices, and only those (§13.1).
+  {
+    const b0 = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
+    const first = b0.turn.player === kaye ? "Kaye" : "Mark";
+    const sysUnread = async () => (await channels(first)).channels.find((c) => c.kind === "system").unread;
+    const before = await sysUnread();
+    const turnNotices = (await feed(first)).messages.filter((m) => m.author === null && m.gameId === g && /^It's your turn in/.test(m.body)).length;
+    const pushesBefore = hubPushes.length;
+    await call(first, "POST", `/api/games/${g}/action`, { type: "endCards" });
+    await settle();
+    ok(turnNotices === 1 && await sysUnread() === before - 1, `playing reads the turn notice (${before} → ${await sysUnread()}), not the "has started" one`);
+    ok(hubPushes.slice(pushesBefore).some((p) => p.type === "unread"), "open pages are told to recount");
+    await call(first, "POST", `/api/games/${g}/action`, { type: "endCards" }).catch(() => {});
+    ok(await sysUnread() === before - 1, "nothing more to read");
+    const sysId = (await channels(first)).channels.find((c) => c.kind === "system").id;
+    await call(first, "POST", "/api/chat/read", { channel: sysId });
+    ok(sql.prepare("SELECT COUNT(*) AS n FROM chat_reads").get().n === 0, "reading the chat tidies the out-of-order reads away");
+  }
+
   // No new-round notice in sequential games: play both turns through.
   for (let i = 0; i < 2; i++) {
     let b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
     const who = b.turn.player === kaye ? "Kaye" : "Mark";
-    await call(who, "POST", `/api/games/${g}/action`, { type: "endCards" });
+    await call(who, "POST", `/api/games/${g}/action`, { type: "endCards" }); // (refused if already past cards)
     b = (await call("Kaye", "GET", `/api/games/${g}/board`))[1];
     const mine = Number(Object.entries(b.countries).find(([, c]) => c.owner === b.turn.player)[0]);
     await call(who, "POST", `/api/games/${g}/action`, { type: "place", country: mine, count: b.turn.pool });
