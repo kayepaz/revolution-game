@@ -60,14 +60,14 @@ function fakeState(name, alarms, pending, live = new Map()) {
  * A whole fake deployment: the real Worker and GameRoom code over fake storage.
  * Returns helpers to make players, call the API, move the clock and fire alarms.
  */
-export async function fakeWorld({ betaPassword = "beta" } = {}) {
+export async function fakeWorld() {
   const { default: worker } = await build("index.js");
   const { GameRoom } = await build("game-room.js");
   const { DB, sql } = fakeD1();
   const emails = [], pushes = [], alarms = new Map(), pending = [], rooms = new Map();
   // live.get(gameId): fake sockets on a game page; hubPushes: what each player's open tabs were sent.
   const live = new Map(), hubPushes = [];
-  const env = { DB, EMAIL: { send: async (m) => { emails.push(m); return { messageId: "x" }; } }, BETA_PASSWORD: betaPassword, NTFY_RETRY_MS: "0" };
+  const env = { DB, EMAIL: { send: async (m) => { emails.push(m); return { messageId: "x" }; } }, NTFY_RETRY_MS: "0" };
   env.GAME = {
     idFromName: (n) => n,
     get: (n) => ({

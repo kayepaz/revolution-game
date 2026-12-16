@@ -49,7 +49,7 @@ test("version announcements", async (t) => {
 test("welcome message for new players", async (t) => {
   const w = await fakeWorld();
   t.after(w.restore);
-  let r = await w.call(null, "POST", "/api/auth/signup", { betaPassword: "beta", name: "Newbie", email: "newbie@example.com" });
+  let r = await w.call(null, "POST", "/api/auth/signup", { name: "Newbie", email: "newbie@example.com" });
   ok(r[0] === 200, "sign-up started");
   const code = w.emails.at(-1).subject.match(/(\d{6})/)[1];
   r = await w.call(null, "POST", "/api/auth/verify", { email: "newbie@example.com", code });

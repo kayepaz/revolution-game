@@ -93,8 +93,7 @@ When a feature is released it's removed from this list and appears on the
   - If a friend doesn't have an account yet, the creator can enter their email address instead, and the game
     sends them an invite.
   - The friend clicks the link in the invite, signs up for an account, and automatically joins the game.
-- **Before this can be built:** sign-up has to be open to everyone, with login emails going to any address
-  (FR-8).
+- **Ready to build:** sign-up is open to everyone and login emails reach any address (since 1.0.0).
 - **To work out:** the new-player flow, from clicking the invite through signing up to arriving in the game.
 
 ## Planned
@@ -128,12 +127,6 @@ When a feature is released it's removed from this list and appears on the
     *name of provider*". It's a link that opens the exact data that was sent.
 - **To work out:** which AI labs count as compatible; how API keys are stored safely (never shown again or sent
   to anyone but that AI lab); whether the "Uses AI" bubble shows in anonymous games, where players' names are hidden.
-
-### FR-8: Open sign-up to everyone
-- **Status:** Planned
-- **Why:** The game is in a limited beta. Opening it up lets anyone play.
-- **Details:** Remove the beta password from sign-up, allow login emails to any address (this needs Cloudflare's
-  paid plan), add privacy policy and terms pages, and let players delete their account.
 
 ### FR-9: Team games
 - **Status:** Needs design

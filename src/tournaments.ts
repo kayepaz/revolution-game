@@ -186,6 +186,19 @@ export async function withdraw(env: TournamentEnv, id: string, playerId: number,
   await advance(env, id);
 }
 
+/** A player deleting their account (RULES.md §2.6): off every sign-up list, and withdrawn from running tournaments. */
+export async function leaveAllTournaments(env: TournamentEnv, playerId: number) {
+  await env.DB.prepare(
+    "DELETE FROM tournament_entries WHERE player_id = ? AND tournament_id IN (SELECT id FROM tournaments WHERE status = 'signup')",
+  ).bind(playerId).run();
+  const { results } = await env.DB.prepare(
+    "SELECT e.tournament_id FROM tournament_entries e JOIN tournaments t ON t.id = e.tournament_id WHERE e.player_id = ? AND e.status = 'playing' AND t.status = 'running'",
+  ).bind(playerId).all<{ tournament_id: string }>();
+  for (const r of results) {
+    await withdraw(env, r.tournament_id, playerId, "deleted their account and left").catch((e) => console.error("withdraw on delete", e));
+  }
+}
+
 // ---------------------------------------------------------------- starting (§17.2)
 
 /** Closes sign-up and starts the tournament: seeds the players and plans the games. Safe to call twice. */

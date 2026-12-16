@@ -39,9 +39,10 @@ see the version: it's at the bottom of every page and links to the **Changes** p
   footer, the Changes page and `/api/health` all read it. Keep `package.json` `"version"` the same.
 - **Every pull request that changes what players get** (anything in `src/`, `public/` or `maps/`) adds a
   new entry at the top with the next version:
-  - **MINOR** (0.14.0 → 0.15.0): a new feature, or a change to how the game plays or its rules.
-  - **PATCH** (0.14.0 → 0.14.1): a bug fix or a small improvement to something that already exists.
-  - **MAJOR** stays **0** until the project leads decide on 1.0. Don't change it yourself.
+  - **MINOR** (1.4.0 → 1.5.0): a new feature, or a change to how the game plays or its rules.
+  - **PATCH** (1.4.0 → 1.4.1): a bug fix or a small improvement to something that already exists.
+  - **MAJOR** is **1** since 1.0.0 (sign-up opened to everyone). Only the project leads decide on a new major
+    version. Don't change it yourself.
 - **Write for players, not developers.** Say what changed for them in plain words: what's new, what's
   different in a game, what's easier. Leave out technical details (files, APIs, databases, refactors,
   tests). Each change is `new`, `improved` or `fixed`. A bug fix is one sentence: when it happened, and
@@ -69,7 +70,7 @@ to `public/changes.json` (see Versions). When a lead asks you to note an idea fo
   apply them to the preview and live databases before merging code that needs them
   (see INFRASTRUCTURE.md).
 - **No secrets in the repo**, in pull request descriptions or in commit messages. This repo is
-  public. Secrets live in Cloudflare (`BETA_PASSWORD`, `NTFY_KEY`, `CF_API_TOKEN`, `CF_ACCOUNT_ID`) and in
+  public. Secrets live in Cloudflare (`TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET`, `NTFY_KEY`, `CF_API_TOKEN`, `CF_ACCOUNT_ID`) and in
   `.dev.vars` locally, which is git-ignored.
 - **Run `npm run typecheck` and `npm test`** before opening a pull request. GitHub Actions runs both.
 - Work on a branch and open a pull request. Pushes to `main` deploy to the live site.

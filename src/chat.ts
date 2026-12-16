@@ -279,7 +279,7 @@ export async function postToEveryone(env: ChatEnv, body: string): Promise<number
   const at = nowIso();
   await env.DB.batch([
     env.DB.prepare(
-      `INSERT OR IGNORE INTO chat_channels (kind, owner_id, created_at) SELECT 'system', id, ? FROM players WHERE banned_at IS NULL`,
+      `INSERT OR IGNORE INTO chat_channels (kind, owner_id, created_at) SELECT 'system', id, ? FROM players WHERE banned_at IS NULL AND deleted_at IS NULL`,
     ).bind(at),
     env.DB.prepare(
       `INSERT OR IGNORE INTO chat_members (channel_id, player_id, joined_at, last_read_id)
@@ -288,7 +288,7 @@ export async function postToEveryone(env: ChatEnv, body: string): Promise<number
     env.DB.prepare(
       `INSERT INTO chat_messages (channel_id, author_id, body, created_at)
        SELECT c.id, NULL, ?1, ?2 FROM chat_channels c JOIN players p ON p.id = c.owner_id
-       WHERE c.kind = 'system' AND p.banned_at IS NULL`,
+       WHERE c.kind = 'system' AND p.banned_at IS NULL AND p.deleted_at IS NULL`,
     ).bind(body, at),
   ]);
   const { results } = await env.DB.prepare(
@@ -518,7 +518,7 @@ async function openDirect(env: ChatEnv, me: Player, request: Request) {
     if (hidesNames(g.config_json, g.status)) anonGame = g.id;
   } else {
     other = Number(input.player);
-    const p = await env.DB.prepare("SELECT id FROM players WHERE id = ? AND banned_at IS NULL").bind(other).first();
+    const p = await env.DB.prepare("SELECT id FROM players WHERE id = ? AND banned_at IS NULL AND deleted_at IS NULL").bind(other).first();
     if (!p) throw new HttpError(404, "No such player.");
   }
   if (other === me.id) throw new HttpError(400, "That's you.");
@@ -538,7 +538,7 @@ async function findPlayers(env: ChatEnv, me: Player, url: URL) {
   const q = (url.searchParams.get("q") ?? "").trim().replace(/[%_]/g, "");
   if (q.length < 2) return json({ players: [] });
   const { results } = await env.DB.prepare(
-    "SELECT id, name FROM players WHERE name LIKE ? AND banned_at IS NULL AND id != ? ORDER BY name LIMIT 10",
+    "SELECT id, name FROM players WHERE name LIKE ? AND banned_at IS NULL AND deleted_at IS NULL AND id != ? ORDER BY name LIMIT 10",
   ).bind(`%${q}%`, me.id).all<{ id: number; name: string }>();
   return json({ players: results });
 }

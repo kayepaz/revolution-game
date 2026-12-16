@@ -7,9 +7,9 @@ import { handleAdminGames } from "./admin-games";
 import { announceNewVersion } from "./announce";
 import { handleAuth, json, type AuthEnv } from "./auth";
 import { handleChat } from "./chat";
-import { deleteExpiredLobbies, handleLobby, removeBannedPlayer } from "./lobby";
+import { deleteExpiredLobbies, handleLobby, removeBannedPlayer, renameInGames } from "./lobby";
 import { diceStats } from "./stats";
-import { handleTournaments, tournamentTick } from "./tournaments";
+import { handleTournaments, leaveAllTournaments, tournamentTick } from "./tournaments";
 import { isLimitError, limitResponse } from "./limits";
 import { checkUsageAndAlert, type UsageEnv } from "./usage";
 
@@ -97,7 +97,13 @@ async function route(request: Request, env: Env): Promise<Response> {
   const tournamentsResponse = await handleTournaments(request, env);
   if (tournamentsResponse) return tournamentsResponse;
 
-  const authResponse = await handleAuth(request, { ...env, onBanned: (id) => removeBannedPlayer(env, id) });
+  const authResponse = await handleAuth(request, {
+    ...env,
+    onBanned: (id) => removeBannedPlayer(env, id),
+    onRenamed: (id, name) => renameInGames(env, id, name),
+    // Deleting an account (§2.6): tournaments first (withdrawing resigns those games), then every other game and lobby.
+    onDeleting: async (id) => { await leaveAllTournaments(env, id); await removeBannedPlayer(env, id, "resigned"); },
+  });
   if (authResponse) return authResponse;
 
   // Maps and games: /api/maps*, /api/games* (RULES.md §3, §4). Game state in

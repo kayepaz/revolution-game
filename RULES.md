@@ -29,6 +29,7 @@ Each player account has:
 | Map colours | A colour palette, and patterns and shapes on or off (§13.3). Default palette, no patterns, to start |
 | Admin | Yes/no. Admins can rename and ban accounts (§2.4) |
 | Banned | Date and reason, if banned |
+| Deleted | Date, if the player deleted their account (§2.6) |
 | Last login date | Updated on each login |
 | Number of logins | Incremented on each login |
 | Stats | Games played, wins, losses (see §13) |
@@ -38,9 +39,12 @@ Each player account has:
 - No leading or trailing spaces, and no two spaces in a row.
 - Unique **ignoring upper/lower case** ("Kaye" and "kaye" can't both exist). The capitalisation the player typed is kept for display.
 - Names of the form "Player" followed by a number (e.g. "Player 3", "player3") are not allowed, because anonymous games use them (§4.3).
+- Names starting "Deleted player" are not allowed, because deleted accounts use them (§2.6).
 
 ### 2.2 Sign-up and login
-- **Beta gate (temporary):** while the game is in limited beta, sign-up also asks for a shared beta password ("Currently in limited beta testing, please enter new user password:"). It is checked before anything else. The password is a Cloudflare secret (`BETA_PASSWORD`), not in the code; if it isn't set, sign-up is closed. Logging in to existing accounts never needs it.
+- **Sign-up is open to anyone 13 or older.** The form says that signing up confirms this and agrees to the **Terms** (`/terms.html`) and **Privacy policy** (`/privacy.html`). Both are linked from the footer of every page.
+- **Person check:** the sign-up form has Cloudflare **Turnstile** (an "are you a person?" check, usually invisible or one click). It is checked before anything else. Logging in never needs it. If Turnstile isn't set up (the secret is missing), the check is skipped.
+- **New accounts per network:** at most **3 new accounts a day from one IP address**. Checked when sign-up is requested and again when the code is entered; more get "Too many new accounts have been made from your network today".
 - **Sign-up:** the player enters a name and an email. A code is emailed to them. **The account is only created when they enter the code**, so nobody can claim a name with an email they don't control. If the name was taken by someone else in the meantime, sign-up fails at that point.
 - If the email already belongs to an account, sign-up sends a **login code** for that account instead. The screen shows the same "check your email" message either way, so sign-up can't be used to find out which emails are registered.
 - **Login:** the player enters their email and receives a code. Unknown emails get the same response, with no email sent. The page says so plainly ("If there's an account for *email*, we've sent it a code"), shows the address used, and offers Sign up for new players.
@@ -53,7 +57,7 @@ Each player account has:
 
 ### 2.4 Admins
 - Admins are the project leads. The admin flag is set directly in the database; there is no UI to grant it.
-- Admins can **rename** an account (for offensive or impersonating names). The new name follows §2.1.
+- Admins can **rename** an account (for offensive or impersonating names). The new name follows §2.1, and shows in every game the player has played, including finished ones.
 - Admins can **ban** an account, with a reason. A banned player can't log in and all their sessions end. Admins can unban.
 - **In games a banned player is part of:**
   - Started games: they become **passive at once** (§11.3), like resigning. Their countries stay, get troops automatically, and must still be conquered. If it was their turn (or pick), play moves on. It counts as a loss (result "removed").
@@ -64,7 +68,19 @@ Each player account has:
 
 ### 2.5 Active players and the players page
 - A player is **active** if, in the last **15 minutes**, they **loaded a page** (opening or reloading one, following a link, or going Back or Forward), **made a move** or **sent a message**. Clicking, typing, scrolling or switching back to a tab that was already open doesn't count, and neither does a tab left open on its own (background board checks and the chat connection aren't actions). The Players page badge and "don't alert me while I'm active" (§13) both use this. Admins can change the 15 minutes on the admin page (1–1440). This is separate from the game's 15-minute idle lock (§11.2), which stays 15 minutes.
-- **Players page** (`/players.html`, "Players" in the top bar): every player except banned ones, with a green **Active** badge, or when they were last active; games played, won, lost and win %. Active players are listed first; any column can be sorted. Clicking a name starts a direct chat (§13.1). You always show as active on this page, since opening it is an action.
+- **Players page** (`/players.html`, "Players" in the top bar): every player except banned and deleted ones, with a green **Active** badge, or when they were last active; games played, won, lost and win %. Active players are listed first; any column can be sorted. Clicking a name starts a direct chat (§13.1). You always show as active on this page, since opening it is an action.
+
+
+### 2.6 Deleting your account
+- A player can delete their account under **Preferences → Delete your account**. A code is emailed to the account's address, and the account is only deleted when they enter it. It can't be undone.
+- **What happens:**
+  - Games in progress: they **resign** (passive at once, §11.3), as if they had pressed Resign. In tournaments they withdraw (§17); tournaments still in sign-up drop them.
+  - Lobbies they joined: they are taken out and their seat reopens. Lobbies they created: cancelled.
+  - Their messages are removed, as if they had deleted each one (§13.1), and their System messages, blocks and read marks go.
+  - Their email, alert settings, ntfy topic, server and token, and login times are erased; all their sessions end and any unused codes are cancelled.
+  - The account becomes **"Deleted player *N*"** (*N* is its number) everywhere: finished games, game logs, results, ratings and tournament records keep it under that name, so other players' games still make sense. It no longer appears on the Players page, Leaderboard or player search, and can't log in.
+  - Their old name is **free** for anyone to sign up with.
+- Admins can't rename a deleted account.
 
 ---
 
@@ -344,7 +360,7 @@ Players can see how many cards each opponent holds, but **not the card types or 
   - in non-sequential games, the 15-minute idle lock for the player holding it (at most 14 minutes before, since every move restarts it).
 - **Countdown:** for the last **5 minutes** before your turn times out (either timer above), the game page shows a bold red countdown in the top bar, and the tab title flashes with the time left.
 - **Live updates:** the game page keeps a WebSocket open, so other players' moves and chat messages show up straight away. If the connection drops it reconnects by itself, and the board is also checked now and then as a safety net (every few seconds while there's no connection).
-- **Version and Changes page:** every page ends with "Revolution Game" and the version (semantic versioning, starting at major version 0), linking to the **Changes** page (`/changes.html`, also in the top bar). It lists each version, newest first, with what's new, improved or fixed, written for players. How versions are chosen is in AGENTS.md → Versions.
+- **Version and Changes page:** every page ends with "Revolution Game" and the version (semantic versioning; 1.0.0 was the release that opened sign-up to everyone), linking to the **Changes** page (`/changes.html`, also in the top bar). It lists each version, newest first, with what's new, improved or fixed, written for players. How versions are chosen is in AGENTS.md → Versions.
 - **Whose turn:** the games menu shows "Your turn" and a **Play turn** button on games waiting for you (others show whose turn it is and a **View** button). Games waiting on you are listed first. The game page shows the same at the top. **Filters** (above the list, remembered in that browser): **Your Games** or **All Games** (every game on the site, with View buttons; spectating rules still apply), then **Current Games** (lobbies and games being played, the default), **Finished Games** or **All Games**, then, when there are any, a **Tournament** (one open or running tournament's games, or All). Under "No open games right now" there's a **Create a game** button. The games menu keeps itself up to date: it refreshes as soon as a notice about one of your games arrives (like the Messages count), as soon as you come back to the tab, and every 30 seconds while you're looking.
   - When it isn't your turn, the game page says whether the game is **waiting for them to start** ("Waiting for Mark to start their turn") or their turn is **in progress** ("Mark is playing their turn (attacking)"). In sequential games a turn has started once the player has done anything in it; in non-sequential games, once they've taken the board. Non-sequential games also list who still has to play this round.
 - **Dice stats** (public page, `/stats.html`): every die rolled in every game is added to site-wide totals, by dice type. The page shows the exact per-roll odds of each matchup (attacker 1–3 dice vs defender 1–2, for 1D6, 1D12 and 1D100) next to the actual results, how often each face comes up, and how often dice in one roll match. Rolls are added once each attack phase ends; rolls from games played before the stats existed are counted once, the first time each game is opened.
