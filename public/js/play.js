@@ -247,8 +247,14 @@ function onHover(e) {
   const cid = Number(path.dataset.id), st = board.countries[cid];
   const owner = st.owner === null ? (board.stage === "draft" ? "Unclaimed" : "Hidden") : nameOf(st.owner);
   tip.textContent = `${names[cid]} · ${owner}${st.troops !== null && st.owner !== null ? ` · ${st.troops} troops` : ""}`;
-  const r = $("board").getBoundingClientRect();
-  tip.style.left = `${e.clientX - r.left}px`; tip.style.top = `${e.clientY - r.top}px`; tip.hidden = false;
+  // Keep the tip inside the map: centred above the pointer, but pushed in from the edges, and below the
+  // pointer when there's no room above.
+  const r = $("board").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight, gap = 12, pad = 4;
+  const left = Math.max(pad, Math.min(x - w / 2, r.width - w - pad));
+  const top = y - h - gap >= pad ? y - h - gap : Math.min(y + gap + 8, r.height - h - pad);
+  tip.style.left = `${left}px`; tip.style.top = `${top}px`;
 }
 
 // ---------------------------------------------------------------- render
@@ -367,10 +373,15 @@ function renderBoard() {
   if (replay?.step?.from != null && replay.step.to != null) drawArrow(replay.step.from, replay.step.to);
 }
 
-/** Countries to highlight in yellow: the replay's current step, else the log line pointed at or tapped. */
+/**
+ * Countries to highlight in yellow: the replay's current step, else the log line pointed at or tapped,
+ * plus the countries on the cards picked for cashing (so you can see which ones give the country bonus).
+ */
 function highlightedCountries() {
   if (replay?.step) return new Set(replay.step.countries);
-  return new Set(logHover.length ? logHover : logPinned);
+  const set = new Set(logHover.length ? logHover : logPinned);
+  for (const c of board.myHand ?? []) if (picked.has(c.id)) set.add(c.country);
+  return set;
 }
 
 /** An arrow on the map from one country to another (FR-2), from label to label. */

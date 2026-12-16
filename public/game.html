@@ -44,7 +44,7 @@
     .board.zoomed svg { cursor:grab; }
     .board.zoomed svg:active { cursor:grabbing; }
     .board svg { user-select:none; -webkit-user-select:none; }
-    .tip { position:absolute; pointer-events:none; background:#000c; color:#fff; padding:.35rem .55rem; border-radius:6px; font-size:.82rem; white-space:nowrap; transform:translate(-50%, -130%); z-index:2; }
+    .tip { position:absolute; pointer-events:none; background:#000c; color:#fff; padding:.35rem .55rem; border-radius:6px; font-size:.82rem; white-space:nowrap; max-width:calc(100% - 8px); overflow:hidden; text-overflow:ellipsis; z-index:2; }
 
     /* Turn panel */
     .turnpanel.mine { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) inset; }
