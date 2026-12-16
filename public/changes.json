@@ -2,6 +2,17 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "0.30.0",
+      "date": "2026-12-16",
+      "changes": [
+        { "type": "new", "text": "Sign-up is open to everyone! No beta password any more, and login codes reach any email address. Know someone who'd enjoy it? Send them to revolutiongame.com." },
+        { "type": "new", "text": "You can now delete your account under Preferences. You resign from your games, your messages and email are removed, and finished games show you as \"Deleted player\"." },
+        { "type": "new", "text": "A Privacy policy and Terms, linked at the bottom of every page." },
+        { "type": "improved", "text": "Sign-up has a quick \"are you a person?\" check, and a limit of 3 new accounts a day from one network, to keep out bots and spam accounts." },
+        { "type": "improved", "text": "When an admin renames a player, the new name now shows in their past and current games too." }
+      ]
+    },
+    {
       "version": "0.29.3",
       "date": "2026-12-15",
       "changes": [

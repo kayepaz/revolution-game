@@ -9,7 +9,7 @@ They use only Node's built-in test runner and `node:sqlite` (Node 22.13 or newer
 
 | File | What it covers |
 |---|---|
-| `accounts.test.mjs` | Sign-up with the beta password, login codes, sessions, email change, admin rename/ban, preferences, ntfy |
+| `accounts.test.mjs` | Open sign-up (Turnstile, per-network cap), login codes, sessions, email change, admin rename/ban, preferences, ntfy |
 | `lobby.test.mjs` | Game settings, game setup on every map, fog/anonymity views, and the lobby API |
 | `engine.test.mjs` | The rules engine, rule by rule (RULES.md §4.2, §5–§11) |
 | `bots.test.mjs` | Random bots play whole games while invariants are checked (`BOT_GAMES` sets how many) |

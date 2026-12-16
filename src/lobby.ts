@@ -441,7 +441,7 @@ async function gameAction(request: Request, env: LobbyEnv, id: string) {
  * A player was banned (RULES.md §2.4): they go passive in started games, leave lobbies
  * they joined, and lobbies they created are cancelled.
  */
-export async function removeBannedPlayer(env: LobbyEnv, playerId: number) {
+export async function removeBannedPlayer(env: LobbyEnv, playerId: number, reason: "banned" | "resigned" = "banned") {
   const { results } = await env.DB.prepare(
     `SELECT g.id, g.status, g.creator_id, g.started_at FROM games g JOIN game_players gp ON gp.game_id = g.id
      WHERE gp.player_id = ? AND g.status IN ('lobby', 'active')`,
@@ -450,7 +450,7 @@ export async function removeBannedPlayer(env: LobbyEnv, playerId: number) {
     .all<{ id: string; status: string; creator_id: number; started_at: string | null }>();
   for (const g of results) {
     if (g.status === "active") {
-      await stub(env, g.id).fetch("https://game/ban", { method: "POST", body: JSON.stringify({ player: playerId }) });
+      await stub(env, g.id).fetch("https://game/ban", { method: "POST", body: JSON.stringify({ player: playerId, reason }) });
     } else if (g.creator_id === playerId) {
       await env.DB.batch([
         env.DB.prepare("DELETE FROM game_players WHERE game_id = ? AND EXISTS (SELECT 1 FROM games WHERE id = ? AND status = 'lobby' AND started_at IS NULL)").bind(g.id, g.id),
@@ -461,6 +461,17 @@ export async function removeBannedPlayer(env: LobbyEnv, playerId: number) {
         "DELETE FROM game_players WHERE game_id = ? AND player_id = ? AND EXISTS (SELECT 1 FROM games WHERE id = game_id AND status = 'lobby' AND started_at IS NULL)",
       ).bind(g.id, playerId).run();
     }
+  }
+}
+
+/** A player's new name in every game they've played (game state keeps names for the board and log). */
+export async function renameInGames(env: LobbyEnv, playerId: number, name: string) {
+  const { results } = await env.DB.prepare(
+    "SELECT g.id FROM games g JOIN game_players gp ON gp.game_id = g.id WHERE gp.player_id = ? AND g.status IN ('active', 'finished')",
+  ).bind(playerId).all<{ id: string }>();
+  for (const g of results) {
+    await stub(env, g.id).fetch("https://game/rename", { method: "POST", body: JSON.stringify({ player: playerId, name }) })
+      .catch((e) => console.error("rename in game", g.id, e));
   }
 }
 

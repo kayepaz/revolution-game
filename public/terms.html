@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terms — Revolution Game</title>
+  <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="/css/topbar.css">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/preview-banner.js" defer></script>
+  <script src="/js/footer.js" defer></script>
+  <style>
+    main { max-width:46rem; }
+    main li { margin:.3rem 0; }
+    h2 { margin-top:1.6rem; }
+  </style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="/"><img src="/img/icon.svg" width="32" height="32" alt="">Revolution Game</a>
+  <nav></nav>
+</header>
+
+<main>
+  <h1>Terms</h1>
+  <p class="muted">Last updated 16 December 2026</p>
+
+  <p>Revolution Game is a free, open-source hobby project run by K. Paz. By making an account or playing, you agree to
+    these terms. Please read them with the <a href="/privacy.html">Privacy policy</a>, which says what we keep about you.</p>
+
+  <h2>Who can play</h2>
+  <ul>
+    <li>You must be 13 or older to make an account.</li>
+    <li>One account per person. Don't make extra accounts to play against yourself, to boost your rating or anyone
+      else's, or to get around a ban.</li>
+    <li>Keep your email address working and private: anyone who can read it can log in as you.</li>
+  </ul>
+
+  <h2>Playing fair and being decent</h2>
+  <ul>
+    <li>Play by the <a href="/getting-started.html">rules</a>. Don't cheat, work around the game's limits, or use bugs to
+      your advantage. If you find a bug, please report it.</li>
+    <li>Agreeing alliances and deals with other players is part of the game; secretly playing two seats in one game
+      isn't.</li>
+    <li>Be respectful in names and messages. No harassment, hate, threats, sexual content, spam, or anyone else's
+      personal information.</li>
+    <li>Don't attack, overload or scrape the site, or try to get into other people's accounts.</li>
+  </ul>
+
+  <h2>What admins can do</h2>
+  <p>The admins can rename a player whose name breaks these terms, delete messages and games, and ban
+    accounts, with or without warning. A banned player goes passive in their games, as the rules describe.</p>
+
+  <h2>Your content</h2>
+  <p>You keep the rights to what you write. By posting it, you let us show it to the players it's meant for and store it
+    for as long as the game needs it. When you delete your account, your messages are removed.</p>
+
+  <h2>The game itself</h2>
+  <p>The site's code is open source under the GNU Affero General Public License v3.0; see
+    <a href="https://github.com/kayepaz/revolution-game">the project on GitHub</a>. The game is free, has no paid features,
+    and is offered as it is: we work to keep it running and your games safe, but we can't promise it will always be
+    available or free of bugs, and games, ratings or results may sometimes need correcting. As far as the law allows,
+    we aren't responsible for losses from using the site.</p>
+
+  <h2>Ending your account</h2>
+  <p>You can delete your account at any time under <a href="/preferences.html">Preferences</a>; the
+    <a href="/privacy.html">Privacy policy</a> says what happens. We may close accounts that break these terms, and we may
+    change or stop the game.</p>
+
+  <h2>Changes</h2>
+  <p>If we change these terms, we'll update the date at the top and say so on the <a href="/changes.html">Changes</a> page.
+    Playing after a change means you accept it.</p>
+
+  <h2>Contact</h2>
+  <p><a href="mailto:privacy@revolutiongame.com">privacy@revolutiongame.com</a></p>
+</main>
+
+<script type="module">
+import { renderNav } from "/js/common.js";
+// Readable logged out: show the nav for a visitor, then for the player if they're logged in.
+renderNav(null, "");
+fetch("/api/me").then((r) => (r.ok ? r.json() : null)).then((d) => d && renderNav(d.player, "")).catch(() => {});
+</script>
+</body>
+</html>

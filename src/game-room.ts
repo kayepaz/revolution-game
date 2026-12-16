@@ -411,12 +411,21 @@ export class GameRoom extends DurableObject<Env> {
       return Response.json({ ok: true, view: this.view(state, player) });
     }
 
-    // POST /ban {player} — an admin banned this player: they go passive at once (RULES.md §2.4).
+    // POST /rename {player, name} — a player's new name (an admin renamed them, or they deleted their account).
+    if (url.pathname === "/rename" && request.method === "POST") {
+      const { player, name } = (await request.json()) as { player: number; name: string };
+      const p = state.players.find((x) => x.id === player);
+      if (p && p.name !== name) { p.name = name; this.save(state); this.broadcast(JSON.stringify({ type: "board", seq: state.seq })); }
+      return Response.json({ ok: true });
+    }
+
+    // POST /ban {player, reason?} — an admin banned this player, or they deleted their account ("resigned"):
+    // they go passive at once (RULES.md §2.4, §2.6).
     if (url.pathname === "/ban" && request.method === "POST") {
-      const { player } = (await request.json()) as { player: number };
+      const { player, reason } = (await request.json()) as { player: number; reason?: "banned" | "resigned" };
       const wasFinished = state.stage === "finished";
       const ctx = newCtx();
-      if (!goPassive(state, player, "banned", ctx)) return Response.json({ ok: true, changed: false });
+      if (!goPassive(state, player, reason === "resigned" ? "resigned" : "banned", ctx)) return Response.json({ ok: true, changed: false });
       await this.commit(state, ctx, wasFinished);
       return Response.json({ ok: true, changed: true });
     }

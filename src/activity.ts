@@ -48,7 +48,7 @@ async function listPlayers(request: Request, env: AuthEnv) {
   const since = await activeSince(env);
   const { results } = await env.DB.prepare(
     `SELECT id, name, last_active_at, games_played, wins, losses, rating, rated_games,
-            (SELECT COUNT(*) FROM tournaments t WHERE t.winner_id = players.id) AS trophies FROM players WHERE banned_at IS NULL
+            (SELECT COUNT(*) FROM tournaments t WHERE t.winner_id = players.id) AS trophies FROM players WHERE banned_at IS NULL AND deleted_at IS NULL
      ORDER BY (last_active_at > ?1) DESC, last_active_at DESC, name COLLATE NOCASE`,
   ).bind(since).all<{ id: number; name: string; last_active_at: string | null; games_played: number; wins: number; losses: number; rating: number; rated_games: number; trophies: number }>();
   return json({
@@ -81,7 +81,7 @@ async function leaderboard(request: Request, env: AuthEnv) {
   const { results } = await env.DB.prepare(
     `SELECT id, name, rating, rated_games, games_played, wins, last_rated_at,
             (SELECT COUNT(*) FROM tournaments t WHERE t.winner_id = players.id) AS trophies FROM players
-      WHERE banned_at IS NULL AND rated_games >= ? AND last_rated_at >= ?
+      WHERE banned_at IS NULL AND deleted_at IS NULL AND rated_games >= ? AND last_rated_at >= ?
       ORDER BY rating DESC, name COLLATE NOCASE`,
   ).bind(LEADERBOARD_MIN_GAMES, since).all<{ id: number; name: string; rating: number; rated_games: number; games_played: number; wins: number; last_rated_at: string; trophies: number }>();
   const ids = results.map((r) => r.id);

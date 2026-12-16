@@ -9,10 +9,18 @@ import { usageReport, type UsageEnv } from "./usage";
 
 export interface AuthEnv extends EmailEnv, UsageEnv, NtfyEnv {
   DB: D1Database;
-  /** Beta gate (RULES.md §2.2). Secret; when unset, sign-up is closed. */
-  BETA_PASSWORD?: string;
+  /**
+   * Cloudflare Turnstile on the sign-up form (RULES.md §2.2). Both are secrets; when the secret key is unset
+   * (local dev, tests) the check is skipped. Previews use Cloudflare's always-pass test keys.
+   */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET?: string;
   /** Set by the Worker: takes a newly banned player out of their games and lobbies (§2.4). */
   onBanned?: (playerId: number) => Promise<void>;
+  /** Set by the Worker: a player's new name, in every game they've played (§2.4). */
+  onRenamed?: (playerId: number, name: string) => Promise<void>;
+  /** Set by the Worker: takes a player who is deleting their account out of everything (§2.6). */
+  onDeleting?: (playerId: number) => Promise<void>;
 }
 
 // ---------------------------------------------------------------- settings
@@ -23,6 +31,7 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // §2.2: 30 days since last vi
 const SESSION_TOUCH_MS = 60 * 60 * 1000; // refresh the expiry at most once an hour
 const MAX_CODES_PER_EMAIL_PER_HOUR = 5;
 const MAX_CODES_PER_IP_PER_HOUR = 20;
+const MAX_ACCOUNTS_PER_IP_PER_DAY = 3; // §2.2: new accounts from one network a day
 export const SESSION_COOKIE = "rg_session";
 // The cookie itself lives long; the server-side expiry (30 days, sliding) decides.
 const COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60;
@@ -96,6 +105,9 @@ export function checkName(raw: unknown): string {
   }
   if (/^player[ _-]*\d+$/i.test(name)) {
     throw new HttpError(400, "Names like \"Player 3\" are reserved for anonymous games.");
+  }
+  if (/^deleted[ _-]*player/i.test(name)) {
+    throw new HttpError(400, "Names starting \"Deleted player\" are reserved for deleted accounts.");
   }
   return name;
 }
@@ -238,7 +250,7 @@ export async function currentPlayer(request: Request, env: AuthEnv): Promise<(Pl
   const now = nowIso();
   const row = await env.DB.prepare(
     `SELECT ${PLAYER_COLS}, s.token_hash, s.last_seen_at FROM sessions s JOIN players p ON p.id = s.player_id
-     WHERE s.token_hash = ? AND s.expires_at > ? AND p.banned_at IS NULL`,
+     WHERE s.token_hash = ? AND s.expires_at > ? AND p.banned_at IS NULL AND p.deleted_at IS NULL`,
   )
     .bind(tokenHash, now)
     .first<Player & { token_hash: string; last_seen_at: string | null }>();
@@ -273,7 +285,7 @@ async function startSession(request: Request, env: AuthEnv, playerId: number) {
 
 // ---------------------------------------------------------------- one-time codes
 
-type Purpose = "signup" | "login" | "change_email";
+type Purpose = "signup" | "login" | "change_email" | "delete_account";
 
 interface CodeRow {
   id: string;
@@ -311,9 +323,9 @@ async function issueCode(
   const code = randomCode();
   const now = nowIso();
   const cancel =
-    opts.purpose === "change_email"
-      ? env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE purpose = 'change_email' AND player_id = ? AND used_at IS NULL")
-          .bind(now, opts.playerId!)
+    opts.purpose === "change_email" || opts.purpose === "delete_account"
+      ? env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE purpose = ? AND player_id = ? AND used_at IS NULL")
+          .bind(now, opts.purpose, opts.playerId!)
       : env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE purpose IN ('signup','login') AND email = ? AND used_at IS NULL")
           .bind(now, opts.email);
   await env.DB.batch([
@@ -332,7 +344,7 @@ async function issueCode(
   } catch (err) {
     await env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE id = ?").bind(nowIso(), id).run();
     if (err instanceof EmailError && err.recipientRefused) {
-      throw new HttpError(422, "We can't send email to that address yet. During testing, an admin has to approve each address first.");
+      throw new HttpError(422, "We couldn't send email to that address. Check it's typed correctly.");
     }
     throw new HttpError(502, "We couldn't send the email. Please try again in a few minutes.");
   }
@@ -370,13 +382,47 @@ const CHECK_EMAIL = { ok: true, message: "Check your email for a 6-digit code." 
 
 // ---------------------------------------------------------------- route handlers
 
+/** §2.2: Cloudflare Turnstile, the "are you a person?" check on the sign-up form. Skipped if not set up. */
+async function checkTurnstile(request: Request, env: AuthEnv, token: unknown) {
+  if (!env.TURNSTILE_SECRET) return;
+  const form = new FormData();
+  form.append("secret", env.TURNSTILE_SECRET);
+  form.append("response", str(token));
+  const ip = request.headers.get("cf-connecting-ip");
+  if (ip) form.append("remoteip", ip);
+  let ok = false;
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
+    ok = ((await r.json()) as { success?: boolean }).success === true;
+  } catch (err) {
+    console.error("turnstile", err);
+    throw new HttpError(503, "We couldn't check the sign-up form just now. Please try again in a minute.");
+  }
+  if (!ok) throw new HttpError(403, "Please complete the check above the Sign up button, then try again.");
+}
+
+/** §2.2: at most 3 new accounts a day from one network (IP address). */
+async function accountsFromIp(env: AuthEnv, ip: string) {
+  if (!ip) return;
+  const row = await env.DB.prepare(
+    // A sign-up code that was used is an account that was made (unused or cancelled ones have used_at set
+    // too, so only count codes whose name now belongs to a player).
+    "SELECT COUNT(*) AS n FROM login_codes c WHERE c.purpose = 'signup' AND c.ip = ? AND c.created_at > ? AND EXISTS (SELECT 1 FROM players p WHERE p.name = c.name)",
+  ).bind(ip, nowIso(-24 * 60 * 60 * 1000)).first<{ n: number }>();
+  if ((row?.n ?? 0) >= MAX_ACCOUNTS_PER_IP_PER_DAY) {
+    throw new HttpError(429, "Too many new accounts have been made from your network today. Please try again tomorrow.");
+  }
+}
+
+/** GET /api/auth/config — what the sign-up form needs (the Turnstile site key, if it's set up). */
+function authConfig(env: AuthEnv) {
+  return json({ turnstileSiteKey: env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY ? env.TURNSTILE_SITE_KEY : null });
+}
+
 async function signup(request: Request, env: AuthEnv) {
   const body = await readBody(request);
-  // §2.2 beta gate. Checked first, so it can't be used to probe names or emails.
-  if (!env.BETA_PASSWORD) throw new HttpError(403, "Sign-up is closed right now.");
-  if (!sameString(str(body.betaPassword).trim(), env.BETA_PASSWORD)) {
-    throw new HttpError(403, "That beta password isn't right.");
-  }
+  // §2.2: the person check first, so the form can't be used to probe names or emails by script.
+  await checkTurnstile(request, env, body.turnstileToken);
   const name = checkName(body.name);
   const email = checkEmail(body.email);
 
@@ -394,6 +440,7 @@ async function signup(request: Request, env: AuthEnv) {
 
   const taken = await env.DB.prepare("SELECT 1 FROM players WHERE name = ?").bind(name).first();
   if (taken) throw new HttpError(409, "That name is already taken.");
+  await accountsFromIp(env, request.headers.get("cf-connecting-ip") ?? "");
 
   await issueCode(request, env, { purpose: "signup", email, name, intro: `Here is your code to finish signing up as ${name}.` });
   return json(CHECK_EMAIL);
@@ -436,6 +483,8 @@ async function verify(request: Request, env: AuthEnv) {
 
   let playerId: number;
   if (row.purpose === "signup") {
+    // Checked again here, so requesting many codes before entering any doesn't get round the cap.
+    await accountsFromIp(env, request.headers.get("cf-connecting-ip") ?? "");
     try {
       const created = await env.DB.prepare("INSERT INTO players (name, email) VALUES (?, ?) RETURNING id")
         .bind(row.name, row.email)
@@ -468,6 +517,54 @@ async function logout(request: Request, env: AuthEnv) {
 async function me(request: Request, env: AuthEnv) {
   const player = await requirePlayer(request, env);
   return json({ player: publicPlayer(player) });
+}
+
+// ---------------------------------------------------------------- deleting your account (§2.6)
+
+/** POST /api/me/delete — emails a code to confirm deleting the account. */
+async function deleteStart(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  await issueCode(request, env, {
+    purpose: "delete_account",
+    email: player.email,
+    playerId: player.id,
+    intro: `Here is your code to DELETE ${player.name}'s Revolution Game account. If you didn't ask for this, ignore this email: nothing happens without the code.`,
+  });
+  return json(CHECK_EMAIL);
+}
+
+/**
+ * POST /api/me/delete/verify {code} — deletes the account: the player leaves everything (onDeleting), then
+ * their private data is erased and the account becomes "Deleted player <id>" everywhere. Can't be undone.
+ */
+async function deleteVerify(request: Request, env: AuthEnv) {
+  const player = await requirePlayer(request, env);
+  const code = checkCode((await readBody(request)).code);
+  await redeemCode(env, code, "purpose = 'delete_account' AND player_id = ?", player.id);
+  await env.onDeleting?.(player.id);
+  const name = `Deleted player ${player.id}`;
+  const db = env.DB;
+  await db.batch([
+    // The row stays (games, results and ratings point at it); everything personal goes.
+    db.prepare(
+      `UPDATE players SET name = ?2, email = ?3, deleted_at = ?4, ntfy_topic = NULL, ntfy_server = NULL, ntfy_token_enc = NULL,
+         ntfy_last_ok_at = NULL, ntfy_last_error = NULL, ntfy_last_error_at = NULL, last_login_at = NULL, last_active_at = NULL,
+         alert_email_turn = 0, alert_email_game_start = 0, alert_email_game_end = 0, alert_email_join = 0, alert_email_inactivity = 0, alert_dm = 0,
+         alert_ntfy_turn = 0, alert_ntfy_game_start = 0, alert_ntfy_game_end = 0, alert_ntfy_join = 0, alert_ntfy_inactivity = 0, alert_ntfy_dm = 0,
+         alert_browser_turn = 0, alert_browser_game_start = 0, alert_browser_game_end = 0, alert_browser_join = 0, alert_browser_inactivity = 0,
+         alert_browser_dm = 0, is_admin = 0
+       WHERE id = ?1`,
+    ).bind(player.id, name, `deleted-${player.id}@deleted.invalid`, nowIso()),
+    db.prepare("DELETE FROM sessions WHERE player_id = ?").bind(player.id),
+    db.prepare("DELETE FROM login_codes WHERE player_id = ? OR email = ?").bind(player.id, player.email),
+    db.prepare("DELETE FROM chat_blocks WHERE player_id = ?1 OR blocked_id = ?1").bind(player.id),
+    db.prepare("DELETE FROM chat_reads WHERE player_id = ?").bind(player.id),
+    // Their messages are removed, as if they'd deleted each one; their System messages go with their channel.
+    db.prepare("UPDATE chat_messages SET body = '', deleted_at = ?2, deleted_by = ?1 WHERE author_id = ?1 AND deleted_at IS NULL").bind(player.id, nowIso()),
+    db.prepare("DELETE FROM chat_channels WHERE kind = 'system' AND owner_id = ?").bind(player.id),
+  ]);
+  await env.onRenamed?.(player.id, name);
+  return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0, isSecure(request)) });
 }
 
 async function changeEmailStart(request: Request, env: AuthEnv) {
@@ -627,12 +724,13 @@ async function adminRename(request: Request, env: AuthEnv, id: number) {
   await requireAdmin(request, env);
   const name = checkName((await readBody(request)).name);
   try {
-    const res = await env.DB.prepare("UPDATE players SET name = ? WHERE id = ?").bind(name, id).run();
-    if (res.meta.changes !== 1) throw new HttpError(404, "No such player.");
+    const res = await env.DB.prepare("UPDATE players SET name = ? WHERE id = ? AND deleted_at IS NULL").bind(name, id).run();
+    if (res.meta.changes !== 1) throw new HttpError(404, "No such player (or the account was deleted).");
   } catch (err) {
     if (isUniqueError(err, "name")) throw new HttpError(409, "That name is already taken.");
     throw err;
   }
+  await env.onRenamed?.(id, name); // the new name in every game they've played, too
   return json({ ok: true, id, name });
 }
 
@@ -689,6 +787,7 @@ export async function handleAuth(request: Request, env: AuthEnv): Promise<Respon
       if (origin && origin !== url.origin) throw new HttpError(403, "Cross-site request blocked.");
     }
 
+    if (method === "GET" && path === "/api/auth/config") return authConfig(env);
     if (method === "POST" && path === "/api/auth/signup") return await signup(request, env);
     if (method === "POST" && path === "/api/auth/login") return await login(request, env);
     if (method === "POST" && path === "/api/auth/verify") return await verify(request, env);
@@ -696,6 +795,8 @@ export async function handleAuth(request: Request, env: AuthEnv): Promise<Respon
     if (method === "GET" && path === "/api/me") return await me(request, env);
     if (method === "POST" && path === "/api/me/email") return await changeEmailStart(request, env);
     if (method === "POST" && path === "/api/me/email/verify") return await changeEmailVerify(request, env);
+    if (method === "POST" && path === "/api/me/delete") return await deleteStart(request, env);
+    if (method === "POST" && path === "/api/me/delete/verify") return await deleteVerify(request, env);
     if (method === "POST" && path === "/api/me/preferences") return await savePreferences(request, env);
     if (method === "POST" && path === "/api/me/ntfy/test") return await ntfyTest(request, env);
     if (method === "POST" && path === "/api/me/active") return await markActive(request, env);

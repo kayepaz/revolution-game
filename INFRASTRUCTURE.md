@@ -20,20 +20,26 @@ Everything runs on one Cloudflare account. Code deploys automatically from this 
 | Tournaments | Cron Trigger, every 5 minutes | starts tournaments whose sign-up has closed, and nudges running ones along (`src/tournaments.ts`; games ending move them on straight away). Production only: on a Preview, use the tournament page's **Start now** |
 | Usage check and new versions | Cron Trigger, hourly at :41 | reads Cloudflare usage and emails the admins at 80% and 95% of a free-plan limit (see [Daily limits](#daily-limits)); and announces a new version to every player (`src/announce.ts`, remembered in `settings.announced_version`). Production only: Cron Triggers don't run on Previews |
 | Login codes and alerts by email | Email Service (Email Sending), bound as `EMAIL` | sends from `noreply@revolutiongame.com` |
+| Sign-up person check | Turnstile widget `revolution-game` | secrets `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` (see [Turnstile](#turnstile)) |
+| Privacy contact | Email Routing | `privacy@revolutiongame.com` forwards to K. Paz (see [Privacy email](#privacy-email)) |
 | Map viewer (dev preview) | GitHub Pages | https://kayepaz.github.io/revolution-game/viewer/ |
 
 All configuration is in `wrangler.jsonc`.
 
 ## Plan
 
-The account is on the **Workers Free** plan, which covers Workers, D1 and SQLite Durable Objects.
+The account is on **Workers Paid** (US$5/month), from December 2026, when sign-up opened to everyone (0.30.0).
+Workers Paid covers Workers, D1 and SQLite Durable Objects, and lets Email Sending deliver to **any address**
+(3,000 emails/month included). On Workers Free, email could only reach verified destination addresses, which was
+fine for the closed beta but not for open sign-up.
 
-Logins use codes sent by email, so email is needed from day one. On Free, Cloudflare Email Sending
-can only deliver to **verified destination addresses** in this Cloudflare account, which is fine for
-testing with a handful of known people. **Upgrade to Workers Paid (US$5/month, 3,000 emails/month
-included) before opening sign-up to the public.** No code changes are needed when upgrading.
+To upgrade (or check the plan): dashboard → **Workers & Pages** → **Plans** (Compute (Workers) → Workers Paid).
+No code changes are needed.
 
 ## Daily limits
+
+*These applied on Workers Free. On Workers Paid there are no daily limits; the usage page and alerts below still
+work, but the "limits" they compare against are the Free ones, so treat them as a rough gauge of usage.*
 
 The Workers Free plan has daily limits that reset at **00:00 UTC** (4 or 5 pm in Vancouver):
 
@@ -69,24 +75,46 @@ Upgrading to Workers Paid (US$5/month) removes the daily limits; usage beyond th
 One-time, in the Cloudflare dashboard:
 
 1. **Email Service → Email Sending:** onboard `revolutiongame.com` as a sending domain and add the DNS records it asks for.
-2. **While on Workers Free:** add each tester's address under **Email Routing → Destination addresses**.
-   Cloudflare emails them a link; the address can only receive codes once they click it.
-   Sending to any other address fails, and the site says that address can't receive email yet.
+2. **Workers Paid** (see [Plan](#plan)) lets the Worker email any address. (On Workers Free, each address had to be
+   verified first under **Email Routing → Destination addresses**.)
 
 The Worker sends with the `EMAIL` binding in `wrangler.jsonc` (code in `src/email.ts`).
 
-## Beta password
+## Turnstile
 
-While the game is in limited beta, sign-up asks for a shared password (RULES.md §2.2). It's a **secret**
-called `BETA_PASSWORD`, so it isn't in this public repo. If it isn't set, sign-up is closed.
+The sign-up form has Cloudflare **Turnstile**, an "are you a person?" check (RULES.md §2.2). It needs two
+**secrets**; without `TURNSTILE_SECRET` the check is skipped (sign-up still works, just without it).
 
-- **Live site:** Workers & Pages → `revolution-game` → Settings → Variables and Secrets → Add →
-  Type **Secret**, name `BETA_PASSWORD`, value the password → Deploy. Change it the same way.
-- **Previews** don't inherit production secrets. Set it once for all new Previews in the same place, with the
-  **Previews Base** toggle (see [Secrets for Previews](#secrets-for-previews)).
-- **Local dev:** add `BETA_PASSWORD=...` to `.dev.vars`.
-- **Opening sign-up to everyone** later is a small code change (remove the check), not just deleting the secret,
-  because an unset secret closes sign-up.
+1. Dashboard → **Turnstile** → **Add widget**. Name `revolution-game`, hostname `revolutiongame.com`
+   (add `preview.revolutiongame.com` too if you want real checks on Previews), widget mode **Managed** → Create.
+   It shows a **Site Key** and a **Secret Key**.
+2. Workers & Pages → `revolution-game` → Settings → Variables and Secrets → Add → Type **Secret**:
+   `TURNSTILE_SITE_KEY` = the Site Key, and `TURNSTILE_SECRET` = the Secret Key → Deploy.
+   (The site key isn't really secret, but as a Secret it survives deploys from `wrangler.jsonc`.)
+3. **Previews:** under **Previews Base** (see [Secrets for Previews](#secrets-for-previews)), add Cloudflare's
+   always-pass **test keys**: `TURNSTILE_SITE_KEY` = `1x00000000000000000000AA` and
+   `TURNSTILE_SECRET` = `1x0000000000000000000000000000000AA`. These are public, from Cloudflare's docs.
+4. **Local dev:** leave them out of `.dev.vars` (the check is skipped), or use the test keys.
+
+The form loads `https://challenges.cloudflare.com/turnstile/v0/api.js`; the Worker checks the token with
+Cloudflare's siteverify API (`src/auth.ts`). There's no limit on checks on the free Turnstile plan.
+
+## Privacy email
+
+The Privacy policy and Terms give `privacy@revolutiongame.com` as the contact. It's an **Email Routing** rule, so
+there's no mailbox to run:
+
+1. Dashboard → `revolutiongame.com` → **Email** → **Email Routing**. If it isn't on yet, **Enable** it and add the
+   DNS records it suggests (it works alongside Email Sending).
+2. **Destination addresses** → add K. Paz's own address and click the link Cloudflare emails to it.
+3. **Routing rules** → **Create address** → custom address `privacy`, action **Send to an email**, destination that
+   address → Save.
+
+## Sign-up limits
+
+Open sign-up allows **3 new accounts a day per IP address** (`MAX_ACCOUNTS_PER_IP_PER_DAY` in `src/auth.ts`),
+counted from the last 24 hours of `login_codes`. Players sharing a network (a school, a café, some mobile carriers)
+share the allowance; raise the number there if that becomes a problem.
 
 ## ntfy token key
 
@@ -145,7 +173,7 @@ Set up in the repo on GitHub (Settings → Advanced Security):
 | Dependabot security updates | On | Opens a pull request that fixes such a problem |
 
 Scanning for generic secrets ("non-provider patterns", such as private keys) isn't available for a repo owned by a
-personal account; GitHub only offers it to organizations on paid plans. Secret scanning only recognises real token formats. It won't catch a plain password like `BETA_PASSWORD`,
+personal account; GitHub only offers it to organizations on paid plans. Secret scanning only recognises real token formats. It won't catch a plain value like a password or `TURNSTILE_SECRET`,
 so never paste secret values into code, commits or pull request descriptions.
 
 **Dependabot version updates** are configured in `.github/dependabot.yml`: every Monday it opens pull requests

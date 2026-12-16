@@ -28,6 +28,7 @@
     .play:hover { color:#fff; filter:brightness(1.1); }
     .tag { display:none; color:var(--fg); font-style:italic; font-size:1.15rem; }
     @media (max-width:640px) { .tag { display:block; } }
+    .deleted { border:1px solid var(--line, #444); border-radius:8px; padding:.6rem .8rem; }
     figure { margin:2.5rem 0 0; }
     figure img { border-radius:10px; border:1px solid var(--line); }
     nav { margin-top:2rem; display:flex; gap:1.5rem; justify-content:center; flex-wrap:wrap;
@@ -49,6 +50,7 @@
   </header>
   <main>
     <div class="intro">
+      <p class="deleted" id="deleted" role="status" hidden>Your account has been deleted. Thanks for playing.</p>
       <p class="tag">Conquer the map. Outlast your rivals. Take your time.</p>
       <p>The classic turn-based strategy game is being rebuilt from the ground up for its 25th anniversary. Same maps, same rules, a modern home.</p>
       <p>Play with a community, or just your friends. Log in for a quick turn and slowly play a game over days or weeks, or play through an entire game in one sitting.</p>
@@ -68,6 +70,10 @@
   </main>
   <script>
     // Logged in? Play Now goes straight to the games menu; otherwise to log in or sign up.
+    if (new URLSearchParams(location.search).has("deleted")) {
+      document.getElementById("deleted").hidden = false;
+      history.replaceState(null, "", "/");
+    }
     fetch("/api/me").then((r) => { if (r.ok) document.getElementById("play").href = "/menu.html"; }).catch(() => {});
   </script>
 </body>

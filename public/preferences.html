@@ -194,6 +194,23 @@
     <p class="msg" id="msg-sound" role="status"></p>
   </section>
 
+  <section id="delete" aria-labelledby="delete-h">
+    <h2 id="delete-h">Delete your account</h2>
+    <p class="hint">Deleting your account can't be undone. You resign from your games and leave your lobbies and tournaments,
+      your messages are removed, and your email and settings are erased. Finished games, results and ratings stay, shown as
+      "Deleted player", and your name becomes free for someone else. See the <a href="/privacy.html">Privacy policy</a>.</p>
+    <form id="delete-start">
+      <div class="row"><button class="btn danger">Email me a code to delete my account</button></div>
+    </form>
+    <form id="delete-verify" hidden>
+      <label for="delete-code">Code sent to <span id="delete-email"></span></label>
+      <input id="delete-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+      <div class="row"><button class="btn danger">Delete my account</button>
+        <button type="button" class="btn" id="delete-cancel">Cancel</button></div>
+    </form>
+    <p class="msg" id="msg-delete" role="status"></p>
+  </section>
+
 
 </main>
 
@@ -282,6 +299,18 @@ $("email-verify").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg
   $("email-verify").hidden = true; $("email-start").hidden = false;
   say("msg-email", "Email changed.", "ok");
 }); };
+// Deleting the account (RULES.md §2.6): confirmed by a code emailed to the account's address.
+$("delete-start").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-delete", async () => {
+  const r = await api("/api/me/delete", {});
+  $("delete-email").textContent = me.email;
+  $("delete-start").hidden = true; $("delete-verify").hidden = false; $("delete-code").value = ""; $("delete-code").focus();
+  say("msg-delete", r.message, "ok");
+}); };
+$("delete-verify").onsubmit = (e) => { e.preventDefault(); busy(e.submitter, "msg-delete", async () => {
+  await api("/api/me/delete/verify", { code: $("delete-code").value });
+  location.href = "/?deleted=1";
+}); };
+$("delete-cancel").onclick = () => { $("delete-verify").hidden = true; $("delete-start").hidden = false; say("msg-delete", ""); };
 $("email-cancel").onclick = () => { $("email-verify").hidden = true; $("email-start").hidden = false; say("msg-email", ""); };
 
 // Alerts: the topic, the grid and the settings below it, saved together.
