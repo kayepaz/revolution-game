@@ -2,6 +2,14 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "1.1.0",
+      "date": "2026-12-16",
+      "changes": [
+        { "type": "new", "text": "When you pick cards to cash, their countries light up on the map, so you can see which ones you own and will get the country bonus for." },
+        { "type": "fixed", "text": "The country name and troops shown when pointing at a country near the edge of the map were cut off; fixed." }
+      ]
+    },
+    {
       "version": "1.0.1",
       "date": "2026-12-16",
       "changes": [

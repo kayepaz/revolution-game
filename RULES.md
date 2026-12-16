@@ -255,6 +255,7 @@ There are no wildcards.
   Example with Global Conquest defaults (5, +2, max 5 increases): 5, 7, 9, 11, 13, 15, 15, 15, …
 - **Country bonus:** for **each** card in the set whose country the player owns, add *card country bonus* troops (default 2) **to that specific country**.
 - Cash value goes into the reinforcement pool (§6).
+- **On the game page**, picking cards to cash highlights each picked card's country on the map in yellow, so the player can see which ones they own (and get the country bonus for) before cashing.
 
 ### 8.4 Hand limit
 - A player holds 0–10 cards.
