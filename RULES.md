@@ -49,6 +49,7 @@ Each player account has:
 - If the email already belongs to an account, sign-up sends a **login code** for that account instead. The screen shows the same "check your email" message either way, so sign-up can't be used to find out which emails are registered.
 - **Login:** the player enters their email and receives a code. Unknown emails get the same response, with no email sent. The page says so plainly ("If there's an account for *email*, we've sent it a code"), shows the address used, and offers Sign up for new players.
 - **Codes:** 6 digits, valid for **10 minutes**, single use. A code is cancelled after **5 wrong tries**. Requesting a new code cancels any earlier unused one. Code requests are rate-limited per email address and per IP address.
+- **Daily email limit:** the site can send a limited number of emails a day (Cloudflare's quota, set on the admin page). If it's used up, asking for a code says so and to try again after midnight UTC. The last tenth of each day's emails is kept for codes (§13).
 - **Sessions:** after entering a code, the browser stays logged in for **30 days since the player's last visit**. Logging out ends that browser's session.
 
 ### 2.3 Changing email
@@ -64,6 +65,7 @@ Each player account has:
   - Lobbies they joined: they are taken out, and their seat reopens.
   - Lobbies they created: cancelled.
   - Unbanning doesn't undo any of this.
+- Admins can set the **daily email limit** and who is **emailed when a new player signs up** (admin page → Email).
 - Admins can **delete any game** (lobby, running or finished) from the list of games on the admin page, after confirming. It can't be undone, and everything from the game goes with it: its board, log and timers; its game chat, any direct chats started from it while it was anonymous, and the System messages about it; its dice rolls from the dice stats; and, if it had finished, the games played, won and lost it added to each player's stats. Anyone with the game open is sent back to the games menu.
 
 ### 2.5 Active players and the players page
@@ -353,6 +355,7 @@ Players can see how many cards each opponent holds, but **not the card types or 
 - **Alerts** are sent when it's your turn (or a new round starts in non-sequential, or it's your pick in a draft), when a game you joined starts, when a game you're in ends, and, to its creator, when someone joins a game you created ("Mark joined Weekend Game (2 of 4 seats filled)"; in anonymous games "A player joined…").
   - Alerts that happen together for one player (e.g. "game started" + "your turn") are merged into one message.
   - Each email links to the game. Banned players get no alerts.
+  - **Email limit:** once the day's emails reach 90% of the site's daily limit (§2.2), alert emails stop until midnight UTC, to keep the rest for login codes. The alerts still appear in Messages, and ntfy and browser alerts still go out.
   - **ntfy failures are never silent.** Only a 2xx answer counts as delivered. Too many requests (429), a server error (5xx) or no answer is retried once after a short wait (the server's Retry-After, at most 10 seconds); other refusals (e.g. 401/403 for a missing or wrong token) aren't. If it still fails, it's logged, and the preferences page shows "Your last ntfy alert didn't arrive", when and why, until an alert or a test gets through or the ntfy settings change. For 429 it explains that ntfy.sh limits messages from servers shared by many sites (Cloudflare's), that a free ntfy.sh account doesn't change that (ntfy.sh only gives an account its own allowance on a paid tier), and that a paid ntfy Pro access token, the player's own ntfy server, or email alerts avoid it. "Send a test" goes the same way as real alerts and reports the same reason.
   - **Quiet while active** (preference, off by default): no email or ntfy for these alerts or for direct messages while the player is active on the site (§2.5). They still appear in Messages.
 - **In-game inactivity alert** (on/off per method in the alerts grid; how early is a setting, 1–60 minutes, default 5): when you're about to time out in your turn, you get an email, an ntfy push and/or a browser notification (whichever are on), and a System message. It's sent once per timeout, even while you're active, and covers:

@@ -40,14 +40,18 @@ export default {
       // FR-3: start tournaments whose sign-up has closed, and keep running ones moving (src/tournaments.ts).
       ctx.waitUntil(tournamentTick(env).catch((e) => console.error("tournaments", e)));
     } else if (controller.cron === HOURLY_CRON) {
-      // Emails the admins when a daily limit passes 80% and 95% (src/usage.ts).
+      // Emails the admins when usage passes 80% and 95% of the plan or the daily email quota (src/usage.ts).
       ctx.waitUntil(checkUsageAndAlert(env).catch((e) => console.error("usage check", e)));
       // FR-14: tell every player about a new version, within an hour of the deploy (src/announce.ts).
       ctx.waitUntil(announceNewVersion(env, changes).catch((e) => console.error("version announcement", e)));
     } else {
-      // Daily: delete lobbies older than 30 days (RULES.md §4.7) and old usage-alert records.
+      // Daily: delete lobbies older than 30 days (RULES.md §4.7), old usage-alert records and email counts.
       ctx.waitUntil(deleteExpiredLobbies(env));
-      ctx.waitUntil(env.DB.prepare("DELETE FROM usage_alerts WHERE day < date('now', '-7 days')").run().catch((e) => console.error("usage_alerts clean-up", e)));
+      // Usage alerts: daily ones (YYYY-MM-DD) after 7 days, monthly ones (YYYY-MM) after 3 months; email counts after 90 days.
+      ctx.waitUntil(env.DB.batch([
+        env.DB.prepare("DELETE FROM usage_alerts WHERE (length(day) = 10 AND day < date('now', '-7 days')) OR (length(day) = 7 AND day < strftime('%Y-%m', 'now', '-3 months'))"),
+        env.DB.prepare("DELETE FROM email_days WHERE day < date('now', '-90 days')"),
+      ]).catch((e) => console.error("usage clean-up", e)));
     }
   },
 } satisfies ExportedHandler<Env>;

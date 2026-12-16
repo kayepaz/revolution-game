@@ -19,6 +19,7 @@
     input { padding:.55rem .75rem; background:#1d1916; border:1px solid var(--line); border-radius:6px; color:var(--fg); font:inherit; }
     input:focus { outline:2px solid var(--accent); outline-offset:1px; }
     .search input { flex:1; }
+    .stack-form .search { flex-wrap:wrap; margin-bottom:.6rem; } .stack-form .search span { flex:1 1 16rem; }
     button { padding:.5rem .9rem; border-radius:6px; border:1px solid var(--line); background:#24201c; color:var(--fg);
              font:600 .88rem system-ui, sans-serif; cursor:pointer; white-space:nowrap; }
     button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -77,7 +78,8 @@
   <p class="msg error" id="denied" hidden></p>
 
   <div id="page" hidden>
-    <h2 style="font:700 1.2rem Georgia, serif;margin:0 0 .3rem">Cloudflare usage</h2>
+    <h2 style="font:700 1.2rem Georgia, serif;margin:0 0 .3rem">Usage</h2>
+    <p class="small muted" style="margin:0 0 .4rem">Emails sent today against Cloudflare's daily sending limit (when it runs out, no login codes can be sent until midnight UTC), then this month's use of what the Workers Paid plan includes. Going over a monthly amount doesn't stop anything: Cloudflare bills the extra.</p>
     <div class="usage-head">
       <span id="usage-when"></span>
       <button type="button" id="usage-refresh">Refresh</button>
@@ -85,7 +87,7 @@
     <p class="setup" id="usage-setup" hidden>
       Usage can't be read yet. Add two secrets to the <code>revolution-game</code> Worker:
       <code>CF_API_TOKEN</code> (an API token with Account Analytics: Read) and <code>CF_ACCOUNT_ID</code>.
-      See INFRASTRUCTURE.md → Daily limits.
+      See INFRASTRUCTURE.md → Usage and limits. Until then only the email counts show.
     </p>
     <div class="usage" id="usage"></div>
     <p class="msg" id="usage-msg" role="status"></p>
@@ -105,6 +107,22 @@
       <button class="primary">Save</button>
     </form>
     <p class="msg" id="settings-msg" role="status"></p>
+
+    <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Email</h2>
+    <form class="stack-form" id="email-settings">
+      <div class="search">
+        <label for="email-limit" style="align-self:center;white-space:nowrap">Daily sending limit</label>
+        <input id="email-limit" type="number" min="1" step="1" style="max-width:7rem" aria-describedby="email-limit-hint">
+        <span id="email-limit-hint" style="align-self:center" class="small muted">Cloudflare's daily email limit for this account. Cloudflare raises it over time; change this when it does.</span>
+      </div>
+      <div class="search">
+        <label for="signup-alert" style="align-self:center;white-space:nowrap">Email new sign-ups to</label>
+        <input id="signup-alert" type="text" inputmode="email" autocomplete="off" placeholder="name@example.com (several: separate with commas; empty: off)" aria-describedby="signup-alert-hint">
+        <span id="signup-alert-hint" class="small muted" style="align-self:center">Gets each new player's name. Skipped when today's emails are nearly used up.</span>
+      </div>
+      <div class="search"><button class="primary">Save</button></div>
+    </form>
+    <p class="msg" id="email-settings-msg" role="status"></p>
 
     <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Tournaments</h2>
     <p>Create a tournament with its format, places, sign-up deadline and game settings: <a class="btn primary" href="/create.html?tournament=1">Create a tournament</a></p>
@@ -241,7 +259,14 @@ function meter(m) {
     el("div", { className: "label" }, el("span", { textContent: m.label }), el("span", { textContent: figure })),
     el("div", { className: "bar" }, fill));
   if (m.error) box.append(el("div", { className: "note error", textContent: `Couldn't read this: ${m.error}` }));
-  else if (m.period === "total") box.append(el("div", { className: "note", textContent: "Total stored (doesn't reset daily)" }));
+  else if (m.key === "emailsToday") {
+    const bits = ["Resets at midnight UTC. Alert emails stop at 90% to keep room for login codes."];
+    if (m.skipped) bits.push(`${m.skipped} alert email${m.skipped === 1 ? "" : "s"} held back today.`);
+    if (m.limitHitAt) bits.push(`Limit reached at ${clock(m.limitHitAt)}: ${m.refused} email${m.refused === 1 ? "" : "s"} refused, no login codes until the reset.`);
+    box.append(el("div", { className: "note" + (m.limitHitAt ? " error" : ""), textContent: bits.join(" ") }));
+  }
+  else if (m.period === "month") box.append(el("div", { className: "note", textContent: "Included this month (calendar month, UTC); more is billed" }));
+  else if (m.period === "total") box.append(el("div", { className: "note", textContent: "Stored now; more than this is billed" }));
   return box;
 }
 
@@ -250,9 +275,9 @@ async function loadUsage(fresh = false) {
   try {
     const r = await api(`/api/admin/usage${fresh ? "?fresh=1" : ""}`);
     const left = Math.max(0, Date.parse(r.resetsAt) - Date.now()), h = Math.floor(left / 3600000), min = Math.round((left % 3600000) / 60000);
-    $("usage-when").textContent = `Today (UTC ${r.day}) · daily limits reset at ${clock(r.resetsAt)} your time, in ${h} h ${min} min · checked ${clock(r.checkedAt)}`;
+    $("usage-when").textContent = `Today (UTC ${r.day}) · the email limit resets at ${clock(r.resetsAt)} your time, in ${h} h ${min} min · month ${r.month} · checked ${clock(r.checkedAt)}`;
     $("usage-setup").hidden = r.configured;
-    $("usage").replaceChildren(...(r.configured ? r.meters.map(meter) : []));
+    $("usage").replaceChildren(...r.meters.filter((m) => r.configured || m.key.startsWith("emails")).map(meter));
     $("usage-msg").textContent = r.configured ? "Figures from Cloudflare's analytics run a few minutes behind." : "";
     $("usage-msg").className = "msg";
   } catch (err) {
@@ -322,7 +347,24 @@ $("settings").onsubmit = async (e) => {
   } catch (err) { out.textContent = err.message; out.className = "msg error"; }
   e.submitter.disabled = false;
 };
-async function loadSettings() { $("active-minutes").value = (await api("/api/admin/settings")).activeMinutes; }
+function showSettings(r) {
+  $("active-minutes").value = r.activeMinutes;
+  $("email-limit").value = r.emailDailyLimit;
+  $("signup-alert").value = r.signupAlertEmail;
+}
+async function loadSettings() { showSettings(await api("/api/admin/settings")); }
+$("email-settings").onsubmit = async (e) => {
+  e.preventDefault();
+  const out = $("email-settings-msg");
+  e.submitter.disabled = true;
+  try {
+    const r = await api("/api/admin/settings", { emailDailyLimit: Number($("email-limit").value), signupAlertEmail: $("signup-alert").value });
+    showSettings(r);
+    out.textContent = `Saved: ${r.emailDailyLimit} emails a day; sign-up alerts ${r.signupAlertEmail ? `to ${r.signupAlertEmail}` : "off"}.`; out.className = "msg ok";
+    loadUsage(true);
+  } catch (err) { out.textContent = err.message; out.className = "msg error"; }
+  e.submitter.disabled = false;
+};
 
 $("announce").onsubmit = async (e) => {
   e.preventDefault();

@@ -1,4 +1,4 @@
-// Cloudflare free-plan daily limits (INFRASTRUCTURE.md → Daily limits).
+// Cloudflare Workers Free daily limits (INFRASTRUCTURE.md → Usage and limits). Not hit on Workers Paid; kept in case.
 // When D1 or Durable Objects refuse work because the account has used its
 // allowance for the day, players get a clear "back at …" message instead of a
 // generic error. Everything already saved stays saved; limits reset at 00:00 UTC.

@@ -2,6 +2,13 @@
   "about": "Player-facing change log (AGENTS.md → Versions). Newest first. The first entry is the site's version. Types: new, improved, fixed. No technical details.",
   "versions": [
     {
+      "version": "1.0.1",
+      "date": "2026-12-16",
+      "changes": [
+        { "type": "improved", "text": "If the site has sent all the emails it can for the day, asking for a login code now says so plainly and when to try again. Near that limit, alert emails pause so login codes still get through." }
+      ]
+    },
+    {
       "version": "1.0.0",
       "date": "2026-12-16",
       "changes": [

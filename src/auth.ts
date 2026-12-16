@@ -2,7 +2,7 @@
 // and admin rename/ban. Rules: RULES.md §2.
 
 import { activeMinutes, forgetSettingsCache, touch } from "./activity";
-import { codeEmail, EmailError, sendEmail, type EmailEnv } from "./email";
+import { codeEmail, emailDailyLimit, EmailError, sendEmail, type EmailEnv } from "./email";
 import { isLimitError, limitResponse } from "./limits";
 import { checkNtfyServer, checkNtfyToken, encryptNtfyToken, NtfyError, NtfyFailure, ntfySend, type NtfyEnv } from "./ntfy";
 import { usageReport, type UsageEnv } from "./usage";
@@ -340,9 +340,12 @@ async function issueCode(
 
   const { text, html } = codeEmail(code, opts.intro);
   try {
-    await sendEmail(env, opts.email, `Your Revolution Game code: ${code}`, text, html);
+    await sendEmail(env, opts.email, `Your Revolution Game code: ${code}`, text, html, { essential: true });
   } catch (err) {
     await env.DB.prepare("UPDATE login_codes SET used_at = ? WHERE id = ?").bind(nowIso(), id).run();
+    if (err instanceof EmailError && err.dailyLimit) {
+      throw new HttpError(503, `We've sent as many emails as we can today, so we can't send your code right now. Please try again after ${resetTime()}.`);
+    }
     if (err instanceof EmailError && err.recipientRefused) {
       throw new HttpError(422, "We couldn't send email to that address. Check it's typed correctly.");
     }
@@ -412,6 +415,41 @@ async function accountsFromIp(env: AuthEnv, ip: string) {
   if ((row?.n ?? 0) >= MAX_ACCOUNTS_PER_IP_PER_DAY) {
     throw new HttpError(429, "Too many new accounts have been made from your network today. Please try again tomorrow.");
   }
+}
+
+/**
+ * Emails the address(es) in settings.signup_alert_email (admin page) when a new player signs up.
+ * Not essential, so it's skipped when the day's email quota is nearly used up (src/email.ts).
+ */
+async function signupAlert(env: AuthEnv, id: number, name: string, origin: string) {
+  try {
+    const to = await signupAlertEmails(env);
+    if (!to.length) return;
+    const total = await env.DB.prepare("SELECT COUNT(*) AS n FROM players WHERE deleted_at IS NULL").first<{ n: number }>();
+    const subject = `New Revolution Game player: ${name}`;
+    const text = `${name} just signed up (player ${id}). There are now ${total?.n ?? "?"} players.\n\nAdmin page: ${origin}/admin.html`;
+    const html = `<!doctype html><html><body style="font-family:Georgia,serif;color:#222;max-width:32rem">
+<p><strong>${escapeHtml(name)}</strong> just signed up (player ${id}). There are now ${total?.n ?? "?"} players.</p>
+<p><a href="${origin}/admin.html">Admin page</a></p></body></html>`;
+    for (const addr of to) await sendEmail(env, addr, subject, text, html);
+  } catch (err) {
+    console.error("sign-up alert", err);
+  }
+}
+
+async function signupAlertEmails(env: AuthEnv): Promise<string[]> {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'signup_alert_email'").first<{ value: string }>();
+  return (row?.value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** When the email quota resets (00:00 UTC), in words. */
+function resetTime() {
+  const ms = Date.now(), d = new Date(ms);
+  const left = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - ms;
+  const h = Math.floor(left / 3_600_000), m = Math.ceil((left % 3_600_000) / 60_000);
+  return `midnight UTC (in ${h ? `${h} h ` : ""}${m} min)`;
 }
 
 /** GET /api/auth/config — what the sign-up form needs (the Turnstile site key, if it's set up). */
@@ -491,6 +529,7 @@ async function verify(request: Request, env: AuthEnv) {
         .first<{ id: number }>();
       playerId = created!.id;
       await welcome(env, playerId, row.name!, new URL(request.url).origin);
+      await signupAlert(env, playerId, row.name!, new URL(request.url).origin); // never fails the sign-up
     } catch (err) {
       if (isUniqueError(err, "name")) throw new HttpError(409, "Someone took that name while you were signing up. Please pick another.");
       if (isUniqueError(err, "email")) throw new HttpError(409, "That email already has an account. Log in instead.");
@@ -756,18 +795,38 @@ async function adminUsage(request: Request, env: AuthEnv) {
   return json(await usageReport(env, { fresh }));
 }
 
-/** GET/POST /api/admin/settings — site settings (§2.5: the active window). */
+/**
+ * GET/POST /api/admin/settings — site settings: the active window (§2.5), the daily email quota
+ * (INFRASTRUCTURE.md → Email limits) and who is emailed about new sign-ups. A POST sets only the fields it has.
+ */
 async function adminSettings(request: Request, env: AuthEnv) {
   await requireAdmin(request, env);
+  const put = (key: string, value: string) =>
+    env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, value).run();
   if (request.method === "POST") {
     const body = await readBody(request);
-    const m = Number(body.activeMinutes);
-    if (!Number.isInteger(m) || m < 1 || m > 1440) throw new HttpError(400, "The active window is 1–1440 minutes.");
-    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('active_minutes', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-      .bind(String(m)).run();
-    forgetSettingsCache(env);
+    if (body.activeMinutes !== undefined) {
+      const m = Number(body.activeMinutes);
+      if (!Number.isInteger(m) || m < 1 || m > 1440) throw new HttpError(400, "The active window is 1–1440 minutes.");
+      await put("active_minutes", String(m));
+      forgetSettingsCache(env);
+    }
+    if (body.emailDailyLimit !== undefined) {
+      const n = Number(body.emailDailyLimit);
+      if (!Number.isInteger(n) || n < 1 || n > 1_000_000) throw new HttpError(400, "The daily email limit is a whole number from 1 up.");
+      await put("email_daily_limit", String(n));
+    }
+    if (body.signupAlertEmail !== undefined) {
+      const list = str(body.signupAlertEmail).split(",").map((s) => s.trim()).filter(Boolean);
+      if (list.length > 5) throw new HttpError(400, "At most 5 addresses for sign-up alerts.");
+      await put("signup_alert_email", list.map((e) => checkEmail(e)).join(", "));
+    }
   }
-  return json({ activeMinutes: await activeMinutes(env) });
+  return json({
+    activeMinutes: await activeMinutes(env),
+    emailDailyLimit: await emailDailyLimit(env.DB),
+    signupAlertEmail: (await signupAlertEmails(env)).join(", "),
+  });
 }
 
 // ---------------------------------------------------------------- router
