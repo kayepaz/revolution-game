@@ -93,7 +93,7 @@ When a feature is released it's removed from this list and appears on the
   - If a friend doesn't have an account yet, the creator can enter their email address instead, and the game
     sends them an invite.
   - The friend clicks the link in the invite, signs up for an account, and automatically joins the game.
-- **Ready to build:** sign-up is open to everyone and login emails reach any address (since 0.30.0).
+- **Ready to build:** sign-up is open to everyone and login emails reach any address (since 1.0.0).
 - **To work out:** the new-player flow, from clicking the invite through signing up to arriving in the game.
 
 ## Planned

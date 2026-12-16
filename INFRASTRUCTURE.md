@@ -28,7 +28,7 @@ All configuration is in `wrangler.jsonc`.
 
 ## Plan
 
-The account is on **Workers Paid** (US$5/month), from December 2026, when sign-up opened to everyone (0.30.0).
+The account is on **Workers Paid** (US$5/month), from December 2026, when sign-up opened to everyone (1.0.0).
 Workers Paid covers Workers, D1 and SQLite Durable Objects, and lets Email Sending deliver to **any address**
 (3,000 emails/month included). On Workers Free, email could only reach verified destination addresses, which was
 fine for the closed beta but not for open sign-up.

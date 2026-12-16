@@ -39,9 +39,10 @@ see the version: it's at the bottom of every page and links to the **Changes** p
   footer, the Changes page and `/api/health` all read it. Keep `package.json` `"version"` the same.
 - **Every pull request that changes what players get** (anything in `src/`, `public/` or `maps/`) adds a
   new entry at the top with the next version:
-  - **MINOR** (0.14.0 → 0.15.0): a new feature, or a change to how the game plays or its rules.
-  - **PATCH** (0.14.0 → 0.14.1): a bug fix or a small improvement to something that already exists.
-  - **MAJOR** stays **0** until the project leads decide on 1.0. Don't change it yourself.
+  - **MINOR** (1.4.0 → 1.5.0): a new feature, or a change to how the game plays or its rules.
+  - **PATCH** (1.4.0 → 1.4.1): a bug fix or a small improvement to something that already exists.
+  - **MAJOR** is **1** since 1.0.0 (sign-up opened to everyone). Only the project leads decide on a new major
+    version. Don't change it yourself.
 - **Write for players, not developers.** Say what changed for them in plain words: what's new, what's
   different in a game, what's easier. Leave out technical details (files, APIs, databases, refactors,
   tests). Each change is `new`, `improved` or `fixed`. A bug fix is one sentence: when it happened, and
