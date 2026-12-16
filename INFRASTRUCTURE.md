@@ -16,10 +16,10 @@ Everything runs on one Cloudflare account. Code deploys automatically from this 
 | Ratings | D1: `players.rating`, `rated_games`, `last_rated_at`, `game_players.place`, table `rating_changes` (migration 0016) | a game is rated as it ends (`src/ratings.ts`); Admin → **Recalculate ratings** replays them all |
 | Tournaments | D1 tables `tournaments`, `tournament_entries`, `tournament_slots`, `tournament_log` (migration 0017) | `src/tournaments.ts`; a tournament's games are ordinary games, linked by `tournament_slots.game_id` |
 | Dice stats | D1 tables `dice_faces` and `dice_rolls` (running totals) | each game adds its rolls after every attack phase; public at `/api/stats/dice` |
-| Daily clean-up | Cron Trigger, 11:17 UTC | deletes lobbies older than 30 days, and usage-alert records older than 7 days |
+| Daily clean-up | Cron Trigger, 11:17 UTC | deletes lobbies older than 30 days, old usage-alert records, and email counts older than 90 days |
 | Tournaments | Cron Trigger, every 5 minutes | starts tournaments whose sign-up has closed, and nudges running ones along (`src/tournaments.ts`; games ending move them on straight away). Production only: on a Preview, use the tournament page's **Start now** |
-| Usage check and new versions | Cron Trigger, hourly at :41 | reads Cloudflare usage and emails the admins at 80% and 95% of a free-plan limit (see [Daily limits](#daily-limits)); and announces a new version to every player (`src/announce.ts`, remembered in `settings.announced_version`). Production only: Cron Triggers don't run on Previews |
-| Login codes and alerts by email | Email Service (Email Sending), bound as `EMAIL` | sends from `noreply@revolutiongame.com` |
+| Usage check and new versions | Cron Trigger, hourly at :41 | reads Cloudflare usage and today's email count, and emails the admins at 80% and 95% (see [Usage and limits](#usage-and-limits)); and announces a new version to every player (`src/announce.ts`, remembered in `settings.announced_version`). Production only: Cron Triggers don't run on Previews |
+| Login codes and alerts by email | Email Service (Email Sending), bound as `EMAIL` | sends from `noreply@revolutiongame.com`; each send is counted per UTC day in D1 table `email_days` (migration 0020) |
 | Sign-up person check | Turnstile widget `revolution-game` | secrets `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` (see [Turnstile](#turnstile)) |
 | Privacy contact | Email Routing | `privacy@revolutiongame.com` forwards to K. Paz (see [Privacy email](#privacy-email)) |
 | Map viewer (dev preview) | GitHub Pages | https://kayepaz.github.io/revolution-game/viewer/ |
@@ -36,39 +36,61 @@ fine for the closed beta but not for open sign-up.
 To upgrade (or check the plan): dashboard → **Workers & Pages** → **Plans** (Compute (Workers) → Workers Paid).
 No code changes are needed.
 
-## Daily limits
+## Usage and limits
 
-*These applied on Workers Free. On Workers Paid there are no daily limits; the usage page and alerts below still
-work, but the "limits" they compare against are the Free ones, so treat them as a rough gauge of usage.*
+**Workers Paid** includes, each month (the amounts reset on the plan's renewal day; the admin page counts by
+calendar month, UTC, which is close enough):
 
-The Workers Free plan has daily limits that reset at **00:00 UTC** (4 or 5 pm in Vancouver):
-
-| What | Free limit | What happens when it runs out |
+| What | Included per month | Over that |
 |---|---|---|
-| Worker requests (`/api/*` only; pages and images are free) | 100,000 / day | Cloudflare answers with its own Error 1027 page |
-| D1 rows read / rows written | 5 million / 100,000 per day | D1 queries fail |
-| Durable Object requests / running time | 100,000 / 13,000 GB-s per day | requests to games and chat fail |
-| D1 storage, Durable Object storage | 5 GB each, in total | new data can't be written until old data is deleted |
+| Worker requests (`/api/*` only; pages and images are free) | 10 million | billed ($0.30 per million) |
+| D1 rows read / rows written | 25 billion / 50 million | billed |
+| Durable Object requests / running time | 1 million / 400,000 GB-s | billed |
+| D1 storage, Durable Object storage | 5 GB each | billed per GB-month |
+| Emails | 3,000 | billed |
 
-When a daily limit runs out, the Worker answers `503 { dailyLimit: true, resetsAt }` (`src/limits.ts`) and every page shows a
-banner saying the site will be back at the reset time, in the player's own time zone (`public/js/limits.js`). Cloudflare's
-Error 1027 page is recognised and gets the same banner. Nothing is lost: game state lives in the GameRoom objects, and
-dice stats and "whose turn" updates that couldn't reach D1 are retried later.
+Nothing stops when a monthly amount runs out; Cloudflare bills the extra. To cap the bill, Cloudflare offers a
+Workers spending limit and billing email alerts (see "Spend management" in Cloudflare's Workers docs).
 
-**Usage on the admin page.** `revolutiongame.com/admin.html` shows today's usage against each limit, read from
-Cloudflare's GraphQL Analytics API (`src/usage.ts`). The figures run a few minutes behind and may be sampled. Every hour the
-cron emails all admins when a limit passes **80%**, and again at **95%** (once per level per day, recorded in `usage_alerts`).
-Cloudflare also emails the account owner when a D1 daily limit is reached.
+**The daily email limit does stop things.** Cloudflare Email Sending gives each account a **daily sending
+quota**: 200 a day for this account to start; Cloudflare raises it over time as the account sends good mail. It resets at **00:00 UTC** (4 or 5 pm in Vancouver). The Worker counts every email it
+sends in D1 (`email_days`, `src/email.ts`) and compares it with **Admin → Email → Daily sending limit**
+(default 200; change it there when Cloudflare raises it):
 
-This needs two **secrets** on the `revolution-game` Worker (Workers & Pages → `revolution-game` → Settings → Variables and Secrets → Add → Type **Secret**):
+- At **90%** of the day's limit, alert emails (turns, game starts and ends, direct messages, sign-up alerts) stop
+  for the rest of the day, so the last tenth is kept for **login codes** and confirmation codes. They still
+  show in Messages, ntfy and browser alerts.
+- If Cloudflare refuses an email for the quota (`E_DAILY_LIMIT_EXCEEDED`), it's recorded, every admin gets a
+  **System message** ("Email limit reached…"; an email couldn't get through), and anyone asking for a login code
+  is told the site has sent all the emails it can today and to try again after midnight UTC.
+- The hourly check emails the admins at **80%** and **95%** of the daily limit (once each a day).
+
+**The admin page** (`revolutiongame.com/admin.html` → Usage) shows emails today (with how many alerts were held
+back or refused), emails this month, then this month's Cloudflare figures against the table above, read from
+Cloudflare's GraphQL Analytics API (`src/usage.ts`). The Cloudflare figures run a few minutes behind and may be
+sampled. Every hour the cron emails all admins when a figure passes **80%**, and again at **95%**: once a day for
+the email limit, once a month for the rest (recorded in `usage_alerts`).
+
+The Cloudflare figures need two **secrets** on the `revolution-game` Worker (Workers & Pages → `revolution-game` → Settings → Variables and Secrets → Add → Type **Secret**):
 
 1. `CF_API_TOKEN`: My Profile → API Tokens → Create Token → **Create Custom Token**. Name it `revolution-game usage`,
    permission **Account → Account Analytics → Read**, Account Resources → Include → this account. Create, copy the token.
 2. `CF_ACCOUNT_ID`: the Account ID shown on Workers & Pages → Overview (right-hand side), or in the dashboard URL.
 
-Deploy after adding them. Previews don't need them; without them the admin page says usage can't be read yet.
+Deploy after adding them. Previews don't need them; without them the admin page shows only the email counts.
 
-Upgrading to Workers Paid (US$5/month) removes the daily limits; usage beyond the included amounts is then billed instead.
+**If the account ever goes back to Workers Free**, it has daily limits instead (100,000 Worker requests, 5 million
+D1 rows read and 100,000 written, 100,000 Durable Object requests and 13,000 GB-s) that reset at 00:00 UTC. When
+one runs out the Worker answers `503 { dailyLimit: true, resetsAt }` (`src/limits.ts`) and every page shows a
+banner saying when the site will be back (`public/js/limits.js`); that code is still in place. The meters above
+would then need the Free limits again.
+
+## New sign-up alerts
+
+**Admin → Email → Email new sign-ups to**: up to 5 addresses (comma-separated) that get an email with the new
+player's name and number, and the player count, each time someone signs up (not their email address). Empty turns
+it off. It's an alert email, so it's held back once today's emails reach 90% of the limit. Stored in D1
+`settings.signup_alert_email`, not in the code. Live is set to Kaye's address; Previews have it off.
 
 ## Email setup
 
