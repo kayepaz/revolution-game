@@ -385,23 +385,41 @@ const CHECK_EMAIL = { ok: true, message: "Check your email for a 6-digit code." 
 
 // ---------------------------------------------------------------- route handlers
 
+/**
+ * Whether Turnstile is set up: it needs BOTH secrets, the site key for the form to show the check and the
+ * secret to verify it. With only one, the form can't show a check the server would demand, so it's off
+ * (and the admin page says which one is missing).
+ */
+export function turnstileStatus(env: Pick<AuthEnv, "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET">) {
+  const key = Boolean(env.TURNSTILE_SITE_KEY?.trim()), secret = Boolean(env.TURNSTILE_SECRET?.trim());
+  return key && secret ? "on" : key ? "secret missing" : secret ? "site key missing" : "off";
+}
+
 /** §2.2: Cloudflare Turnstile, the "are you a person?" check on the sign-up form. Skipped if not set up. */
 async function checkTurnstile(request: Request, env: AuthEnv, token: unknown) {
-  if (!env.TURNSTILE_SECRET) return;
+  const status = turnstileStatus(env);
+  if (status !== "on") {
+    if (status !== "off") console.error(`Turnstile is half set up (${status}); sign-up runs without the check`);
+    return;
+  }
+  if (!str(token)) throw new HttpError(403, "Please complete the \"are you a person?\" check above the Email me a code button, then try again.");
   const form = new FormData();
-  form.append("secret", env.TURNSTILE_SECRET);
+  form.append("secret", env.TURNSTILE_SECRET!.trim());
   form.append("response", str(token));
   const ip = request.headers.get("cf-connecting-ip");
   if (ip) form.append("remoteip", ip);
   let ok = false;
   try {
     const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
-    ok = ((await r.json()) as { success?: boolean }).success === true;
+    const res = (await r.json()) as { success?: boolean; "error-codes"?: string[] };
+    ok = res.success === true;
+    // Our own mistakes (a wrong secret, say) are logged so they can be found in the Worker's logs.
+    if (!ok) console.warn("turnstile refused", JSON.stringify(res["error-codes"] ?? []));
   } catch (err) {
     console.error("turnstile", err);
     throw new HttpError(503, "We couldn't check the sign-up form just now. Please try again in a minute.");
   }
-  if (!ok) throw new HttpError(403, "Please complete the check above the Sign up button, then try again.");
+  if (!ok) throw new HttpError(403, "The \"are you a person?\" check didn't go through. Please wait for it to finish (or tick it), then press Email me a code again.");
 }
 
 /** §2.2: at most 3 new accounts a day from one network (IP address). */
@@ -454,7 +472,7 @@ function resetTime() {
 
 /** GET /api/auth/config — what the sign-up form needs (the Turnstile site key, if it's set up). */
 function authConfig(env: AuthEnv) {
-  return json({ turnstileSiteKey: env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY ? env.TURNSTILE_SITE_KEY : null });
+  return json({ turnstileSiteKey: turnstileStatus(env) === "on" ? env.TURNSTILE_SITE_KEY!.trim() : null });
 }
 
 async function signup(request: Request, env: AuthEnv) {
@@ -826,6 +844,7 @@ async function adminSettings(request: Request, env: AuthEnv) {
     activeMinutes: await activeMinutes(env),
     emailDailyLimit: await emailDailyLimit(env.DB),
     signupAlertEmail: (await signupAlertEmails(env)).join(", "),
+    turnstile: turnstileStatus(env),
   });
 }
 

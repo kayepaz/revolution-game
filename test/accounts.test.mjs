@@ -90,6 +90,12 @@ test("accounts, login codes, admin and preferences", async (t) => {
   r=await call('POST','/api/auth/signup',{name:'Dan',email:'dan@x.com'},{'cf-connecting-ip':'8.8.8.8'}); ok(r[0]===200,'another network is fine');
   r=await call('POST','/api/auth/verify',{email:'dan@x.com',code:lastCode()},net); ok(r[0]===429,'cap checked again when the code is entered');
   r=await call('GET','/api/auth/config'); ok(r[0]===200 && r[1].turnstileSiteKey===null,'no Turnstile until it is set up');
+  // Half set up (only the secret): the form can't show the check, so the server mustn't demand it.
+  env.TURNSTILE_SECRET='secret'; let halfChecks=0; globalThis.fetch=async()=>{ halfChecks++; return Response.json({success:false}); };
+  r=await call('GET','/api/auth/config'); ok(r[1].turnstileSiteKey===null,'no site key: no check on the form');
+  r=await call('POST','/api/auth/signup',{name:'Half',email:'half@x.com'},{'cf-connecting-ip':'6.6.6.6'}); ok(r[0]===200 && halfChecks===0,'secret alone: sign-up still works, nothing checked');
+  env.TURNSTILE_SITE_KEY='  '; r=await call('POST','/api/auth/signup',{name:'Half',email:'half@x.com'},{'cf-connecting-ip':'6.6.6.6'}); ok(r[0]===200,'a blank site key counts as missing');
+  delete env.TURNSTILE_SECRET; delete env.TURNSTILE_SITE_KEY; globalThis.fetch=realFetch;
   env.TURNSTILE_SITE_KEY='site-key'; env.TURNSTILE_SECRET='secret';
   const checks=[]; globalThis.fetch=async (u,o)=>{ checks.push([u,o.body.get('response'),o.body.get('remoteip')]); return Response.json({success:o.body.get('response')==='good'}); };
   r=await call('GET','/api/auth/config'); ok(r[1].turnstileSiteKey==='site-key','site key served to the form');
