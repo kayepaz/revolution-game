@@ -43,7 +43,7 @@ Each player account has:
 
 ### 2.2 Sign-up and login
 - **Sign-up is open to anyone 13 or older.** The form says that signing up confirms this and agrees to the **Terms** (`/terms.html`) and **Privacy policy** (`/privacy.html`). Both are linked from the footer of every page.
-- **Person check:** the sign-up form has Cloudflare **Turnstile** (an "are you a person?" check, usually invisible or one click). It is checked before anything else. Logging in never needs it. If Turnstile isn't set up (the secret is missing), the check is skipped.
+- **Person check:** the sign-up form has Cloudflare **Turnstile** (an "are you a person?" check, usually invisible or one click). It is checked before anything else. Logging in never needs it. It needs both of its secrets (site key and secret); if either is missing, the check is skipped and the admin page says which.
 - **New accounts per network:** at most **3 new accounts a day from one IP address**. Checked when sign-up is requested and again when the code is entered; more get "Too many new accounts have been made from your network today".
 - **Sign-up:** the player enters a name and an email. A code is emailed to them. **The account is only created when they enter the code**, so nobody can claim a name with an email they don't control. If the name was taken by someone else in the meantime, sign-up fails at that point.
 - If the email already belongs to an account, sign-up sends a **login code** for that account instead. The screen shows the same "check your email" message either way, so sign-up can't be used to find out which emails are registered.

@@ -104,8 +104,10 @@ The Worker sends with the `EMAIL` binding in `wrangler.jsonc` (code in `src/emai
 
 ## Turnstile
 
-The sign-up form has Cloudflare **Turnstile**, an "are you a person?" check (RULES.md §2.2). It needs two
-**secrets**; without `TURNSTILE_SECRET` the check is skipped (sign-up still works, just without it).
+The sign-up form has Cloudflare **Turnstile**, an "are you a person?" check (RULES.md §2.2). It needs **both**
+secrets; if either is missing the check is skipped (sign-up still works, just without it), and **Admin → Email**
+says "Sign-up check (Turnstile): OFF" and which one is missing. (Before 1.1.1, the secret alone made the server
+demand a check the form couldn't show, so nobody could sign up.)
 
 1. Dashboard → **Turnstile** → **Add widget**. Name `revolution-game`, hostname `revolutiongame.com`
    (add `preview.revolutiongame.com` too if you want real checks on Previews), widget mode **Managed** → Create.
@@ -117,6 +119,12 @@ The sign-up form has Cloudflare **Turnstile**, an "are you a person?" check (RUL
    always-pass **test keys**: `TURNSTILE_SITE_KEY` = `1x00000000000000000000AA` and
    `TURNSTILE_SECRET` = `1x0000000000000000000000000000000AA`. These are public, from Cloudflare's docs.
 4. **Local dev:** leave them out of `.dev.vars` (the check is skipped), or use the test keys.
+
+**Both must be Type Secret.** A plain Text variable set in the dashboard is removed by the next deploy from
+`main` (Wrangler replaces dashboard variables with those in `wrangler.jsonc`); Secrets are kept. If Admin → Email
+says one is missing, add it again as a Secret. If checks fail with both set, the Worker's logs (Workers & Pages →
+`revolution-game` → Observability) show `turnstile refused` with Cloudflare's reason, such as
+`invalid-input-secret` (wrong secret) or a hostname not on the widget.
 
 The form loads `https://challenges.cloudflare.com/turnstile/v0/api.js`; the Worker checks the token with
 Cloudflare's siteverify API (`src/auth.ts`). There's no limit on checks on the free Turnstile plan.

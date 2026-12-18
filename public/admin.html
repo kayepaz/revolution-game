@@ -123,6 +123,7 @@
       <div class="search"><button class="primary">Save</button></div>
     </form>
     <p class="msg" id="email-settings-msg" role="status"></p>
+    <p class="small" id="turnstile-status"></p>
 
     <h2 style="font:700 1.2rem Georgia, serif;margin:1.4rem 0 .5rem">Tournaments</h2>
     <p>Create a tournament with its format, places, sign-up deadline and game settings: <a class="btn primary" href="/create.html?tournament=1">Create a tournament</a></p>
@@ -351,6 +352,12 @@ function showSettings(r) {
   $("active-minutes").value = r.activeMinutes;
   $("email-limit").value = r.emailDailyLimit;
   $("signup-alert").value = r.signupAlertEmail;
+  // The sign-up "are you a person?" check (INFRASTRUCTURE.md → Turnstile).
+  const ts = $("turnstile-status"), half = r.turnstile === "site key missing" || r.turnstile === "secret missing";
+  ts.textContent = r.turnstile === "on" ? "Sign-up check (Turnstile): on."
+    : half ? `Sign-up check (Turnstile): OFF, the ${r.turnstile.replace(" missing", "")} secret (TURNSTILE_${r.turnstile.startsWith("site") ? "SITE_KEY" : "SECRET"}) is missing. Sign-up works without the check until it's added.`
+    : "Sign-up check (Turnstile): off (not set up).";
+  ts.className = "small " + (half ? "error" : "muted");
 }
 async function loadSettings() { showSettings(await api("/api/admin/settings")); }
 $("email-settings").onsubmit = async (e) => {

@@ -168,7 +168,7 @@ $("to-signup").onclick = () => { setMode("signup"); $("name").focus(); };
 
 $("start").onsubmit = (e) => { e.preventDefault(); busy(e.target, async () => {
   const email = $("email").value.trim();
-  if (mode === "signup" && turnstileOn && !turnstileToken) throw new Error("Please complete the check above the button first.");
+  if (mode === "signup" && turnstileOn && !turnstileToken) throw new Error("Please wait for the \"are you a person?\" check above the button to finish (or tick it) first.");
   const body = mode === "signup" ? { turnstileToken, name: $("name").value, email } : { email };
   try { await api(`/api/auth/${mode}`, body); } finally { if (mode === "signup") resetTurnstile(); }
   // Log in: unknown emails get the same answer and no email (RULES.md §2.2), so say that plainly
